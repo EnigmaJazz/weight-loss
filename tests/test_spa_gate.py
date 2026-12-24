@@ -23,6 +23,8 @@ from constants import (
     EXERCISE_TYPES,
     HABIT_TYPES,
     QUEST_POOL,
+    REST_DAYS_PER_SPAN,
+    REST_SPAN_DAYS,
 )
 
 
@@ -2128,3 +2130,16 @@ async def test_open_quests_offer_their_levels(client):
     assert '"aria-pressed"' in levels and '"aria-label", "Quest level"' in levels
     assert "innerHTML" not in levels
     assert ".quest-action, .quest-level" in _js_fn_body(body, "mutateQuest")
+
+
+@pytest.mark.asyncio
+async def test_today_ships_the_rest_day_card(client):
+    html = (await client.get("/")).text
+    today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
+    assert 'id="rest-card"' in today
+    limit = f"You can take {REST_DAYS_PER_SPAN} in any {REST_SPAN_DAYS} days."
+    assert limit in today
+    body = (await client.get("/static/app.js")).text
+    assert "loadRestDays()" in _js_fn_body(body, "loadData")
+    change = _js_fn_body(body, "changeRestDay")
+    assert "renderStreaks(" in change and "loadJourneyCards(" in change

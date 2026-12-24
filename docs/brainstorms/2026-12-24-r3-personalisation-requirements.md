@@ -1,7 +1,7 @@
 ---
 date: 2026-12-24
 topic: r3-personalisation
-status: D1–D3 approved, D4–D7 open
+status: D1–D3 and D5 approved; D4, D6 and D7 open
 ---
 
 # R3 Personalisation — Requirements
@@ -36,6 +36,17 @@ The owner approved D1, D2 and D3 on 2026-12-24. The exercise quest has three lev
 - The user can change the level while the quest is open. The next exercise quest starts from that level.
 - The difficulty factor lowers the weight only at the level the user would get next. A step to an easier level therefore does not also make the quest rare.
 
+## Slice 3 — planned rest days (built)
+
+The owner approved D5 on 2026-12-24. A user can mark today or a day in the next 90 days as a rest day, at most 2 in any 7 days.
+
+- **Momentum:** the window skips a rest day and reaches one day further back. A rest day with a Good Day or Great Day result still counts as successful.
+- **Meal streak:** a rest day without a meal does not end the streak and does not add to it. The meal-streak collectibles follow the same rule.
+- **Weight and exercise streaks:** no change, because they count weeks.
+- **Quests:** they stay available. A quest left open on a rest day is not a miss for the quest levels.
+- **XP:** a rest day gives none.
+- Past rest days cannot be added or removed.
+
 ## Decisions
 
 | # | Question | Recommendation | Why |
@@ -50,8 +61,7 @@ The owner approved D1, D2 and D3 on 2026-12-24. The exercise quest has three lev
 
 ## Proposed slices after the decisions
 
-1. **Planned rest** (D5): storage, streak and momentum rules, a control on Today.
-2. **Recovery quest** (D6): a rule in quest generation.
+1. **Recovery quest** (D6): a rule in quest generation.
 
 Each slice is one pull request with tests first.
 

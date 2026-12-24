@@ -589,6 +589,29 @@ case "$CHECKIN_HISTORY" in
   *) step_fail "check-in history lists the logged check-ins (got '$CHECKIN_HISTORY')" ;;
 esac
 
+# ---- 5.157 planned rest days (R3) ------------------------------------------
+# Rest today, plan one more day, meet the 2-in-7 limit, then undo everything.
+echo "-- rest days"
+rest_state() {
+  playwright-cli --raw eval "document.querySelector('#rest-today').dataset.resting + '|' + document.querySelectorAll('.rest-row').length + '|' + (document.querySelector('#rest-error').hidden ? '' : 'error')" 2>&1 | tr -d '"'
+}
+plan_rest_day() {
+  playwright-cli --raw eval "(() => { document.querySelector('#rest-date').value = '$1'; document.querySelector('#rest-form').requestSubmit(); })()" >/dev/null 2>&1
+  sleep 1
+}
+playwright-cli click "#rest-today" >/dev/null 2>&1; sleep 1
+REST_FLOW="$(rest_state)"
+plan_rest_day "$(date -d '+3 days' +%F)"; REST_FLOW="$REST_FLOW $(rest_state)"
+plan_rest_day "$(date -d '+5 days' +%F)"; REST_FLOW="$REST_FLOW $(rest_state)"
+playwright-cli click ".rest-remove" >/dev/null 2>&1; sleep 1
+playwright-cli click "#rest-today" >/dev/null 2>&1; sleep 1
+REST_FLOW="$REST_FLOW $(rest_state)"
+if [ "$REST_FLOW" = "true|0| true|1| true|1|error false|0|" ]; then
+  step_ok "rest days: mark today, plan a day, limit error, undo"
+else
+  step_fail "rest days: mark today, plan a day, limit error, undo (got '$REST_FLOW')"
+fi
+
 # ---- 5.16 quest actions: replace -> 409 -> complete (r1-quests-xp S4a) -----
 # Replace an open quest (one replacement per day): the replaced row disappears
 # and a fresh open row takes its place (still 3 current rows). A second

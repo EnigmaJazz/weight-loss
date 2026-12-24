@@ -26,6 +26,7 @@ project-specific.
 - `xp.py` — XP levels and titles (`level_from_xp`, `level_progress`, `title_for_level`)
 - `achievements.py` — achievement unlock-date detection from `AchievementFacts`
 - `streaks.py` — weight/exercise/meal streaks and first-run milestones (`streak_state`)
+- `rest.py` — planned rest day rules (`can_plan`, `within_limit`)
 - `momentum.py` — rolling-window day classification (`momentum_state`)
 - `weekly.py` — weekly goals and good-day counts (`goal_state`)
 - `collectibles.py` — island collectible states from checkpoint/weekly-token dates

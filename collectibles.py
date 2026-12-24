@@ -74,7 +74,7 @@ def token_dates(facts: CollectibleFacts) -> dict[str, Optional[str]]:
     checkpoints = {
         f"checkpoint_{p}": d for p, d in checkpoint_dates(facts.weights, start, target).items()
     }
-    meals = {f"meal_{m}": d for m, d in streaks.first_run_milestones(facts.meal_days, MEAL_MILESTONES).items()}
+    meals = {f"meal_{m}": d for m, d in streaks.first_run_milestones(facts.meal_days, MEAL_MILESTONES, facts.rest_days).items()}
     weekly_tokens = {f"weekly_{g}": d for g, d in weekly_token_dates(facts.achievement).items()}
     return {**family, **checkpoints, **meals, **weekly_tokens}
 

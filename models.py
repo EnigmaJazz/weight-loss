@@ -329,12 +329,14 @@ class WeeklyState:
 @dataclass
 class CollectibleFacts:
     """Facts the pure collectibles engine consumes (never persisted): the
-    achievements snapshot plus weight history, settings, meal-day dates."""
+    achievements snapshot plus weight history, settings, meal-day and rest-day
+    dates."""
 
     achievement: AchievementFacts = field(default_factory=AchievementFacts)
     weights: list[WeightEntry] = field(default_factory=list)
     settings: Optional[AppSettings] = None
     meal_days: list[str] = field(default_factory=list)
+    rest_days: set[str] = field(default_factory=set)
 
 
 @dataclass

@@ -314,6 +314,12 @@ RECOMMEND_SUCCESS_RUN = 5  # completions in a row at one level: one level harder
 RECOMMEND_RATE_ATTEMPTS = 7
 RECOMMEND_MIN_COMPLETION_RATE = 0.4
 
+# ---- planned rest (R3, rest.py) ----
+
+REST_DAYS_PER_SPAN = 2  # rest days allowed in any REST_SPAN_DAYS days
+REST_SPAN_DAYS = 7
+REST_MAX_DAYS_AHEAD = 90
+
 # ---- achievements (r2-achievements) ----
 
 # Achievement catalogue as ordered (key, title) pairs. Order is normative:

@@ -731,6 +731,7 @@ async function loadData() {
   // the journey momentum fetch is separate and failure-scoped (S4b).
   const r1 = await loadQuestsAndXp();
   await loadJourneyCards(r1.quests, r1.xp);
+  await loadRestDays();
   // Any reload lands back on Today.
   switchTab("today");
 }
@@ -2024,6 +2025,71 @@ function renderCheckinHistory(moodRes, habitRes) {
   el.append(list);
 }
 
+/* ---- planned rest days (R3) --------------------------------------------- */
+
+function showRestError(text) {
+  $("rest-error").textContent = text;
+  $("rest-error").hidden = !text;
+}
+
+function renderRestDays(rest) {
+  const button = $("rest-today");
+  button.dataset.resting = String(rest.today);
+  button.textContent = rest.today ? "Resting today — undo" : "Rest today";
+  const today = todayLocal();
+  $("rest-date").min = today;
+  const list = $("rest-list");
+  list.innerHTML = "";
+  for (const day of rest.days.filter((d) => d !== today)) {
+    const li = document.createElement("li");
+    li.className = "rest-row";
+    const label = document.createElement("span");
+    label.textContent = formatDate(day);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "link rest-remove";
+    remove.dataset.date = day;
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove rest day ${formatDate(day)}`);
+    li.append(label, remove);
+    list.append(li);
+  }
+}
+
+async function loadRestDays() {
+  try {
+    renderRestDays(await fetchJson("/api/rest-days"));
+    showRestError("");
+  } catch (_) {
+    showRestError("Could not load rest days");
+  }
+}
+
+/* Add or remove one rest day, then refresh what it changes: the streaks and
+ * the Journey cards. */
+async function changeRestDay(method, day) {
+  const controls = $("rest-card").querySelectorAll("button");
+  for (const btn of controls) btn.disabled = true;
+  showRestError("");
+  try {
+    const rest = method === "POST"
+      ? await fetchJson("/api/rest-days", {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date: day }),
+        })
+      : await fetchJson(`/api/rest-days/${day}`, { method });
+    renderRestDays(rest);
+    renderStreaks(await fetchJson("/api/streaks"));
+    const r1 = await loadQuestsAndXp();
+    await loadJourneyCards(r1.quests, r1.xp);
+  } catch (err) {
+    showRestError(`Could not change the rest day: ${err.message}`);
+  } finally {
+    for (const btn of $("rest-card").querySelectorAll("button")) btn.disabled = false;
+  }
+}
+
 /* ---- weekly objectives (r2-completion S3) ------------------------------ */
 
 /* Weekly-met signal seam (spec 'Weekly-Met Signal'): on every SUCCESSFUL
@@ -3134,6 +3200,19 @@ async function init() {
   $("goal-form").addEventListener("submit", saveGoal);
   $("goals-lifestyle-settings-form").addEventListener("submit", saveGoalsLifestyle);
   $("reminders-form").addEventListener("submit", saveReminders);
+  $("rest-today").addEventListener("click", () => {
+    const resting = $("rest-today").dataset.resting === "true";
+    void changeRestDay(resting ? "DELETE" : "POST", todayLocal());
+  });
+  $("rest-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    await changeRestDay("POST", $("rest-date").value);
+    if ($("rest-error").hidden) $("rest-date").value = "";
+  });
+  $("rest-list").addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".rest-remove");
+    if (btn) void changeRestDay("DELETE", btn.dataset.date);
+  });
   $("quests-list").addEventListener("click", (ev) => {
     const goto = ev.target.closest(".quest-goto");
     if (goto) {
