@@ -12,7 +12,7 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R2 | Achievements, World island, weekly objectives, collectibles, celebration queue | Shipped (r2-completion S1–S6, #64) |
 | R2B | Per-user accent colour | Shipped (#67) |
 | R2A | Island theme polish (Duolingo-style fox, 16 progressive plants, scenery, quest badges) | Shipped (PRs #69–#76) |
-| R3 | Rules-based personalisation (scoring, rerolls, easy/challenge, planned rest, recovery quests) | In progress |
+| R3 | Rules-based personalisation (scoring, rerolls, easy/challenge, planned rest, recovery quests) | Shipped (PRs #79–#82) |
 | R4–R11 | Health integrations, NL logging/AI, AI coach, world expansion, analytics, nutrition, social, maintenance | Not started |
 
 ## Now — close R2A
@@ -21,7 +21,7 @@ Done. The art pass shipped in PRs #69–#76. The plant mapping gate, the island 
 
 ## Next — housekeeping
 
-- [ ] Decide what to do with `artifacts/` (smoke screenshots) and `odd/` (task documents): commit, gitignore, or delete (owner decision)
+- [x] `artifacts/` (smoke screenshots) is ignored; `odd/` (task documents) is tracked
 
 ## Small follow-ups (deferred from shipped plans)
 
@@ -30,7 +30,7 @@ Done. The art pass shipped in PRs #69–#76. The plant mapping gate, the island 
 - [x] Browser theme-color follows the accent
 - [ ] Per-accent favicon and manifest: static files, so this needs per-user routes (owner decision)
 
-## Later — R3 rules-based personalisation (next release)
+## R3 rules-based personalisation (shipped)
 
 Scope per `docs/strategy.md` §1018. Requirements and decisions D1–D7: `docs/brainstorms/2026-12-24-r3-personalisation-requirements.md`.
 
