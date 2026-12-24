@@ -327,6 +327,20 @@
             </div>
           </section>
 
+          <!-- planned rest days (R3): app.js fills the list. -->
+          <section class="card" id="rest-card" aria-labelledby="rest-heading">
+            <h2 id="rest-heading">Rest days</h2>
+            <p class="hint">A rest day keeps your meal streak and momentum. You can take 2 in any 7 days.</p>
+            <button type="button" id="rest-today">Rest today</button>
+            <form id="rest-form" autocomplete="off">
+              <label for="rest-date">Plan a rest day</label>
+              <input type="date" id="rest-date" required>
+              <button type="submit" class="secondary">Add rest day</button>
+            </form>
+            <ul class="entry-list" id="rest-list"></ul>
+            <p class="hint error" id="rest-error" role="alert" hidden></p>
+          </section>
+
           <!-- weekly objectives (r2-completion S3): container-first two progress
                rows exist in the shipped source; app.js updates counts/met bars
                and the exemption countdown after each weekly read (spec 'Weekly

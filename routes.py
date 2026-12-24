@@ -37,6 +37,9 @@ from constants import (
     QUEST_LEVELS,
     RECOMMEND_HISTORY_DAYS,
     RESET_TOKEN_EXPIRY_SECONDS,
+    REST_DAYS_PER_SPAN,
+    REST_MAX_DAYS_AHEAD,
+    REST_SPAN_DAYS,
     SESSION_COOKIE_NAME,
     SESSION_COOKIE_PATH,
     SESSION_COOKIE_SAMESITE,
@@ -70,6 +73,7 @@ import momentum
 import notifications
 import quests
 import recommend
+import rest
 import xp
 from rewards import (
     compute_baseline,
@@ -405,6 +409,19 @@ class HabitIn(BaseModel):
         if value not in HABIT_TYPES:
             raise ValueError("unknown habit_type")
         return value
+
+
+class RestDayIn(BaseModel):
+    """Rest day payload; ``date`` defaults to the host-local today."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: str = Field(default_factory=lambda: date.today().isoformat())
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        return _valid_date(value)
 
 
 class QuestLevelIn(BaseModel):
@@ -1297,13 +1314,15 @@ async def _recommendation_history(
 ) -> list[Quest]:
     """The quest rows of the previous RECOMMEND_HISTORY_DAYS days, which
     recommend.py scores. Today's rows stay out, so the result does not move
-    during the day."""
-    return await run_db(
+    during the day. A quest left open on a rest day is not a miss."""
+    rows = await run_db(
         db.list_quests_between,
         user.id,
         (day - timedelta(days=RECOMMEND_HISTORY_DAYS)).isoformat(),
         day.isoformat(),
     )
+    rest_days = await run_db(db.list_rest_days, user.id)
+    return [q for q in rows if q.status != "open" or q.date not in rest_days]
 
 
 async def _ensure_today_quests(
@@ -1590,9 +1609,10 @@ async def get_momentum(
     trailing window's successful-day count (Good/Great). Never persisted —
     every value derives from the quest and log tables on read."""
     today = date.today()
-    start = momentum.window_dates(today)[0].isoformat()
+    rest_days = await run_db(db.list_rest_days, user.id)
+    start = momentum.window_start(today, rest_days).isoformat()
     facts = await run_db(db.momentum_facts, user.id, start, today.isoformat())
-    return asdict(momentum.momentum_state(facts, today))
+    return asdict(momentum.momentum_state(facts, today, rest_days))
 
 
 # ---- streaks -------------------------------------------------------------
@@ -1610,8 +1630,65 @@ async def get_streaks(
     exercise = await run_db(db.list_exercise, user.id)
     meals = await run_db(db.list_meals, user.id)
     weights = await run_db(db.list_entries, user.id)
-    state = streak_state(exercise, meals, weights, date.today())
+    rest_days = await run_db(db.list_rest_days, user.id)
+    state = streak_state(exercise, meals, weights, date.today(), rest_days)
     return asdict(state)
+
+
+# ---- planned rest days (R3) ----------------------------------------------
+
+
+async def _rest_view(db: Database, user: User) -> dict[str, Any]:
+    """Today's rest state and the planned days from today on, oldest first."""
+    today = date.today().isoformat()
+    days = await run_db(db.list_rest_days, user.id)
+    return {"today": today in days, "days": sorted(d for d in days if d >= today)}
+
+
+@router.get("/api/rest-days")
+async def get_rest_days(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    return await _rest_view(db, user)
+
+
+@router.post("/api/rest-days")
+async def add_rest_day(
+    payload: RestDayIn,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Mark today or a future day as a rest day. A day outside the range is
+    422; a day that would pass the limit is 409. Marking a day twice is a 200
+    no-op."""
+    day = date.fromisoformat(payload.date)
+    if not rest.can_plan(day, date.today()):
+        raise HTTPException(
+            status_code=422,
+            detail=f"choose today or a day in the next {REST_MAX_DAYS_AHEAD} days",
+        )
+    if not await run_db(db.add_rest_day, user.id, day):
+        raise HTTPException(
+            status_code=409,
+            detail=f"only {REST_DAYS_PER_SPAN} rest days in any {REST_SPAN_DAYS} days",
+        )
+    logger.info("marked rest day %s for user %s", day, user.username)
+    return await _rest_view(db, user)
+
+
+@router.delete("/api/rest-days/{day}")
+async def delete_rest_day(
+    day: date,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Remove a rest day from today on. A past day is history: 409."""
+    if day < date.today():
+        raise HTTPException(status_code=409, detail="past rest days cannot change")
+    if not await run_db(db.delete_rest_day, user.id, day):
+        raise HTTPException(status_code=404, detail="rest day not found")
+    logger.info("removed rest day %s for user %s", day, user.username)
+    return await _rest_view(db, user)
 
 
 # ---- rewards ------------------------------------------------------------

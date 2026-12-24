@@ -8,7 +8,7 @@ stops the walk.
 """
 
 from datetime import date, timedelta
-from typing import Callable, Mapping, Sequence, TypeVar
+from typing import AbstractSet, Callable, Mapping, Sequence, TypeVar
 
 from models import ExerciseEntry, MealEntry, StreakState, WeightEntry
 
@@ -89,22 +89,36 @@ def exercise_streak(entries: Sequence[ExerciseEntry], today: date) -> int:
     )
 
 
-def meal_streak(entries: Sequence[MealEntry], today: date) -> int:
-    """Consecutive local days ending today with >= 1 meal entry."""
+def meal_streak(
+    entries: Sequence[MealEntry],
+    today: date,
+    rest_days: AbstractSet[str] = frozenset(),
+) -> int:
+    """Consecutive local days ending today with >= 1 meal entry. A rest day
+    without a meal is passed over: it neither adds to the streak nor ends it."""
     counts: dict[date, int] = {}
     for entry in entries:
         day = date.fromisoformat(entry.date)
         counts[day] = counts.get(day, 0) + 1
-    return _run_backward(counts, today, lambda d: d - timedelta(days=1), 1)
+
+    def previous(day: date) -> date:
+        day -= timedelta(days=1)
+        while day.isoformat() in rest_days and day not in counts:
+            day -= timedelta(days=1)
+        return day
+
+    return _run_backward(counts, today, previous, 1)
 
 
 def first_run_milestones(
-    days: Sequence[str], milestones: Sequence[int]
+    days: Sequence[str],
+    milestones: Sequence[int],
+    rest_days: AbstractSet[str] = frozenset(),
 ) -> dict[int, str]:
     """Earliest date each consecutive-day run first reaches a milestone
     length, keyed by milestone day-count (r2-completion · S4). Walks
     chronologically; a run is a maximal span of consecutive logged days and a
-    missing day breaks it. The FIRST run reaching a milestone wins, so a
+    missing day breaks it, unless it was a planned rest day. The FIRST run reaching a milestone wins, so a
     29-day break before a later 30-day run earns the 30-day token on the later
     run's day 30, and later breaks never remove it (R13); only the given days
     count (weight/exercise streaks never feed meal milestones, R11)."""
@@ -112,8 +126,14 @@ def first_run_milestones(
     ordered = sorted({date.fromisoformat(day) for day in days})
     run_start = 0
     for index, day in enumerate(ordered):
-        if index > run_start and (day - ordered[index - 1]).days != 1:
-            run_start = index
+        if index > run_start:
+            previous = ordered[index - 1]
+            missed = (
+                previous + timedelta(days=offset)
+                for offset in range(1, (day - previous).days)
+            )
+            if any(gap.isoformat() not in rest_days for gap in missed):
+                run_start = index
         run_length = index - run_start + 1
         for milestone in milestones:
             if milestone not in result and run_length == milestone:
@@ -126,10 +146,12 @@ def streak_state(
     meals: Sequence[MealEntry],
     weights: Sequence[WeightEntry],
     today: date,
+    rest_days: AbstractSet[str] = frozenset(),
 ) -> StreakState:
-    """Derive all three streaks from one user's histories and host-local today."""
+    """Derive all three streaks from one user's histories and host-local today.
+    Rest days matter to the daily meal streak only; the other two count weeks."""
     return StreakState(
         weight_weeks=weight_streak(weights, today),
         exercise_weeks=exercise_streak(exercise, today),
-        meal_days=meal_streak(meals, today),
+        meal_days=meal_streak(meals, today, rest_days),
     )

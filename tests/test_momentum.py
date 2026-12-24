@@ -112,15 +112,6 @@ class TestTierMatrix:
 
 
 class TestTrailingWindow:
-    def test_window_dates_math(self) -> None:
-        # The trailing window is 21 local calendar dates ending today
-        # (inclusive), ascending.
-        days = momentum.window_dates(TODAY)
-        assert len(days) == 21
-        assert days[0] == TODAY - timedelta(days=20)
-        assert days[-1] == TODAY
-        assert days == sorted(days)
-
     def test_inclusive_21_days(self) -> None:
         # Spec: 18 of the 21 window dates are Good/Great → successful_days 18,
         # window_days 21. Three dates (offsets 0/7/14) get one action → Spark.

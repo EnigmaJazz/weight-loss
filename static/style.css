@@ -1381,6 +1381,10 @@ button.link:hover { color: var(--accent); background: none; }
 .quest-history-status { color: var(--muted); }
 .quest-history-xp { margin-left: auto; color: var(--accent-dark); font-weight: 600; }
 
+/* planned rest days: the date on the left, Remove on the right. */
+.rest-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) 0; }
+.rest-row .rest-remove { margin: 0; min-height: 44px; }
+
 /* check-in history: one row per mood or habit; a note takes its own line. */
 .checkin-history-row {
   display: flex;

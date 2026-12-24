@@ -32,6 +32,7 @@ from models import (
     WeightEntry,
 )
 from rewards import reward_state
+import rest
 import weekly
 
 logger = get_logger("database")
@@ -182,6 +183,16 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         source TEXT NOT NULL,
         completed_at TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    """,
+    # Planned rest days (R3): one row per user and date. The range and limit
+    # rules live in rest.py.
+    """
+    CREATE TABLE IF NOT EXISTS rest_days (
+        user_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (user_id, date)
     );
     """,
     # ---- identity tables (user-accounts-auth) ----
@@ -716,6 +727,34 @@ class Database:
             cursor = conn.execute(
                 "DELETE FROM habit_entries WHERE id = ? AND user_id = ?",
                 (entry_id, user_id),
+            )
+            return cursor.rowcount > 0
+
+    # ---- planned rest days (R3) ----
+
+    def list_rest_days(self, user_id: int) -> set[str]:
+        """Every date the user marked as a rest day, past and planned."""
+        with self._tx() as conn:
+            return _rest_days(conn, user_id)
+
+    def add_rest_day(self, user_id: int, day: date) -> bool:
+        """Mark a rest day; False when it would pass the limit. The check and
+        the insert share one transaction. Marking a day twice changes
+        nothing."""
+        with self._tx() as conn:
+            if not rest.within_limit(day, _rest_days(conn, user_id)):
+                return False
+            conn.execute(
+                "INSERT OR IGNORE INTO rest_days (user_id, date) VALUES (?, ?)",
+                (user_id, day.isoformat()),
+            )
+        return True
+
+    def delete_rest_day(self, user_id: int, day: date) -> bool:
+        with self._tx() as conn:
+            cursor = conn.execute(
+                "DELETE FROM rest_days WHERE user_id = ? AND date = ?",
+                (user_id, day.isoformat()),
             )
             return cursor.rowcount > 0
 
@@ -1709,6 +1748,7 @@ class Database:
                 (user_id,),
             ).fetchall()
             settings = self._settings_from_conn(user_id, conn)
+            rest_days = _rest_days(conn, user_id)
         done_quests = [
             AchievementQuestFact(
                 date=row["date"], quest_key=row["quest_key"], domain=row["domain"]
@@ -1729,6 +1769,7 @@ class Database:
             weights=[_weight_from_row(row) for row in weight_rows],
             settings=settings,
             meal_days=[row["date"] for row in meal_rows],
+            rest_days=rest_days,
         )
 
 
@@ -1753,6 +1794,13 @@ def _merge_momentum_day_facts(
             by_date[day] = day_facts
         day_facts.log_rows += int(row["n"])
     return sorted(by_date.values(), key=lambda fact: fact.date)
+
+
+def _rest_days(conn: sqlite3.Connection, user_id: int) -> set[str]:
+    rows = conn.execute(
+        "SELECT date FROM rest_days WHERE user_id = ?", (user_id,)
+    ).fetchall()
+    return {row["date"] for row in rows}
 
 
 def _momentum_day_rows(
