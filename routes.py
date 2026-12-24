@@ -33,6 +33,7 @@ from constants import (
     NOTIFICATION_TYPES,
     PRIMARY_GOALS,
     PUBLIC_URL,
+    RECOMMEND_HISTORY_DAYS,
     RESET_TOKEN_EXPIRY_SECONDS,
     SESSION_COOKIE_NAME,
     SESSION_COOKIE_PATH,
@@ -66,6 +67,7 @@ import collectibles
 import momentum
 import notifications
 import quests
+import recommend
 import xp
 from rewards import (
     compute_baseline,
@@ -1284,6 +1286,21 @@ def _recent_completion_dict(quest: Quest) -> dict[str, Any]:
     }
 
 
+async def _rotation_weights(
+    db: Database, user: User, day: date, settings: AppSettings
+) -> dict[str, float]:
+    """The user's quest weights for ``day``, from their goals and the quest
+    rows of the previous RECOMMEND_HISTORY_DAYS days. Today's rows stay out,
+    so the weights do not move during the day."""
+    history = await run_db(
+        db.list_quests_between,
+        user.id,
+        (day - timedelta(days=RECOMMEND_HISTORY_DAYS)).isoformat(),
+        day.isoformat(),
+    )
+    return recommend.rotation_weights(day, settings, history)
+
+
 async def _ensure_today_quests(
     db: Database, user: User
 ) -> tuple[list[Quest], str, AppSettings]:
@@ -1298,11 +1315,12 @@ async def _ensure_today_quests(
     settings = await run_db(db.get_settings, user.id)
     rows = await run_db(db.list_quests_for_date, user.id, today_str)
     if not rows:
+        weights = await _rotation_weights(db, user, today, settings)
         rows = await run_db(
             db.insert_quests,
             user.id,
             today_str,
-            quests.generate_quests(user.id, today, settings),
+            quests.generate_quests(user.id, today, settings, weights),
         )
     facts = await run_db(db.quest_detection_facts, user.id, today_str)
     reconciled = quests.reconcile(rows, facts)
@@ -1442,8 +1460,10 @@ async def replace_quest(
     today_str = today.isoformat()
     assigned = await run_db(db.list_assigned_keys_today, user.id, today_str)
     replaced_count = await run_db(db.count_replaced_today, user.id, today_str)
+    settings = await run_db(db.get_settings, user.id)
+    weights = await _rotation_weights(db, user, today, settings)
     allowed, new_key = quests.can_replace(
-        user.id, today, assigned, replaced_count
+        user.id, today, assigned, replaced_count, weights
     )
     if not allowed or new_key is None:
         raise HTTPException(

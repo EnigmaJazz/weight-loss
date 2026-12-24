@@ -32,15 +32,16 @@ Done. The art pass shipped in PRs #69–#76. The plant mapping gate, the island 
 
 ## Later — R3 rules-based personalisation (next release)
 
-Scope per `docs/strategy.md` §1018. Needs a brainstorm → plan before code.
+Scope per `docs/strategy.md` §1018. Requirements and open decisions D1–D7: `docs/brainstorms/2026-12-24-r3-personalisation-requirements.md`.
 
-- [ ] Brainstorm R3 requirements (`docs/brainstorms/`)
-- [ ] Quest scoring: relevance × preference × difficulty × novelty
-- [ ] Quest rerolls
+- [x] Draft R3 requirements
+- [ ] Answer decisions D1–D7 (owner)
+- [x] Quest scoring: relevance × preference × difficulty × novelty (`recommend.py`)
+- [ ] Quest rerolls: one replacement a day exists; more is D4
 - [ ] Easy / challenge mode
 - [ ] Planned rest days
 - [ ] Recovery quests after missed days
-- [ ] Adaptation rules (difficulty follows completion history)
+- [ ] Adaptation rules: missed or rejected quests become less likely (built); harder and easier versions need D1–D3
 - [ ] Coach screen surface (backlog "Coach + World screens (R3+)")
 
 ## Continuous / unscheduled

@@ -22,6 +22,7 @@ project-specific.
 - `units.py` — pure conversions: `kg_to_lb`, `kg_to_stone`, `calculate_bmi`, `weight_display` (returns raw values; rounding for display is the SPA's job)
 - `rewards.py` — checkpoint rewards: `CHECKPOINTS` (10/25/50/75/100), `checkpoint_thresholds`, `active_checkpoints`, `next_checkpoint`, `progress_to_next_checkpoint`, `reward_state`, `compute_baseline`/`compute_current`/`compute_lost`, `remaining_to_target`
 - `quests.py` — daily quest generation/replacement/completion (`generate_quests`, `mark_done`)
+- `recommend.py` — rules-based quest scoring from goals and history (`rotation_weights`)
 - `xp.py` — XP levels and titles (`level_from_xp`, `level_progress`, `title_for_level`)
 - `achievements.py` — achievement unlock-date detection from `AchievementFacts`
 - `streaks.py` — weight/exercise/meal streaks and first-run milestones (`streak_state`)

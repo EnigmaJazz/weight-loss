@@ -1,0 +1,53 @@
+---
+date: 2026-12-24
+topic: r3-personalisation
+status: draft — owner decisions open
+---
+
+# R3 Personalisation — Requirements
+
+## Summary
+
+R3 makes the daily quests react to the user with fixed rules and no AI (`docs/strategy.md`, RELEASE 3). Slice 1, quest scoring, needed no product decision and is built. The other parts change quest values, streaks or navigation, so they wait for the owner decisions below.
+
+## Slice 1 — quest scoring (built)
+
+Each rotating quest gets a weight: relevance × preference × difficulty fit × novelty. The app then draws the day's rotating quests by weight. The values are in `constants.py` (`RECOMMEND_*`, `GOAL_QUESTS`, `DOMAIN_QUESTS`).
+
+| Factor | Rule | Effect |
+|---|---|---|
+| Relevance | A goal matches the quest; a health domain matches the quest | +0.5 for each |
+| Preference | 3 skips or replacements in one quest category in 28 days | × 0.5 |
+| Difficulty fit | A normal quest missed 3 times in a row, or done less than 40% over the last 7 attempts | × 0.5 |
+| Novelty | The quest was assigned yesterday | × 0.7 |
+
+- A weight never reaches zero, so every quest stays possible.
+- With no goals and no history, the rotation is the same as before.
+- The `general_health` goal matches no quest, so it is neutral.
+- Day of week has an effect only through the weigh-in day.
+
+The rotation has four quests and only one is above "small". Scoring alone therefore gives a modest difference between users. Slice 2 is what makes the difference large.
+
+## Open decisions
+
+| # | Question | Recommendation | Why |
+|---|---|---|---|
+| D1 | Which easy and challenge versions exist, and what XP do they give? | Start with exercise only: 5 minutes for 20 XP, 10 minutes for 40 XP, 20 minutes for 60 XP | It is the only quest with a natural amount. XP values change progression |
+| D2 | Does the app choose the level, or does the user? | The app chooses; the user can change it on the quest row | It follows the adaptation rules and keeps user control |
+| D3 | When does the app offer the harder version? | After 5 completions in a row | The strategy says "repeated effortless success" but gives no number |
+| D4 | How many rerolls each day? | Keep the current one replacement | More rerolls make it easy to avoid a category, and the score already reacts to rejection |
+| D5 | How does planned rest work? | The user marks today or a future day as rest, at most 2 days in 7. A rest day keeps the streak and momentum, and gives no XP | Strategy 2.4 says rest is an expected state |
+| D6 | When does a recovery quest appear, and what is it? | After 3 days with no log: one small quest that any log completes, for 20 XP | It gives an easy way back without a penalty message |
+| D7 | Does R3 include a Coach screen? | No. Move it to R6 with the AI coach | R3 rules can show their result on the existing quest rows |
+
+## Proposed slices after the decisions
+
+1. **Quest levels** (D1, D2, D3): exercise levels, the lower and harder rules, detection by minutes.
+2. **Planned rest** (D5): storage, streak and momentum rules, a control on Today.
+3. **Recovery quest** (D6): a rule in quest generation.
+
+Each slice is one pull request with tests first.
+
+## Exit condition
+
+Two users with different goals and history receive meaningfully different quest programmes. `tests/test_recommend.py` checks this for the score. Check it again after the quest levels ship.

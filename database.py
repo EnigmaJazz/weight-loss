@@ -1276,6 +1276,21 @@ class Database:
             ).fetchall()
         return [_quest_from_row(row) for row in rows]
 
+    def list_quests_between(
+        self, user_id: int, from_date: str, before_date: str
+    ) -> list[Quest]:
+        """Every quest row with from_date <= date < before_date, newest date
+        first — the history the quest score reads (recommend.py)."""
+        with self._tx() as conn:
+            rows = conn.execute(
+                "SELECT id, date, quest_key, domain, title, description, xp_value,"
+                " status, difficulty, source, completed_at, created_at"
+                " FROM quests WHERE user_id = ? AND date >= ? AND date < ?"
+                " ORDER BY date DESC, id DESC",
+                (user_id, from_date, before_date),
+            ).fetchall()
+        return [_quest_from_row(row) for row in rows]
+
     def update_quest_status(
         self,
         user_id: int,
