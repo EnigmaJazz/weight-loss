@@ -1,14 +1,20 @@
-"""Pure planned-rest rules (R3) — no I/O, trivially unit-testable.
+"""Pure planned-rest and recovery rules (R3) — no I/O, trivially unit-testable.
 
 A user can mark today or a future day as a rest day, at most
 REST_DAYS_PER_SPAN in any REST_SPAN_DAYS consecutive days. momentum.py and
-streaks.py read the marked days, so rest never counts as a lapse.
+streaks.py read the marked days, so rest never counts as a lapse. After
+RECOVERY_MISSED_DAYS missed days the user gets the recovery quest (quests.py).
 """
 
 from datetime import date, timedelta
-from typing import AbstractSet
+from typing import AbstractSet, Optional
 
-from constants import REST_DAYS_PER_SPAN, REST_MAX_DAYS_AHEAD, REST_SPAN_DAYS
+from constants import (
+    RECOVERY_MISSED_DAYS,
+    REST_DAYS_PER_SPAN,
+    REST_MAX_DAYS_AHEAD,
+    REST_SPAN_DAYS,
+)
 
 
 def can_plan(day: date, today: date) -> bool:
@@ -29,3 +35,20 @@ def within_limit(day: date, rest_days: AbstractSet[str]) -> bool:
         if len(span & planned) > REST_DAYS_PER_SPAN:
             return False
     return True
+
+
+def needs_recovery(
+    last_active: Optional[date], today: date, rest_days: AbstractSet[str]
+) -> bool:
+    """Whether RECOVERY_MISSED_DAYS or more days without activity lie between
+    ``last_active`` and ``today``. Rest days are not missed days, and a user
+    who was never active has nothing to recover from."""
+    if last_active is None:
+        return False
+    missed = 0
+    day = today - timedelta(days=1)
+    while day > last_active and missed < RECOVERY_MISSED_DAYS:
+        if day.isoformat() not in rest_days:
+            missed += 1
+        day -= timedelta(days=1)
+    return missed >= RECOVERY_MISSED_DAYS

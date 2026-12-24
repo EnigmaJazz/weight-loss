@@ -1330,6 +1330,17 @@ class Database:
             ).fetchall()
         return [_quest_from_row(row) for row in rows]
 
+    def last_active_date(self, user_id: int, before: date) -> Optional[date]:
+        """The newest date before ``before`` with a log row or a done quest, or
+        None. A quest completed by hand counts, as it does for momentum."""
+        with self._tx() as conn:
+            quest_rows, log_rows = _momentum_day_rows(
+                conn, user_id, date.min.isoformat(), (before - timedelta(days=1)).isoformat()
+            )
+        days = [row["date"] for row in log_rows]
+        days += [row["date"] for row in quest_rows if row["done_n"]]
+        return date.fromisoformat(max(days)) if days else None
+
     def update_quest_status(
         self,
         user_id: int,

@@ -274,11 +274,19 @@ QUEST_POOL: tuple[tuple[str, str, str, str, int, str], ...] = (
         20,
         "small",
     ),
+    (
+        "recovery_log",
+        "recovery",
+        "Welcome back: log anything",
+        "Log anything today: a mood, a habit, a meal, exercise or your weight.",
+        20,
+        "small",
+    ),
 )
 
-# Assigned by fixed rules, never by the rotation: the daily mood check-in and
-# the weekly weigh-in.
-MANDATORY_QUEST_KEYS: tuple[str, ...] = ("mood_checkin", "log_weight")
+# Assigned by fixed rules, never by the rotation: the daily mood check-in, the
+# weekly weigh-in and the recovery quest after missed days.
+MANDATORY_QUEST_KEYS: tuple[str, ...] = ("mood_checkin", "log_weight", "recovery_log")
 
 # Levels of a rotating quest as (level, minutes, xp_value), easiest first. The
 # quest row stores the level in quests.difficulty; the "normal" level repeats
@@ -319,6 +327,7 @@ RECOMMEND_MIN_COMPLETION_RATE = 0.4
 REST_DAYS_PER_SPAN = 2  # rest days allowed in any REST_SPAN_DAYS days
 REST_SPAN_DAYS = 7
 REST_MAX_DAYS_AHEAD = 90
+RECOVERY_MISSED_DAYS = 3  # missed days before the recovery quest appears
 
 # ---- achievements (r2-achievements) ----
 

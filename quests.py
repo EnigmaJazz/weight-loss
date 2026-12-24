@@ -22,12 +22,17 @@ from constants import (
 from models import AppSettings, Quest, QuestDetectionFacts
 
 # Every key that can fill the two non-mandatory daily slots: the four rotating
-# quests plus the weekly weigh-in. mood_checkin is always assigned and is
-# never part of this pool. Rotation itself ranks only the four rotating keys
-# (see _rotating_keys); log_weight appears only on weigh-in days.
+# quests plus the weekly weigh-in and the recovery quest. mood_checkin is always
+# assigned and is never part of this pool. Rotation itself ranks only the four
+# rotating keys (see _rotating_keys); log_weight appears only on weigh-in days
+# and recovery_log only after missed days.
 ROTATION_POOL: frozenset[str] = frozenset(
     entry[0] for entry in QUEST_POOL if entry[0] != "mood_checkin"
 )
+
+RECOVERY_KEY = "recovery_log"
+# Any log completes both, so they never share a day.
+_RECOVERY_TWIN = "streak_alive"
 
 _POOL_BY_KEY: dict[str, tuple[str, str, str, str, int, str]] = {
     entry[0]: entry for entry in QUEST_POOL
@@ -92,20 +97,30 @@ def is_weigh_in_day(day: date, settings: AppSettings) -> bool:
     return day.weekday() == reminder_weekday
 
 
+def _unavailable(assigned: AbstractSet[str]) -> AbstractSet[str]:
+    """The keys the rotation may not add to a day that has ``assigned``."""
+    return assigned | {_RECOVERY_TWIN} if RECOVERY_KEY in assigned else assigned
+
+
 def selected_keys(
     user_id: int,
     day: date,
     settings: AppSettings,
     weights: Optional[Mapping[str, float]] = None,
+    recovering: bool = False,
 ) -> list[str]:
     """The day's quest keys in assignment order: mood_checkin, then log_weight
-    on weigh-in days, then the highest-ranked rotating keys to reach three.
-    Deterministic for a given (user_id, date, weights) and never duplicate
-    within a day."""
+    on weigh-in days, then the recovery quest when ``recovering``
+    (rest.needs_recovery), then the highest-ranked rotating keys to reach
+    three. Deterministic for the same arguments and never duplicate within a
+    day."""
     picks = ["mood_checkin"]
     if is_weigh_in_day(day, settings):
         picks.append("log_weight")
-    picks.extend(_rotating_keys(user_id, day, frozenset(), weights)[: 3 - len(picks)])
+    if recovering:
+        picks.append(RECOVERY_KEY)
+    rotating = _rotating_keys(user_id, day, _unavailable(set(picks)), weights)
+    picks.extend(rotating[: 3 - len(picks)])
     return picks
 
 
@@ -115,6 +130,7 @@ def generate_quests(
     settings: AppSettings,
     weights: Optional[Mapping[str, float]] = None,
     levels: Optional[Mapping[str, str]] = None,
+    recovering: bool = False,
 ) -> list[Quest]:
     """The day's three quest drafts (status open, source rules) with catalogue
     metadata, in assignment order. ``levels`` gives the level per quest key.
@@ -122,7 +138,7 @@ def generate_quests(
     resolved = levels if levels is not None else {}
     return [
         draft_for_key(key, day, resolved.get(key, DEFAULT_QUEST_LEVEL))
-        for key in selected_keys(user_id, day, settings, weights)
+        for key in selected_keys(user_id, day, settings, weights, recovering)
     ]
 
 
@@ -173,7 +189,7 @@ def can_replace(
     unassigned rotating key."""
     if replaced_count >= 1:
         return False, None
-    ranked = _rotating_keys(user_id, day, assigned_keys, weights)
+    ranked = _rotating_keys(user_id, day, _unavailable(assigned_keys), weights)
     if not ranked:
         return False, None
     return True, ranked[0]
@@ -249,8 +265,8 @@ def detect(
 ) -> set[str]:
     """The quest keys whose completion the given facts prove. Every catalogue
     key maps to a fact: weight row, exercise sum at the minutes of
-    ``exercise_level``, meal row, mood row, habit row, or any qualifying entry row (streak_alive). The mood/habit
-    facts are gathered by database.py; has_habit is HABIT_TYPES-driven there,
+    ``exercise_level``, meal row, mood row, habit row, or any
+    qualifying entry row (streak_alive and recovery_log). The mood/habit facts are gathered by database.py; has_habit is HABIT_TYPES-driven there,
     so a catalogue change propagates to detection without touching this
     mapping."""
     detected: set[str] = set()
@@ -265,7 +281,7 @@ def detect(
     if facts.has_habit:
         detected.add("habit_checkin")
     if facts.has_any_entry:
-        detected.add("streak_alive")
+        detected.update((_RECOVERY_TWIN, RECOVERY_KEY))
     return detected
 
 

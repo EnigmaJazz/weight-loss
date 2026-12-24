@@ -13,6 +13,7 @@ from models import AppSettings
 import routes as routes_module
 import weekly
 from tests.conftest import (
+    EVERYDAY_KEYS,
     ONBOARDED_USERNAME,
     auth_user_id,
     make_user,
@@ -1540,7 +1541,7 @@ async def test_weekly_tenth_quest_pays_immediately(auth_client, app, monkeypatch
     monday = weekly.week_start(fixed)
     # Activation on the week's Monday: the current week is the first counted one.
     db.stamp_weekly_activation(user_id, f"{monday.isoformat()} 09:00:00")
-    mark_done(db, user_id, monday, [entry[0] for entry in QUEST_POOL])
+    mark_done(db, user_id, monday, EVERYDAY_KEYS)
     mark_done(
         db,
         user_id,
@@ -1630,7 +1631,7 @@ async def test_weekly_detected_tenth_quest_pays_during_quest_read(
     user_id = auth_user_id(app)
     monday = weekly.week_start(fixed)
     db.stamp_weekly_activation(user_id, f"{monday.isoformat()} 09:00:00")
-    mark_done(db, user_id, monday, [entry[0] for entry in QUEST_POOL])
+    mark_done(db, user_id, monday, EVERYDAY_KEYS)
     mark_done(
         db,
         user_id,
@@ -1680,7 +1681,7 @@ async def test_weekly_mutation_award_exactly_once(auth_client, app, monkeypatch)
     user_id = auth_user_id(app)
     monday = weekly.week_start(fixed)
     db.stamp_weekly_activation(user_id, f"{monday.isoformat()} 09:00:00")
-    mark_done(db, user_id, monday, [entry[0] for entry in QUEST_POOL])
+    mark_done(db, user_id, monday, EVERYDAY_KEYS)
     mark_done(
         db,
         user_id,
@@ -1736,7 +1737,7 @@ async def test_weekly_tenth_completion_level_up_includes_award(
     user_id = auth_user_id(app)
     monday = weekly.week_start(fixed)
     db.stamp_weekly_activation(user_id, f"{monday.isoformat()} 09:00:00")
-    mark_done(db, user_id, monday, [entry[0] for entry in QUEST_POOL])
+    mark_done(db, user_id, monday, EVERYDAY_KEYS)
     mark_done(
         db,
         user_id,

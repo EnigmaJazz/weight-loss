@@ -151,6 +151,10 @@ def make_user(db: Database, username: str = "user") -> User:
     return db.create_user(username, "hash", "salt")
 
 
+# The six quests of an ordinary week; the recovery quest needs missed days.
+EVERYDAY_KEYS = [entry[0] for entry in QUEST_POOL if entry[0] != "recovery_log"]
+
+
 def mark_done(db: Database, user_id: int, day: date, keys: list[str]) -> None:
     """Insert one quest per key for ``day`` and mark each done (test seeding)."""
     rows = db.insert_quests(
@@ -164,7 +168,7 @@ def seed_met_week(db: Database, user_id: int, monday: date) -> None:
     """Seed a fully-met week starting at ``monday``: 10+ done quests with three
     Great days (Mon/Tue/Wed), plus a Spark day that must NOT count toward the
     good-days objective. Weekly award and isolation tests reuse this."""
-    mark_done(db, user_id, monday, [entry[0] for entry in QUEST_POOL])
+    mark_done(db, user_id, monday, EVERYDAY_KEYS)
     mark_done(
         db,
         user_id,
