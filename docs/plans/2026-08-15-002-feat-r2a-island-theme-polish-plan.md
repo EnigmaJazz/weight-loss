@@ -1,7 +1,7 @@
 ---
 title: "feat: R2A island theme polish — fox redraw + progressive island plants"
 type: feat
-status: active
+status: completed
 date: 2026-08-15
 origin: docs/brainstorms/2026-08-15-r2a-island-theme-polish-requirements.md
 ---
@@ -75,7 +75,7 @@ The World island reads as generic: the fox is a simple geometric placeholder tha
 
 ## Implementation Units
 
-- [ ] **Unit 1: Fox mascot redraw (reference style, all stages) + icon regeneration**
+- [x] **Unit 1: Fox mascot redraw (reference style, all stages) + icon regeneration**
 
 **Goal:** Replace the stage-5-only geometric fox with the reference-style fox present in every stage group; regenerate PWA icons via `make_icons.py` in the same style.
 
@@ -109,7 +109,7 @@ The World island reads as generic: the fox is a simple geometric placeholder tha
 
 ---
 
-- [ ] **Unit 2: Progressive island plant layer (16 plants, earned/locked)**
+- [x] **Unit 2: Progressive island plant layer (16 plants, earned/locked)**
 
 **Goal:** Add the `g.island-plants` layer with 16 unique plant artworks; progressive per-stage spot sets; earned = full colour, locked = silhouette via `--island-plant-locked`.
 
@@ -148,7 +148,7 @@ The World island reads as generic: the fox is a simple geometric placeholder tha
 
 ---
 
-- [ ] **Unit 3: Smoke pins + mapping consistency gate**
+- [x] **Unit 3: Smoke pins + mapping consistency gate**
 
 **Goal:** Extend the smoke UI test with the R2A island pins (fox at stage, progressive spots, earned/locked) and add the mapping-consistency gate pin.
 

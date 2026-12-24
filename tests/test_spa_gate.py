@@ -17,7 +17,13 @@ import re
 
 import pytest
 
-from constants import ACCENT_COLORS, EXERCISE_TYPES, HABIT_TYPES, QUEST_POOL
+from constants import (
+    ACCENT_COLORS,
+    COLLECTIBLE_CATALOG,
+    EXERCISE_TYPES,
+    HABIT_TYPES,
+    QUEST_POOL,
+)
 
 
 @pytest.mark.asyncio
@@ -1573,6 +1579,42 @@ async def test_app_js_ships_world_island_runtime_wiring(client):
     assert "dataset.earned" in plants_fn, (
         "renderIslandPlants() must set the data-earned rendering seam"
     )
+
+
+@pytest.mark.asyncio
+async def test_island_plant_mapping_matches_collectible_catalogue(client):
+    """r2a-island-polish Unit 3: one plant per catalogue key, strictly growing
+    stage sets that end at the full catalogue, and one placement per plant."""
+    catalogue = {key for key, _ in COLLECTIBLE_CATALOG}
+
+    html = (await client.get("/")).text
+    artwork = re.findall(r'<g data-plant-key="([^"]+)">', html)
+    assert sorted(artwork) == sorted(catalogue), (
+        "every catalogue key needs exactly one plant artwork"
+    )
+
+    body = (await client.get("/static/app.js")).text
+    declared = re.search(
+        r"const ISLAND_PLANT_STAGES = (\[.*?\n\]);", body, re.DOTALL
+    )
+    assert declared is not None, "app.js must declare ISLAND_PLANT_STAGES"
+    stages: list[list[str]] = ast.literal_eval(declared.group(1))
+    assert len(stages) == 5
+    for number, keys in enumerate(stages, start=1):
+        assert len(keys) == len(set(keys)), f"stage {number} repeats a plant"
+        assert set(keys) <= catalogue, f"stage {number} has an unknown plant"
+    for number, (lower, upper) in enumerate(zip(stages, stages[1:]), start=2):
+        assert set(lower) < set(upper), f"stage {number} must grow the one before"
+    assert set(stages[-1]) == catalogue, "the last stage must show every plant"
+
+    placement = _js_block(
+        body, body.index("{", body.index("const ISLAND_PLANT_PLACEMENT = "))
+    )
+    placed = re.findall(r"^\s*(\w+): \[", placement, re.MULTILINE)
+    assert sorted(placed) == sorted(catalogue), (
+        "every plant needs exactly one placement"
+    )
+
 
 # ---- r2-completion S1 gate additions (quest-icons spec R1/R4) ------------
 # The format.js QUEST_DOMAIN_ICONS array-of-pairs literal (ast.literal_eval

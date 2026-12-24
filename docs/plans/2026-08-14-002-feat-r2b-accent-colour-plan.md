@@ -1,7 +1,7 @@
 ---
 title: "feat: R2B per-user accent colour selection"
 type: feat
-status: active
+status: completed
 date: 2026-08-14
 ---
 
@@ -63,7 +63,7 @@ A real user asked for a purple option. The app already has a full theme-preferen
 
 ## Implementation Units
 
-- [ ] **Unit 1: Backend accent setting (API + persistence)**
+- [x] **Unit 1: Backend accent setting (API + persistence)**
 
 **Goal:** `PUT /api/settings` accepts `accent`; persisted per user; validated; defaulted to `green`; excluded from onboarding.
 
@@ -100,7 +100,7 @@ A real user asked for a purple option. The app already has a full theme-preferen
 **Verification:**
 - Full pytest suite green including the new accent block; pyright clean.
 
-- [ ] **Unit 2: Frontend accent theming + settings UI (frontend lane)**
+- [x] **Unit 2: Frontend accent theming + settings UI (frontend lane)**
 
 **Goal:** Accent tokens for all five colours in both themes; FOUC-safe application; accent picker in Me/settings; accent applies across all surfaces; tests.
 
@@ -137,7 +137,7 @@ A real user asked for a purple option. The app already has a full theme-preferen
 **Verification:**
 - node frontend tests + pytest + pyright clean; smoke-ui.sh full pass on a scratch server (restart AFTER commit for the `?v=` stamp).
 
-- [ ] **Unit 3: Delivery — commits, PR, gate**
+- [x] **Unit 3: Delivery — commits, PR, gate**
 
 **Goal:** Land R2B as reviewable work-unit commits on `feat/r2b-accent-colour`, pass the RDD gate, open the PR, reconcile backlog + ROUTER-LOG.
 
