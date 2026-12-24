@@ -75,6 +75,20 @@ assert_visibility() {
   fi
 }
 
+# R2A island pins: the fox is drawn in the visible stage, and the plant layer
+# matches the stage set with an earned split equal to GET /api/collectibles
+# (server truth, so the pin does not depend on the quest rotation).
+# args = <theme label>
+assert_island_scene() {
+  local theme="$1"
+  local got
+  got="$(playwright-cli --raw eval "(() => { const stage = Number(document.querySelector('#world-island').dataset.currentStage); const vis = [...document.querySelectorAll('#world-island .island-stage')].find(s => getComputedStyle(s).display !== 'none'); const fox = vis && vis.querySelector('.island-fox'); const box = fox && fox.getBoundingClientRect(); const x = new XMLHttpRequest(); x.open('GET', '/api/collectibles', false); x.send(); const server = new Set(JSON.parse(x.responseText).collectibles.filter(c => c.earned).map(c => c.key)); const plants = [...document.querySelectorAll('#island-plants .island-plant')]; const keys = plants.map(p => p.dataset.plantKey); const problems = []; if (!box || box.width <= 0 || box.height <= 0) problems.push('no-fox'); if (keys.join() !== ISLAND_PLANT_STAGES[stage - 1].join()) problems.push('plant-set'); if (plants.some(p => (p.dataset.earned === 'true') !== server.has(p.dataset.plantKey))) problems.push('earned-split'); return problems.length ? problems.join(' ') : 'ok ' + plants.length; })()" 2>&1 | tr -d '"')"
+  case "$got" in
+    "ok "[1-9]*) step_ok "island scene: fox visible, plant set and earned split match the server ($theme, ${got#ok } plants)" ;;
+    *) step_fail "island scene: fox visible, plant set and earned split match the server ($theme, got '$got')" ;;
+  esac
+}
+
 cleanup() {
   playwright-cli close >/dev/null 2>&1
 }
@@ -238,6 +252,7 @@ if [ "$WORLD_VISIBLE_STAGES" = "1|1" ]; then
 else
   step_fail "exactly one island stage visible, stage 1 (got '$WORLD_VISIBLE_STAGES')"
 fi
+assert_island_scene light
 PLACEHOLDER_GONE="$(playwright-cli --raw eval "!document.body.textContent.includes('Your adventure map is coming soon.')" 2>&1 | tr -d '"')"
 if [ "$PLACEHOLDER_GONE" = "true" ]; then
   step_ok "world placeholder copy absent (light)"
@@ -273,6 +288,7 @@ if [ "$WORLD_VISIBLE_STAGES_DARK" = "1|1" ]; then
 else
   step_fail "exactly one island stage visible, stage 1 (dark, got '$WORLD_VISIBLE_STAGES_DARK')"
 fi
+assert_island_scene dark
 PLACEHOLDER_GONE_DARK="$(playwright-cli --raw eval "!document.body.textContent.includes('Your adventure map is coming soon.')" 2>&1 | tr -d '"')"
 if [ "$PLACEHOLDER_GONE_DARK" = "true" ]; then
   step_ok "world placeholder copy absent (dark)"
@@ -481,6 +497,17 @@ else
   step_fail "check-in card ships 5 mood buttons and the four HABIT_TYPES chips (got '$CHECKIN_CARD')"
 fi
 
+# The open mood quest row offers "Check in", which moves focus to the mood
+# buttons and does not change the quest.
+playwright-cli click '.quest-goto[data-quest-key="mood_checkin"]' >/dev/null 2>&1
+sleep 1
+GOTO_STATE="$(playwright-cli --raw eval "(() => { const row = document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]')?.closest('.quest-row'); const box = document.querySelector('#mood-checkin').getBoundingClientRect(); return document.activeElement?.dataset.mood + '|' + row?.dataset.status + '|' + (box.top >= 0 && box.bottom <= innerHeight); })()" 2>&1 | tr -d '"')"
+if [ "$GOTO_STATE" = "1|open|true" ]; then
+  step_ok "quest row Check in focuses the mood check-in and leaves the quest open"
+else
+  step_fail "quest row Check in focuses the mood check-in and leaves the quest open (got '$GOTO_STATE')"
+fi
+
 # Mood check-in -> the always-assigned mood_checkin flips to Auto-completed
 # and the XP chip rises by that quest's xp_value (rotation-independent).
 MOOD_QUEST_ID="$(playwright-cli --raw eval "(() => { const x = new XMLHttpRequest(); x.open('GET', '/api/quests', false); x.send(); const q = JSON.parse(x.responseText).quests.find(q => q.key === 'mood_checkin'); return q ? String(q.id) : 'none'; })()" 2>&1 | tr -d '"')"
@@ -536,6 +563,13 @@ if [ "$MOOD_ERROR_VISIBLE" = "true" ] && [ "$MOOD_SELECTION_KEPT" = "true" ] && 
 else
   step_fail "422 shows the mood error hint and preserves selection + note (error='$MOOD_ERROR_VISIBLE', pressed='$MOOD_SELECTION_KEPT', note='$MOOD_NOTE_KEPT')"
 fi
+
+# Journey check-in history: the mood and habit logged above, newest first.
+CHECKIN_HISTORY="$(playwright-cli --raw eval "[...document.querySelectorAll('#checkin-history-card .checkin-history-label')].map(e => e.textContent).join('|')" 2>&1 | tr -d '"')"
+case "$CHECKIN_HISTORY" in
+  "Water|Mood 4: good"|"Mood 4: good") step_ok "check-in history lists the logged check-ins ($CHECKIN_HISTORY)" ;;
+  *) step_fail "check-in history lists the logged check-ins (got '$CHECKIN_HISTORY')" ;;
+esac
 
 # ---- 5.16 quest actions: replace -> 409 -> complete (r1-quests-xp S4a) -----
 # Replace an open quest (one replacement per day): the replaced row disappears
@@ -885,7 +919,20 @@ playwright-cli click 'input[name="appearance"][value="system"]' >/dev/null 2>&1 
 sleep 1
 BACK_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
 [ "$BACK_THEME" = "light" ] && step_ok "theme restored after collectibles assertions" || step_fail "theme restored after collectibles assertions (got '$BACK_THEME')"
+# Top stage (mocked XP): every plant shows, with the 2-earned split intact.
+playwright-cli route "**/api/xp" --body='{"level":50,"title":"Legend","total_xp":122500,"xp_into_next":0,"next_level_at":127500,"recent_completions":[]}' --content-type=application/json >/dev/null 2>&1
+playwright-cli reload >/dev/null 2>&1
+sleep 1
+playwright-cli click "[data-tab=world]" >/dev/null 2>&1
+sleep 1
+WORLD_TOP="$(playwright-cli --raw eval "(() => { const plants = [...document.querySelectorAll('#island-plants .island-plant')]; const vis = [...document.querySelectorAll('#world-island .island-stage')].filter(s => getComputedStyle(s).display !== 'none'); return document.querySelector('#world-island').dataset.currentStage + '|' + plants.length + '|' + plants.filter(p => p.dataset.earned === 'true').length + '|' + (vis.length === 1 && vis[0].querySelector('.island-fox') !== null); })()" 2>&1 | tr -d '"')"
+[ "$WORLD_TOP" = "5|16|2|true" ] && step_ok "top island stage shows all 16 plants, 2 earned, with the fox" || step_fail "top island stage shows all 16 plants, 2 earned, with the fox (got '$WORLD_TOP')"
+playwright-cli unroute "**/api/xp" >/dev/null 2>&1
 playwright-cli unroute "**/api/collectibles" >/dev/null 2>&1
+# Drop the mocked level 50 from page state: the level-up banner below compares
+# against the last level the page saw.
+playwright-cli reload >/dev/null 2>&1
+sleep 1
 
 # ---- 5.20 celebration queue (S6): level-up banner -> achievement toast in
 # R18 order, once each, no reload replay; reduced-motion shows the banner
@@ -1048,6 +1095,12 @@ if [ "$ACCENT_TOKEN" != "#2f7d54" ] && [ -n "$ACCENT_TOKEN" ]; then
   step_ok "purple resolves a non-brand --accent token ($ACCENT_TOKEN)"
 else
   step_fail "purple resolves a non-brand --accent token (got '$ACCENT_TOKEN')"
+fi
+THEME_COLOR="$(playwright-cli --raw eval "document.querySelector('meta[name=\"theme-color\"]').content" 2>&1 | tr -d '"')"
+if [ "$THEME_COLOR" = "$ACCENT_TOKEN" ]; then
+  step_ok "browser theme-color follows the accent ($THEME_COLOR)"
+else
+  step_fail "browser theme-color follows the accent (got '$THEME_COLOR', want '$ACCENT_TOKEN')"
 fi
 SETTINGS_ACCENT="$(playwright-cli --raw eval "(() => { const x = new XMLHttpRequest(); x.open('GET', '/api/settings', false); x.send(); return String(JSON.parse(x.responseText).accent); })()" 2>&1 | tr -d '"')"
 if [ "$SETTINGS_ACCENT" = "purple" ]; then

@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins } = globalThis.WeightFormat;
 const {
   normalizeUsername,
   validateUsername,
@@ -1350,6 +1350,9 @@ function applyAccent(pref) {
   }
   localStorage.setItem("accent", accent);
   refreshChartColors();
+  // The browser toolbar follows the accent; the installed icon and manifest
+  // stay brand green because they are static files.
+  document.querySelector('meta[name="theme-color"]').content = CHART_COLORS.line;
   // Redraw only what is visible — mirrors applyTheme's visibility-gated redraw.
   if (!$("tab-journey").hidden) {
     drawChart(chartData.weightEntries, chartData.weightSummary);
@@ -1740,11 +1743,13 @@ async function loadQuestsAndXp() {
  * (spec 'Journey Data Loading'). Weekly joins the same allSettled batch so it
  * refreshes after every relevant UI reload (r2-completion S3). */
 async function loadJourneyCards(questsPayload, xpPayload) {
-  const [momRes, achRes, weeklyRes, collRes] = await Promise.allSettled([
+  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes] = await Promise.allSettled([
     fetchJson("/api/momentum"),
     fetchJson("/api/achievements"),
     fetchJson("/api/weekly"),
     fetchJson("/api/collectibles"),
+    fetchJson("/api/mood"),
+    fetchJson("/api/habits"),
   ]);
   renderJourneyXp(xpPayload);
   renderQuestHistory(questsPayload);
@@ -1761,6 +1766,7 @@ async function loadJourneyCards(questsPayload, xpPayload) {
   renderAchievements(achRes);
   renderWeekly(weeklyRes);
   renderCollectibles(collRes);
+  renderCheckinHistory(moodRes, habitRes);
   enqueueCelebrationEvents(drainCelebrationSignals());
   void flushCelebrationQueue();
 }
@@ -1969,6 +1975,50 @@ function renderQuestHistory(questsPayload) {
     // Non-done statuses award zero XP (spec 'Journey Progress Cards').
     awarded.textContent = q.status === "done" ? `+${q.xp_value} XP` : "0 XP";
     li.append(icon, date, name, status, awarded);
+    list.append(li);
+  }
+  el.append(list);
+}
+
+/* The newest mood and habit check-ins in one list. If either read fails, the
+ * card shows an error instead of a list with silent gaps. */
+const CHECKIN_HISTORY_LIMIT = 10;
+
+function renderCheckinHistory(moodRes, habitRes) {
+  const el = $("checkin-history-content");
+  el.innerHTML = "";
+  const loaded = moodRes.status === "fulfilled" && habitRes.status === "fulfilled";
+  const rows = loaded
+    ? recentCheckins(moodRes.value.entries, habitRes.value.entries, CHECKIN_HISTORY_LIMIT)
+    : [];
+  if (rows.length === 0) {
+    const hint = document.createElement("p");
+    hint.className = loaded ? "hint" : "hint error";
+    hint.textContent = loaded
+      ? "No check-ins yet — log a mood or a habit on Today."
+      : "Could not load check-ins";
+    el.append(hint);
+    return;
+  }
+  const list = document.createElement("ul");
+  list.className = "entry-list";
+  for (const row of rows) {
+    const li = document.createElement("li");
+    li.className = "checkin-history-row";
+    li.dataset.kind = row.kind;
+    const date = document.createElement("span");
+    date.className = "checkin-history-date";
+    date.textContent = formatDate(row.date);
+    const label = document.createElement("span");
+    label.className = "checkin-history-label";
+    label.textContent = row.label;
+    li.append(date, label);
+    if (row.note) {
+      const note = document.createElement("span");
+      note.className = "checkin-history-note";
+      note.textContent = row.note;
+      li.append(note);
+    }
     list.append(li);
   }
   el.append(list);
@@ -2184,7 +2234,7 @@ function renderQuests(data) {
     // Open rows offer Complete/Skip/Replace; terminal (done/skipped) rows
     // expose no invalid controls.
     if (q.status === "open") {
-      row.append(buildQuestActions(q.id));
+      row.append(buildQuestActions(q.id, q.key));
     }
     list.append(row);
   }
@@ -2192,9 +2242,31 @@ function renderQuests(data) {
   prevQuestStatus = data.quests.map((q) => ({ id: q.id, status: q.status }));
 }
 
-function buildQuestActions(questId) {
+/* Quests that the Check in card completes, and the section for each. */
+const CHECKIN_TARGETS = {
+  mood_checkin: "mood-checkin",
+  habit_checkin: "habit-quicklog",
+};
+
+/* Bring the quest's check-in section into view and focus its first control,
+ * so keyboard and screen-reader users land there too. */
+function goToCheckin(questKey) {
+  const section = $(CHECKIN_TARGETS[questKey]);
+  section.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
+  section.querySelector("button").focus({ preventScroll: true });
+}
+
+function buildQuestActions(questId, questKey) {
   const actions = document.createElement("div");
   actions.className = "quest-actions";
+  if (questKey in CHECKIN_TARGETS) {
+    const goto = document.createElement("button");
+    goto.type = "button";
+    goto.className = "quest-goto";
+    goto.dataset.questKey = questKey;
+    goto.textContent = "Check in";
+    actions.append(goto);
+  }
   for (const [action, label] of [
     ["complete", "Complete"],
     ["skip", "Skip"],
@@ -3032,6 +3104,11 @@ async function init() {
   $("goals-lifestyle-settings-form").addEventListener("submit", saveGoalsLifestyle);
   $("reminders-form").addEventListener("submit", saveReminders);
   $("quests-list").addEventListener("click", (ev) => {
+    const goto = ev.target.closest(".quest-goto");
+    if (goto) {
+      goToCheckin(goto.dataset.questKey);
+      return;
+    }
     const btn = ev.target.closest(".quest-action");
     if (!btn) return;
     mutateQuest(btn.dataset.questId, btn.dataset.action);

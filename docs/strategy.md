@@ -976,14 +976,15 @@ Unify the World/island scene into one coherent living picture: refresh the masco
 
 ### Implement
 
-* fresh pass over the mascot icon (cartoon fox) — reference images to be provided by the maintainer; regenerate `static/icons/*.png` via `make_icons.py` in the same change (icons must stay token-only, R2);
-* collectibles become unique island plants — one recognisable plant per collectible (or per family, per the reference set), rendered on/in the island when earned; locked tokens stay silhouettes;
+* fresh pass over the mascot icon (cartoon fox) in one flat, outline-free, Duolingo-like style (this replaced the outlined reference set in `docs/refs/r2a/`); the fox appears at every island stage; `static/icons/*.png` are regenerated via `make_icons.py`, which reads the fox symbol from `index.html`;
+* collectibles become unique island plants — one recognisable plant per collectible, in full colour when earned; locked plants stay silhouettes;
+* plant spots are progressive: each island stage shows only the collectibles in reach (5/8/12/14/16 plants), and the last stage shows all 16;
 * presentation-only (R10): the collectible catalogue/API contract and the engine are unchanged — no economy, XP, or progression impact;
 * both themes, mobile, reduced-motion static rendering; gate and smoke pins updated with the new artwork.
 
 ### Sequencing
 
-Rides on the merged R2 stack: the island render (`r2-world-xp-island`) and the collectibles shelf/API (`r2-completion`). Implementation starts only after the maintainer provides reference images.
+Rides on the merged R2 stack: the island render (`r2-world-xp-island`) and the collectibles shelf/API (`r2-completion`). Shipped in PRs #69–#76.
 
 ### Exit condition
 
