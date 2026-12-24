@@ -1621,7 +1621,7 @@ async def test_island_plant_mapping_matches_collectible_catalogue(client):
 # ---- r2-completion S1 gate additions (quest-icons spec R1/R4) ------------
 # The format.js QUEST_DOMAIN_ICONS array-of-pairs literal (ast.literal_eval
 # drift-guard, mirroring the EXERCISE_TYPES/HABIT_TYPES convention) pins the
-# nine-domain catalogue and the six stored QUEST_POOL subset; the app.js
+# nine-domain catalogue and the stored QUEST_POOL subset; the app.js
 # renderers place the decorative icon via iconForDomain with aria-hidden.
 
 _QUEST_ICON_DOMAINS = (

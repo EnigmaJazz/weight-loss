@@ -30,4 +30,4 @@ Backlog:
 - [x] **Accent colour selection (R2B)** — per-user accent colour (purple explicitly requested by a user, plus a small curated set: teal/blue/green/orange), token-only, extends the three-state theme preference; strategy §RELEASE 2B. **Done — PR #67.**
 - [ ] Mascot personality pass — reuse the fox from `static/icons/`; reaction states on milestones/streaks (strategy: World/Coach surfaces, later releases).
 - [ ] **Ongoing asset improvement (R2A+) — CONTINUOUS** — the reference-style fox + icon regen was a significant improvement; keep iterating on the icon/illustration assets: refine the PWA icons, plant artwork polish, fox pose variants, favicon/metadata treatment, and any asset the reference set can inform. Low-frequency maintenance item; pick up whenever asset polish is wanted (does NOT gate R2A delivery).
-- [ ] Coach + World screens (R3+) — personalised recommendations and progression maps per strategy.
+- [ ] Coach (R6) + World screens — personalised recommendations and progression maps per strategy.

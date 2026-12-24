@@ -1342,11 +1342,18 @@ async def _ensure_today_quests(
         past = await _recommendation_history(db, user, today)
         weights = recommend.rotation_weights(today, settings, past)
         levels = recommend.quest_levels(past)
+        recovering = rest.needs_recovery(
+            await run_db(db.last_active_date, user.id, today),
+            today,
+            await run_db(db.list_rest_days, user.id),
+        )
         rows = await run_db(
             db.insert_quests,
             user.id,
             today_str,
-            quests.generate_quests(user.id, today, settings, weights, levels),
+            quests.generate_quests(
+                user.id, today, settings, weights, levels, recovering
+            ),
         )
     facts = await run_db(db.quest_detection_facts, user.id, today_str)
     reconciled = quests.reconcile(rows, facts)

@@ -1,7 +1,7 @@
 ---
 date: 2026-12-24
 topic: r3-personalisation
-status: D1–D3 and D5 approved; D4, D6 and D7 open
+status: D1–D7 approved
 ---
 
 # R3 Personalisation — Requirements
@@ -47,6 +47,15 @@ The owner approved D5 on 2026-12-24. A user can mark today or a day in the next 
 - **XP:** a rest day gives none.
 - Past rest days cannot be added or removed.
 
+## Slice 4 — recovery quest (built)
+
+The owner approved D4, D6 and D7 on 2026-12-24. D4 keeps one replacement a day. D7 moves the Coach screen to R6. After 3 missed days in a row the day's quests include "Welcome back: log anything": any log completes it, for 20 XP.
+
+- **Missed day:** a day with no log and no completed quest. A planned rest day is not a missed day.
+- **New users:** a user who was never active does not get it.
+- **Slot:** it takes one of the three daily quests. "Keep the streak alive" stays out on that day, because the same log completes it.
+- **Domain:** `recovery`, which also counts as a domain for the Explorer achievement.
+
 ## Decisions
 
 | # | Question | Recommendation | Why |
@@ -58,12 +67,6 @@ The owner approved D5 on 2026-12-24. A user can mark today or a day in the next 
 | D5 | How does planned rest work? | The user marks today or a future day as rest, at most 2 days in 7. A rest day keeps the streak and momentum, and gives no XP | Strategy 2.4 says rest is an expected state |
 | D6 | When does a recovery quest appear, and what is it? | After 3 days with no log: one small quest that any log completes, for 20 XP | It gives an easy way back without a penalty message |
 | D7 | Does R3 include a Coach screen? | No. Move it to R6 with the AI coach | R3 rules can show their result on the existing quest rows |
-
-## Proposed slices after the decisions
-
-1. **Recovery quest** (D6): a rule in quest generation.
-
-Each slice is one pull request with tests first.
 
 ## Exit condition
 

@@ -12,11 +12,11 @@ import pytest
 
 from database import Database
 from main import create_app, init_app_state
-from constants import QUEST_POOL
 import database as database_module
 import routes as routes_module
 import weekly
 from tests.conftest import (
+    EVERYDAY_KEYS,
     auth_user_id,
     make_user,
     mark_done,
@@ -499,7 +499,7 @@ async def test_weekly_mutation_award_isolated_between_users(pair, app, monkeypat
     assert alice_user is not None and bob_user is not None
     monday = weekly.week_start(fixed)
     db.stamp_weekly_activation(alice_user.id, f"{monday.isoformat()} 09:00:00")
-    mark_done(db, alice_user.id, monday, [entry[0] for entry in QUEST_POOL])
+    mark_done(db, alice_user.id, monday, EVERYDAY_KEYS)
     mark_done(
         db,
         alice_user.id,

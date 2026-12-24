@@ -21,6 +21,10 @@ WEDNESDAY = date(2026, 8, 5)
 SUNDAY = date(2026, 8, 9)
 
 
+# The quests that any log row completes.
+ANY_LOG = {"streak_alive", "recovery_log"}
+
+
 def _pool_by_key() -> dict[str, tuple[str, str, str, str, int, str]]:
     """Pool entries keyed by quest key: (key, domain, title, desc, xp, size)."""
     return {entry[0]: entry for entry in QUEST_POOL}
@@ -67,6 +71,7 @@ class TestQuestPool:
             "log_meal",
             "streak_alive",
             "habit_checkin",
+            "recovery_log",
         }
         # Normative XP values (spec table: small/20, normal/40).
         assert by_key["log_weight"][4] == 20
@@ -312,7 +317,7 @@ class TestDetectionMatrix:
         facts = QuestDetectionFacts(
             date=WEDNESDAY.isoformat(), has_weight=True, has_any_entry=True
         )
-        assert quests.detect(facts) == {"log_weight", "streak_alive"}
+        assert quests.detect(facts) == {"log_weight", *ANY_LOG}
 
     def test_exercise_threshold_is_ten_minutes(self) -> None:
         under = QuestDetectionFacts(date=WEDNESDAY.isoformat(), exercise_min=9)
@@ -320,7 +325,7 @@ class TestDetectionMatrix:
             date=WEDNESDAY.isoformat(), exercise_min=10, has_any_entry=True
         )
         assert quests.detect(under) == set()
-        assert quests.detect(at) == {"exercise_10", "streak_alive"}
+        assert quests.detect(at) == {"exercise_10", *ANY_LOG}
 
     def test_exercise_quest_needs_the_minutes_of_its_level(self) -> None:
         for level, minutes, _ in QUEST_LEVELS["exercise_10"]:
@@ -357,19 +362,19 @@ class TestDetectionMatrix:
         facts = QuestDetectionFacts(
             date=WEDNESDAY.isoformat(), has_meal=True, has_any_entry=True
         )
-        assert quests.detect(facts) == {"log_meal", "streak_alive"}
+        assert quests.detect(facts) == {"log_meal", *ANY_LOG}
 
     def test_mood_row_detects_mood_checkin(self) -> None:
         facts = QuestDetectionFacts(
             date=WEDNESDAY.isoformat(), has_mood=True, has_any_entry=True
         )
-        assert quests.detect(facts) == {"mood_checkin", "streak_alive"}
+        assert quests.detect(facts) == {"mood_checkin", *ANY_LOG}
 
     def test_habit_row_detects_habit_checkin(self) -> None:
         facts = QuestDetectionFacts(
             date=WEDNESDAY.isoformat(), has_habit=True, has_any_entry=True
         )
-        assert quests.detect(facts) == {"habit_checkin", "streak_alive"}
+        assert quests.detect(facts) == {"habit_checkin", *ANY_LOG}
 
     def test_streak_alive_from_mood_or_habit_only(self) -> None:
         # streak_alive counts ANY qualifying entry row — a mood row alone or a
@@ -380,10 +385,10 @@ class TestDetectionMatrix:
         habit_only = QuestDetectionFacts(
             date=WEDNESDAY.isoformat(), has_habit=True, has_any_entry=True
         )
-        assert quests.detect(mood_only) == {"mood_checkin", "streak_alive"}
-        assert quests.detect(habit_only) == {"habit_checkin", "streak_alive"}
+        assert quests.detect(mood_only) == {"mood_checkin", *ANY_LOG}
+        assert quests.detect(habit_only) == {"habit_checkin", *ANY_LOG}
 
-    def test_full_facts_detect_all_six_keys(self) -> None:
+    def test_full_facts_detect_every_key(self) -> None:
         full = QuestDetectionFacts(
             date=WEDNESDAY.isoformat(),
             has_weight=True,
@@ -393,14 +398,7 @@ class TestDetectionMatrix:
             has_habit=True,
             has_any_entry=True,
         )
-        assert quests.detect(full) == {
-            "log_weight",
-            "exercise_10",
-            "log_meal",
-            "mood_checkin",
-            "habit_checkin",
-            "streak_alive",
-        }
+        assert quests.detect(full) == set(_pool_by_key())
 
     def test_reconcile_marks_detected_open_quests_done(self) -> None:
         day_quests = [
