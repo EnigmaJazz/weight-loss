@@ -10,9 +10,10 @@ the persistence layer stamps the source and completion timestamp.
 
 from datetime import date
 from hashlib import sha256
-from typing import AbstractSet, Optional, Sequence
+from math import log1p
+from typing import AbstractSet, Mapping, Optional, Sequence
 
-from constants import QUEST_POOL
+from constants import MANDATORY_QUEST_KEYS, QUEST_POOL
 from models import AppSettings, Quest, QuestDetectionFacts
 
 # Every key that can fill the two non-mandatory daily slots: the four rotating
@@ -28,7 +29,7 @@ _POOL_BY_KEY: dict[str, tuple[str, str, str, str, int, str]] = {
 }
 
 _ROTATING_KEYS: tuple[str, ...] = tuple(
-    entry[0] for entry in QUEST_POOL if entry[0] not in ("mood_checkin", "log_weight")
+    entry[0] for entry in QUEST_POOL if entry[0] not in MANDATORY_QUEST_KEYS
 )
 
 # DEFAULT_SETTINGS["reminder_weekday"] (Monday), used when a user's schedule
@@ -43,15 +44,33 @@ def _rotation_rank(user_id: int, day: date, key: str) -> bytes:
     return sha256(f"{user_id}:{day.isoformat()}:{key}".encode()).digest()
 
 
+def _weighted_rank(
+    user_id: int, day: date, key: str, weights: Mapping[str, float]
+) -> tuple[float, bytes]:
+    """Rank for weighted sampling without replacement: the digest read as a
+    uniform number u gives -ln(1 - u) / weight, so a heavier key tends to rank
+    first. Equal weights keep the plain digest order."""
+    digest = _rotation_rank(user_id, day, key)
+    # 53 bits fit a float exactly, so u stays below 1.
+    uniform = (int.from_bytes(digest[:8]) >> 11) / 2**53
+    return -log1p(-uniform) / weights.get(key, 1.0), digest
+
+
 def _rotating_keys(
-    user_id: int, day: date, exclude: AbstractSet[str]
+    user_id: int,
+    day: date,
+    exclude: AbstractSet[str],
+    weights: Optional[Mapping[str, float]] = None,
 ) -> list[str]:
-    """The four rotating keys ranked by digest then catalogue order, minus
-    ``exclude``. The stable sort keeps catalogue order as the tie-break."""
+    """The four rotating keys in rank order, minus ``exclude``. ``weights``
+    (recommend.py; every weight above zero) makes a key more or less likely to
+    rank first; None means equal weights."""
+    resolved = weights if weights is not None else {}
     return [
         key
         for key in sorted(
-            _ROTATING_KEYS, key=lambda key: _rotation_rank(user_id, day, key)
+            _ROTATING_KEYS,
+            key=lambda key: _weighted_rank(user_id, day, key, resolved),
         )
         if key not in exclude
     ]
@@ -68,22 +87,35 @@ def is_weigh_in_day(day: date, settings: AppSettings) -> bool:
     return day.weekday() == reminder_weekday
 
 
-def selected_keys(user_id: int, day: date, settings: AppSettings) -> list[str]:
+def selected_keys(
+    user_id: int,
+    day: date,
+    settings: AppSettings,
+    weights: Optional[Mapping[str, float]] = None,
+) -> list[str]:
     """The day's quest keys in assignment order: mood_checkin, then log_weight
     on weigh-in days, then the highest-ranked rotating keys to reach three.
-    Deterministic for a given (user_id, date) and never duplicate within a
-    day."""
+    Deterministic for a given (user_id, date, weights) and never duplicate
+    within a day."""
     picks = ["mood_checkin"]
     if is_weigh_in_day(day, settings):
         picks.append("log_weight")
-    picks.extend(_rotating_keys(user_id, day, frozenset())[: 3 - len(picks)])
+    picks.extend(_rotating_keys(user_id, day, frozenset(), weights)[: 3 - len(picks)])
     return picks
 
 
-def generate_quests(user_id: int, day: date, settings: AppSettings) -> list[Quest]:
+def generate_quests(
+    user_id: int,
+    day: date,
+    settings: AppSettings,
+    weights: Optional[Mapping[str, float]] = None,
+) -> list[Quest]:
     """The day's three quest drafts (status open, source rules) with catalogue
     metadata, in assignment order. Persistence is database.py's job."""
-    return [draft_for_key(key, day) for key in selected_keys(user_id, day, settings)]
+    return [
+        draft_for_key(key, day)
+        for key in selected_keys(user_id, day, settings, weights)
+    ]
 
 
 def draft_for_key(key: str, day: date) -> Quest:
@@ -112,6 +144,7 @@ def can_replace(
     day: date,
     assigned_keys: AbstractSet[str],
     replaced_count: int,
+    weights: Optional[Mapping[str, float]] = None,
 ) -> tuple[bool, Optional[str]]:
     """Whether a replacement is allowed and which key it would use. Denied
     (False, None) when the one-per-day cap is reached or every rotating key is
@@ -119,7 +152,7 @@ def can_replace(
     unassigned rotating key."""
     if replaced_count >= 1:
         return False, None
-    ranked = _rotating_keys(user_id, day, assigned_keys)
+    ranked = _rotating_keys(user_id, day, assigned_keys, weights)
     if not ranked:
         return False, None
     return True, ranked[0]

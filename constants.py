@@ -276,6 +276,35 @@ QUEST_POOL: tuple[tuple[str, str, str, str, int, str], ...] = (
     ),
 )
 
+# Assigned by fixed rules, never by the rotation: the daily mood check-in and
+# the weekly weigh-in.
+MANDATORY_QUEST_KEYS: tuple[str, ...] = ("mood_checkin", "log_weight")
+
+# ---- quest recommendation (R3, recommend.py) ----
+
+# Rotating quests that serve each PRIMARY_GOALS value and each health domain
+# offered by the settings form. A goal or domain without an entry is neutral.
+GOAL_QUESTS: dict[str, tuple[str, ...]] = {
+    "weight_loss": ("exercise_10", "log_meal"),
+    "fitness": ("exercise_10", "streak_alive"),
+    "wellbeing": ("habit_checkin",),
+}
+DOMAIN_QUESTS: dict[str, tuple[str, ...]] = {
+    "nutrition": ("log_meal",),
+    "exercise": ("exercise_10",),
+    "sleep": ("habit_checkin",),
+    "hydration": ("habit_checkin",),
+}
+
+RECOMMEND_HISTORY_DAYS = 28  # how far back the score looks
+RECOMMEND_RELEVANCE_STEP = 0.5  # added per matching goal and per matching domain
+RECOMMEND_LOW_FACTOR = 0.5  # rejected category, or a harder quest often missed
+RECOMMEND_REPEAT_FACTOR = 0.7  # assigned yesterday
+RECOMMEND_REJECTIONS = 3
+RECOMMEND_FAILURE_RUN = 3
+RECOMMEND_RATE_ATTEMPTS = 7
+RECOMMEND_MIN_COMPLETION_RATE = 0.4
+
 # ---- achievements (r2-achievements) ----
 
 # Achievement catalogue as ordered (key, title) pairs. Order is normative:
