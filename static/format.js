@@ -448,7 +448,28 @@
     return Number.isInteger(n) && n >= 1 && n <= 5;
   }
 
-  const api = { fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood };
+  // Same words as the aria-labels of the five mood buttons (index.html).
+  const MOOD_LABELS = ["not great", "a bit low", "okay", "good", "great"];
+
+  /** "Mood 2: a bit low" for a stored mood; fails loudly outside 1..5. */
+  function moodLabel(value) {
+    if (!validateMood(value)) throw new Error(`Unknown mood: ${value}`);
+    return `Mood ${value}: ${MOOD_LABELS[Number(value) - 1]}`;
+  }
+
+  /** Mood and habit entries as one list of {kind, date, label, note}: newest
+   * day first, then the entry logged last, at most `limit` rows. */
+  function recentCheckins(moods, habits, limit) {
+    const rows = [
+      ...moods.map((e) => ({ kind: "mood", entry: e, label: moodLabel(e.mood), note: e.note ?? "" })),
+      ...habits.map((e) => ({ kind: "habit", entry: e, label: habitLabel(e.habit_type), note: "" })),
+    ];
+    const sortKey = ({ entry }) => `${entry.date} ${entry.created_at}`;
+    rows.sort((a, b) => (sortKey(a) < sortKey(b) ? 1 : sortKey(a) > sortKey(b) ? -1 : 0));
+    return rows.slice(0, limit).map(({ kind, entry, label, note }) => ({ kind, date: entry.date, label, note }));
+  }
+
+  const api = { fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

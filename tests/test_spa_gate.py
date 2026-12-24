@@ -2016,3 +2016,63 @@ async def test_style_css_checkin_rules_token_only(client):
     # Mood row stays usable on narrow mobile: the base rule already wraps
     # (.checkin-mood-row,.checkin-habit-row carries flex-wrap unconditionally).
     assert re.search(r"\.checkin-mood-row\s*,\s*\.checkin-habit-row\s*\{[^}]*flex-wrap", sheet) is not None
+
+
+# ---- check-in follow-ups: row affordance, history card, theme-color --------
+
+
+@pytest.mark.asyncio
+async def test_open_checkin_quests_link_to_the_checkin_card(client):
+    body = (await client.get("/static/app.js")).text
+    html = (await client.get("/")).text
+    declared = re.search(r"const CHECKIN_TARGETS = (\{[^}]*\});", body)
+    assert declared is not None, "app.js must declare CHECKIN_TARGETS"
+    targets = dict(re.findall(r'(\w+): "([\w-]+)"', declared.group(1)))
+    assert targets == {
+        "mood_checkin": "mood-checkin",
+        "habit_checkin": "habit-quicklog",
+    }
+    assert set(targets) <= {entry[0] for entry in QUEST_POOL}
+    for section_id in targets.values():
+        assert f'id="{section_id}"' in html
+    # A navigation control, so it stays outside the mutation controls.
+    assert 'className = "quest-goto"' in _js_fn_body(body, "buildQuestActions")
+    goto = _js_fn_body(body, "goToCheckin")
+    assert "scrollIntoView" in goto and "reducedMotion()" in goto
+    assert ".focus(" in goto
+
+
+@pytest.mark.asyncio
+async def test_journey_ships_checkin_history(client):
+    html = (await client.get("/")).text
+    journey = html[html.index('id="tab-journey"') : html.index('id="tab-world"')]
+    assert journey.index('id="quest-history-card"') < journey.index(
+        'id="checkin-history-card"'
+    )
+    body = (await client.get("/static/app.js")).text
+    load = _js_fn_body(body, "loadJourneyCards")
+    assert 'fetchJson("/api/mood")' in load and 'fetchJson("/api/habits")' in load
+    render = _js_fn_body(body, "renderCheckinHistory")
+    # Notes are user text: they must never reach innerHTML.
+    assert "note.textContent" in render
+    assert re.findall(r"innerHTML = (.*)", render) == ['"";']
+
+
+@pytest.mark.asyncio
+async def test_mood_labels_match_the_checkin_buttons(client):
+    """format.js moodLabel mirrors the aria-labels of the five mood buttons."""
+    html = (await client.get("/")).text
+    script = (await client.get("/static/format.js")).text
+    buttons = re.findall(r'data-mood="\d"[^>]*aria-label="Mood \d: ([^"]+)"', html)
+    declared = re.search(r"const MOOD_LABELS = (\[[^\]]*\]);", script)
+    assert declared is not None, "format.js must declare MOOD_LABELS"
+    assert ast.literal_eval(declared.group(1)) == buttons
+    assert len(buttons) == 5
+
+
+@pytest.mark.asyncio
+async def test_accent_choice_updates_theme_color(client):
+    body = (await client.get("/static/app.js")).text
+    accent = _js_fn_body(body, "applyAccent")
+    assert 'meta[name="theme-color"]' in accent
+    assert accent.index("refreshChartColors()") < accent.index("theme-color")
