@@ -497,6 +497,17 @@ else
   step_fail "check-in card ships 5 mood buttons and the four HABIT_TYPES chips (got '$CHECKIN_CARD')"
 fi
 
+# The open mood quest row offers "Check in", which moves focus to the mood
+# buttons and does not change the quest.
+playwright-cli click '.quest-goto[data-quest-key="mood_checkin"]' >/dev/null 2>&1
+sleep 1
+GOTO_STATE="$(playwright-cli --raw eval "(() => { const row = document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]')?.closest('.quest-row'); const box = document.querySelector('#mood-checkin').getBoundingClientRect(); return document.activeElement?.dataset.mood + '|' + row?.dataset.status + '|' + (box.top >= 0 && box.bottom <= innerHeight); })()" 2>&1 | tr -d '"')"
+if [ "$GOTO_STATE" = "1|open|true" ]; then
+  step_ok "quest row Check in focuses the mood check-in and leaves the quest open"
+else
+  step_fail "quest row Check in focuses the mood check-in and leaves the quest open (got '$GOTO_STATE')"
+fi
+
 # Mood check-in -> the always-assigned mood_checkin flips to Auto-completed
 # and the XP chip rises by that quest's xp_value (rotation-independent).
 MOOD_QUEST_ID="$(playwright-cli --raw eval "(() => { const x = new XMLHttpRequest(); x.open('GET', '/api/quests', false); x.send(); const q = JSON.parse(x.responseText).quests.find(q => q.key === 'mood_checkin'); return q ? String(q.id) : 'none'; })()" 2>&1 | tr -d '"')"
@@ -552,6 +563,13 @@ if [ "$MOOD_ERROR_VISIBLE" = "true" ] && [ "$MOOD_SELECTION_KEPT" = "true" ] && 
 else
   step_fail "422 shows the mood error hint and preserves selection + note (error='$MOOD_ERROR_VISIBLE', pressed='$MOOD_SELECTION_KEPT', note='$MOOD_NOTE_KEPT')"
 fi
+
+# Journey check-in history: the mood and habit logged above, newest first.
+CHECKIN_HISTORY="$(playwright-cli --raw eval "[...document.querySelectorAll('#checkin-history-card .checkin-history-label')].map(e => e.textContent).join('|')" 2>&1 | tr -d '"')"
+case "$CHECKIN_HISTORY" in
+  "Water|Mood 4: good"|"Mood 4: good") step_ok "check-in history lists the logged check-ins ($CHECKIN_HISTORY)" ;;
+  *) step_fail "check-in history lists the logged check-ins (got '$CHECKIN_HISTORY')" ;;
+esac
 
 # ---- 5.16 quest actions: replace -> 409 -> complete (r1-quests-xp S4a) -----
 # Replace an open quest (one replacement per day): the replaced row disappears
@@ -1077,6 +1095,12 @@ if [ "$ACCENT_TOKEN" != "#2f7d54" ] && [ -n "$ACCENT_TOKEN" ]; then
   step_ok "purple resolves a non-brand --accent token ($ACCENT_TOKEN)"
 else
   step_fail "purple resolves a non-brand --accent token (got '$ACCENT_TOKEN')"
+fi
+THEME_COLOR="$(playwright-cli --raw eval "document.querySelector('meta[name=\"theme-color\"]').content" 2>&1 | tr -d '"')"
+if [ "$THEME_COLOR" = "$ACCENT_TOKEN" ]; then
+  step_ok "browser theme-color follows the accent ($THEME_COLOR)"
+else
+  step_fail "browser theme-color follows the accent (got '$THEME_COLOR', want '$ACCENT_TOKEN')"
 fi
 SETTINGS_ACCENT="$(playwright-cli --raw eval "(() => { const x = new XMLHttpRequest(); x.open('GET', '/api/settings', false); x.send(); return String(JSON.parse(x.responseText).accent); })()" 2>&1 | tr -d '"')"
 if [ "$SETTINGS_ACCENT" = "purple" ]; then

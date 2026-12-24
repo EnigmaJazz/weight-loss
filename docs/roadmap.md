@@ -25,9 +25,10 @@ Done. The art pass shipped in PRs #69–#76. The plant mapping gate, the island 
 
 ## Small follow-ups (deferred from shipped plans)
 
-- [ ] Quest-row "Check in" affordance that scrolls/focuses the quick check-in card (inapp-quicklog plan)
-- [ ] Mood/habit history list in the UI — GET endpoints already exist (inapp-quicklog plan)
-- [ ] Per-accent favicon / manifest / theme-color (excluded from R2B)
+- [x] Quest-row "Check in" button that moves to the quick check-in card
+- [x] Check-in history card on Journey (newest 10 moods and habits)
+- [x] Browser theme-color follows the accent
+- [ ] Per-accent favicon and manifest: static files, so this needs per-user routes (owner decision)
 
 ## Later — R3 rules-based personalisation (next release)
 
