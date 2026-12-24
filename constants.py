@@ -280,6 +280,14 @@ QUEST_POOL: tuple[tuple[str, str, str, str, int, str], ...] = (
 # the weekly weigh-in.
 MANDATORY_QUEST_KEYS: tuple[str, ...] = ("mood_checkin", "log_weight")
 
+# Levels of a rotating quest as (level, minutes, xp_value), easiest first. The
+# quest row stores the level in quests.difficulty; the "normal" level repeats
+# the QUEST_POOL values. A quest without an entry has one fixed level.
+QUEST_LEVELS: dict[str, tuple[tuple[str, int, int], ...]] = {
+    "exercise_10": (("easy", 5, 20), ("normal", 10, 40), ("challenge", 20, 60)),
+}
+DEFAULT_QUEST_LEVEL = "normal"
+
 # ---- quest recommendation (R3, recommend.py) ----
 
 # Rotating quests that serve each PRIMARY_GOALS value and each health domain
@@ -298,10 +306,11 @@ DOMAIN_QUESTS: dict[str, tuple[str, ...]] = {
 
 RECOMMEND_HISTORY_DAYS = 28  # how far back the score looks
 RECOMMEND_RELEVANCE_STEP = 0.5  # added per matching goal and per matching domain
-RECOMMEND_LOW_FACTOR = 0.5  # rejected category, or a harder quest often missed
+RECOMMEND_LOW_FACTOR = 0.5  # rejected category, or a levelled quest often missed
 RECOMMEND_REPEAT_FACTOR = 0.7  # assigned yesterday
 RECOMMEND_REJECTIONS = 3
-RECOMMEND_FAILURE_RUN = 3
+RECOMMEND_FAILURE_RUN = 3  # misses in a row at one level: one level easier
+RECOMMEND_SUCCESS_RUN = 5  # completions in a row at one level: one level harder
 RECOMMEND_RATE_ATTEMPTS = 7
 RECOMMEND_MIN_COMPLETION_RATE = 0.4
 

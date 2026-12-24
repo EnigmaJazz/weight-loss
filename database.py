@@ -1320,6 +1320,35 @@ class Database:
             return None
         return _quest_from_row(row)
 
+    def set_quest_level(
+        self, user_id: int, quest_id: int, draft: Quest
+    ) -> Optional[Quest]:
+        """Give an open quest the text, XP and difficulty of ``draft``. The
+        status check is in the UPDATE, so a quest that completes at the same
+        time keeps its XP. None when no open quest matches."""
+        with self._tx() as conn:
+            updated = conn.execute(
+                "UPDATE quests SET title = ?, description = ?, xp_value = ?,"
+                " difficulty = ? WHERE id = ? AND user_id = ? AND status = 'open'",
+                (
+                    draft.title,
+                    draft.description,
+                    draft.xp_value,
+                    draft.difficulty,
+                    quest_id,
+                    user_id,
+                ),
+            )
+            if updated.rowcount == 0:
+                return None
+            row = conn.execute(
+                "SELECT id, date, quest_key, domain, title, description, xp_value,"
+                " status, difficulty, source, completed_at, created_at"
+                " FROM quests WHERE id = ? AND user_id = ?",
+                (quest_id, user_id),
+            ).fetchone()
+        return _quest_from_row(row)
+
     def list_assigned_keys_today(self, user_id: int, date_str: str) -> set[str]:
         """Distinct quest keys with any row for the user+date (assigned or
         replaced) — the replacement-exclusion set."""

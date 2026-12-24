@@ -2234,12 +2234,33 @@ function renderQuests(data) {
     // Open rows offer Complete/Skip/Replace; terminal (done/skipped) rows
     // expose no invalid controls.
     if (q.status === "open") {
+      const levels = data.levels?.[q.key];
+      if (levels) row.append(buildQuestLevels(q, levels));
       row.append(buildQuestActions(q.id, q.key));
     }
     list.append(row);
   }
   enqueueCelebrationEvents(questStatusChanged(prevQuestStatus, data.quests).map((d) => ({ type: "quest_delight", questId: d.questId })));
   prevQuestStatus = data.quests.map((q) => ({ id: q.id, status: q.status }));
+}
+
+/* One button per level of an open quest; the pressed one is the level in use. */
+function buildQuestLevels(quest, levels) {
+  const group = document.createElement("div");
+  group.className = "quest-levels";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Quest level");
+  for (const { level, minutes } of levels) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "quest-level";
+    btn.dataset.level = level;
+    btn.dataset.questId = String(quest.id);
+    btn.setAttribute("aria-pressed", String(quest.difficulty === level));
+    btn.textContent = `${level[0].toUpperCase()}${level.slice(1)}\n${minutes} min`;
+    group.append(btn);
+  }
+  return group;
 }
 
 /* Quests that the Check in card completes, and the section for each. */
@@ -2289,14 +2310,24 @@ function buildQuestActions(questId, questKey) {
  * refreshes to done and the chip reflects the new total. A rejected second
  * replacement (409) leaves the rendered assignment unchanged and surfaces
  * the server detail in the accessible error region. */
-async function mutateQuest(questId, action) {
+/* The rows are drawn again after the change, so put the focus back on the
+ * pressed level for keyboard users. */
+async function setQuestLevel(btn) {
+  if (btn.getAttribute("aria-pressed") === "true") return;
+  await mutateQuest(btn.dataset.questId, "level", { level: btn.dataset.level });
+  document.querySelector('#quests-list .quest-level[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+async function mutateQuest(questId, action, body) {
   const card = $("quests-card");
   const errorEl = $("quests-error");
-  for (const btn of card.querySelectorAll(".quest-action")) btn.disabled = true;
+  const controls = ".quest-action, .quest-level";
+  for (const btn of card.querySelectorAll(controls)) btn.disabled = true;
   errorEl.hidden = true;
   try {
     const res = await fetchJson(`/api/quests/${questId}/${action}`, {
       method: "POST",
+      ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
     // mutateQuest POST reports a level crossing; consumed by the next
     // successful XP read so a failed read cannot lose it.
@@ -2304,10 +2335,10 @@ async function mutateQuest(questId, action) {
     const r1 = await loadQuestsAndXp();
     await loadJourneyCards(r1.quests, r1.xp);
   } catch (err) {
-    errorEl.textContent = `Could not ${action} quest: ${err.message}`;
+    errorEl.textContent = `Could not ${action === "level" ? "change the level of the" : action} quest: ${err.message}`;
     errorEl.hidden = false;
   } finally {
-    for (const btn of card.querySelectorAll(".quest-action")) btn.disabled = false;
+    for (const btn of card.querySelectorAll(controls)) btn.disabled = false;
   }
 }
 
@@ -3107,6 +3138,11 @@ async function init() {
     const goto = ev.target.closest(".quest-goto");
     if (goto) {
       goToCheckin(goto.dataset.questKey);
+      return;
+    }
+    const level = ev.target.closest(".quest-level");
+    if (level) {
+      void setQuestLevel(level);
       return;
     }
     const btn = ev.target.closest(".quest-action");

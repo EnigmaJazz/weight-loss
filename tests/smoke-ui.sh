@@ -437,6 +437,24 @@ else
   step_fail "open quest rows offer Complete/Skip/Replace (got '$OPEN_ACTIONS')"
 fi
 
+# Quest level: the choice changes the open exercise quest, and focus stays on
+# the pressed level. The rotation decides whether that quest is assigned today.
+if [ "$(playwright-cli --raw eval "document.querySelectorAll('.quest-row[data-status=\"open\"] .quest-level').length" 2>&1 | tr -d '"')" = "3" ]; then
+  LEVELS=""
+  for level in challenge normal; do
+    playwright-cli click ".quest-level[data-level=\"$level\"]" >/dev/null 2>&1
+    sleep 1
+    LEVELS="$LEVELS$(playwright-cli --raw eval "(() => { const b = document.querySelector('.quest-level[aria-pressed=\"true\"]'); const row = b.closest('.quest-row'); return [b.dataset.level, document.activeElement === b, row.querySelector('.quest-title').textContent.trim(), row.querySelector('.quest-xp').textContent].join('|'); })()" 2>&1 | tr -d '"');"
+  done
+  if [ "$LEVELS" = "challenge|true|Move for 20 minutes|+60 XP;normal|true|Move for 10 minutes|+40 XP;" ]; then
+    step_ok "quest level buttons change the quest, its XP and the focus"
+  else
+    step_fail "quest level buttons change the quest, its XP and the focus (got '$LEVELS')"
+  fi
+else
+  step_ok "no open exercise quest today — quest level pin skipped (rotation)"
+fi
+
 TERMINAL_ACTIONS="$(playwright-cli --raw eval "(() => { let n = 0; for (const row of document.querySelectorAll('#quests-card .quest-row[data-status=\"done\"], #quests-card .quest-row[data-status=\"skipped\"]')) n += row.querySelectorAll('.quest-action').length; return String(n); })()" 2>&1 | tr -d '"')"
 if [ "$TERMINAL_ACTIONS" = "0" ]; then
   step_ok "terminal quest rows expose no action controls"

@@ -2118,3 +2118,13 @@ async def test_accent_choice_updates_theme_color(client):
     accent = _js_fn_body(body, "applyAccent")
     assert 'meta[name="theme-color"]' in accent
     assert accent.index("refreshChartColors()") < accent.index("theme-color")
+
+
+@pytest.mark.asyncio
+async def test_open_quests_offer_their_levels(client):
+    body = (await client.get("/static/app.js")).text
+    assert "buildQuestLevels(q, levels)" in _js_fn_body(body, "renderQuests")
+    levels = _js_fn_body(body, "buildQuestLevels")
+    assert '"aria-pressed"' in levels and '"aria-label", "Quest level"' in levels
+    assert "innerHTML" not in levels
+    assert ".quest-action, .quest-level" in _js_fn_body(body, "mutateQuest")

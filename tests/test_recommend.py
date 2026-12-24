@@ -8,7 +8,7 @@ import pytest
 
 import quests
 import recommend
-from constants import DOMAIN_QUESTS, GOAL_QUESTS, PRIMARY_GOALS, QUEST_POOL
+from constants import DOMAIN_QUESTS, GOAL_QUESTS, PRIMARY_GOALS, QUEST_LEVELS, QUEST_POOL
 from database import Database
 from models import AppSettings, Quest
 from tests.conftest import auth_user_id, make_user
@@ -18,7 +18,7 @@ SETTINGS = AppSettings(reminder_weekday=0)
 ROTATING = {"exercise_10", "log_meal", "streak_alive", "habit_checkin"}
 
 
-def _past(key: str, days_ago: int, status: str) -> Quest:
+def _past(key: str, days_ago: int, status: str, level: str = "normal") -> Quest:
     entry = next(e for e in QUEST_POOL if e[0] == key)
     day = TODAY - timedelta(days=days_ago)
     return Quest(
@@ -30,7 +30,7 @@ def _past(key: str, days_ago: int, status: str) -> Quest:
         description=entry[3],
         xp_value=entry[4],
         status=status,
-        difficulty=entry[5],
+        difficulty=level if key in QUEST_LEVELS else entry[5],
         source="rules",
         created_at="",
     )
@@ -87,13 +87,16 @@ def test_three_rejections_lower_the_weight(status: str) -> None:
     assert weights["habit_checkin"] == 1.0
 
 
-def test_three_misses_in_a_row_lower_the_harder_quest_only() -> None:
-    missed = [_past("exercise_10", d, "open") for d in (2, 4, 6)]
+def test_three_misses_at_the_easiest_level_lower_the_weight() -> None:
+    missed = [_past("exercise_10", d, "open", "easy") for d in (2, 4, 6)]
     assert recommend.rotation_weights(TODAY, SETTINGS, missed)["exercise_10"] == 0.5
     # A completion inside the run ends it.
-    recovered = [_past("exercise_10", 2, "done"), *missed[1:]]
+    recovered = [_past("exercise_10", 2, "done", "easy"), *missed[1:]]
     assert recommend.rotation_weights(TODAY, SETTINGS, recovered)["exercise_10"] == 1.0
-    # Small quests have no easier level to move to.
+    # At a harder level the misses lower the level, so the weight stays.
+    normal = [_past("exercise_10", d, "open") for d in (2, 4, 6)]
+    assert recommend.rotation_weights(TODAY, SETTINGS, normal)["exercise_10"] == 1.0
+    # Quests without levels have no easier level to move to.
     small = [_past("log_meal", d, "open") for d in (2, 4, 6)]
     assert recommend.rotation_weights(TODAY, SETTINGS, small)["log_meal"] == 1.0
 
@@ -112,6 +115,40 @@ def test_under_forty_percent_of_the_last_seven_lowers_the_harder_quest() -> None
     assert recommend.rotation_weights(TODAY, SETTINGS, three_of_seven)["exercise_10"] == 1.0
     six_attempts = rows("oodooo")
     assert recommend.rotation_weights(TODAY, SETTINGS, six_attempts)["exercise_10"] == 1.0
+
+
+def _level(*rows: tuple[str, str]) -> str:
+    """The next exercise level after (status, level) rows, newest first."""
+    history = [
+        _past("exercise_10", 2 + i, status, level)
+        for i, (status, level) in enumerate(rows)
+    ]
+    level = recommend.quest_levels(history)["exercise_10"]
+    assert recommend.quest_levels(history[::-1])["exercise_10"] == level
+    return level
+
+
+def test_misses_and_completions_move_the_level_one_step() -> None:
+    assert _level() == "normal"
+    assert _level(*[("open", "normal")] * 2) == "normal"
+    assert _level(*[("open", "normal")] * 3) == "easy"
+    assert _level(*[("open", "challenge")] * 3) == "normal"
+    assert _level(*[("open", "easy")] * 3) == "easy"
+    assert _level(*[("done", "normal")] * 4) == "normal"
+    assert _level(*[("done", "normal")] * 5) == "challenge"
+    assert _level(*[("done", "easy")] * 5) == "normal"
+    assert _level(*[("done", "challenge")] * 5) == "challenge"
+
+
+def test_a_run_counts_attempts_at_the_current_level_only() -> None:
+    # The step to easy starts a new run; older misses do not count again.
+    assert _level(("done", "easy"), *[("open", "normal")] * 3) == "easy"
+    # The user picked challenge yesterday: it carries over.
+    assert _level(("open", "challenge"), *[("open", "normal")] * 2) == "challenge"
+    # A mixed run changes nothing, and rejected rows are not attempts.
+    assert _level(("open", "normal"), ("done", "normal"), *[("open", "normal")] * 2) == "normal"
+    assert _level(*[("skipped", "normal")] * 5) == "normal"
+    assert _level(("open", "normal"), ("replaced", "normal"), *[("open", "normal")] * 2) == "easy"
 
 
 def test_history_order_does_not_change_the_result() -> None:

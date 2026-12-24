@@ -1057,6 +1057,25 @@ button.link:hover { color: var(--accent); background: none; }
 }
 .quest-action:disabled:hover { background: var(--accent); }
 
+/* Level choice of an open quest: outline buttons, the level in use is filled. */
+.quest-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-width: 24rem;
+}
+.quest-level {
+  padding: 0.35rem 0.25rem;
+  font-size: 0.85rem;
+  white-space: pre-line; /* the level on one line, its minutes on the next */
+  border: 1px solid var(--accent);
+  background: var(--card);
+  color: var(--accent-dark);
+}
+.quest-level:hover { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.quest-level[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.quest-level:disabled { opacity: 0.55; cursor: default; }
+
 /* "Check in" moves to the check-in card and changes nothing, so it reads as an
  * outline next to the filled actions. */
 .quest-goto {
