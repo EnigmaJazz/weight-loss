@@ -1,7 +1,7 @@
 ---
 title: "feat: Complete R2 — quest icons, weekly objectives, collectibles, celebrations"
 type: feat
-status: active
+status: completed
 date: 2026-08-13
 origin: docs/brainstorms/2026-08-13-r2-completion-requirements.md
 ---
@@ -119,7 +119,7 @@ detectors (level diff / quest diff / achievement keyset diff / weekly met flip /
 
 ## Implementation Units
 
-- [ ] **Unit 1: Quest icon catalogue + cartoon fox rework**
+- [x] **Unit 1: Quest icon catalogue + cartoon fox rework**
 
 **Goal:** Nine-domain inline-SVG icon set in `format.js` with an explicit domain map; the fox face rebuilt as a cartoon fox in every fox instance; generated PWA icons regenerated atomically.
 
@@ -144,7 +144,7 @@ detectors (level diff / quest diff / achievement keyset diff / weekly met flip /
 
 **Verification:** Node suite green incl. new icon tests; `test_icons.py` regenerated and green; gate suite + smoke green with quest-row icons and no placeholder regression.
 
-- [ ] **Unit 2: Weekly objectives backend**
+- [x] **Unit 2: Weekly objectives backend**
 
 **Goal:** Pure weekly engine, week-bounded facts gather, persisted awards + per-user activation stamp, `GET /api/weekly` with met-state, and XP total including weekly awards.
 
@@ -170,7 +170,7 @@ detectors (level diff / quest diff / achievement keyset diff / weekly met flip /
 
 **Verification:** `test_weekly.py` + XP tests green (SUM now includes awards); API tests green; pyright clean; startup reconcile covered.
 
-- [ ] **Unit 3: Weekly objectives UI**
+- [x] **Unit 3: Weekly objectives UI**
 
 **Goal:** Today-screen live progress card (both bars, met states, toast on met flip) and Journey status/history card.
 
@@ -193,7 +193,7 @@ detectors (level diff / quest diff / achievement keyset diff / weekly met flip /
 
 **Verification:** Gate suite + smoke green; visual verification both themes; no placeholder copy.
 
-- [ ] **Unit 4: Collectibles backend**
+- [x] **Unit 4: Collectibles backend**
 
 **Goal:** Pure collectibles engine deriving all four source families with earliest-crossing unlock dates; facts gather; `GET /api/collectibles`.
 
@@ -219,7 +219,7 @@ detectors (level diff / quest diff / achievement keyset diff / weekly met flip /
 
 **Verification:** `test_collectibles.py` + API tests green; pyright clean; catalog pinned.
 
-- [ ] **Unit 5: Collectibles UI**
+- [x] **Unit 5: Collectibles UI**
 
 **Goal:** Journey shelf card (always rendered: earned art + dates, locked silhouettes) and World island accent showing the most recent earn.
 
@@ -242,7 +242,7 @@ detectors (level diff / quest diff / achievement keyset diff / weekly met flip /
 
 **Verification:** Gate suite + smoke green; visual verification both themes; placeholder absent.
 
-- [ ] **Unit 6: Celebration queue**
+- [x] **Unit 6: Celebration queue**
 
 **Goal:** Sequential celebration queue — level-up banner, quest-complete delight, achievement toast, weekly-met and collectible-earn toasts — priority-ordered, once per transition, reduced-motion gated.
 

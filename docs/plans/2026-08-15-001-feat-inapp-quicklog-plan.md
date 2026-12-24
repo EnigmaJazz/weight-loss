@@ -1,7 +1,7 @@
 ---
 title: "feat: In-app mood & habit quick check-in (R1 completion)"
 type: feat
-status: active
+status: completed
 date: 2026-08-15
 origin: openspec/specs/mood-logging/spec.md, openspec/specs/habit-logging/spec.md, openspec/specs/today-quests-ui/spec.md
 ---
@@ -64,7 +64,7 @@ A real user completes `mood_checkin` today by clicking the quest row's Complete 
 
 ## Implementation Units
 
-- [ ] **Unit 1: Check-in card markup, tokens, and logging logic (frontend lane)**
+- [x] **Unit 1: Check-in card markup, tokens, and logging logic (frontend lane)**
 
 **Goal:** Today tab ships the mood + habit check-in card; logging works end-to-end and flips assigned quests to Auto-completed.
 
@@ -97,7 +97,7 @@ A real user completes `mood_checkin` today by clicking the quest row's Complete 
 **Verification:**
 - node tests green (glob); pytest gate file green; pyright clean on changed python; full suite still green.
 
-- [ ] **Unit 2: Smoke pins + full verification + delivery**
+- [x] **Unit 2: Smoke pins + full verification + delivery**
 
 **Goal:** The honest-logging loop is proven in a real browser (log mood → quest Auto-completes; log habit → same), and the change ships through ce:review + the RDD gate.
 
