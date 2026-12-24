@@ -9,7 +9,7 @@ persistence through the database layer (conftest tmp_path DB).
 
 from datetime import date
 
-from constants import HABIT_TYPES, QUEST_POOL
+from constants import HABIT_TYPES, QUEST_LEVELS, QUEST_POOL
 from database import Database
 from models import AppSettings, Quest, QuestDetectionFacts
 import quests
@@ -321,6 +321,37 @@ class TestDetectionMatrix:
         )
         assert quests.detect(under) == set()
         assert quests.detect(at) == {"exercise_10", "streak_alive"}
+
+    def test_exercise_quest_needs_the_minutes_of_its_level(self) -> None:
+        for level, minutes, _ in QUEST_LEVELS["exercise_10"]:
+            draft = quests.draft_for_key("exercise_10", WEDNESDAY, level)
+            for logged, status in ((minutes - 1, "open"), (minutes, "done")):
+                facts = QuestDetectionFacts(
+                    date=WEDNESDAY.isoformat(), exercise_min=logged
+                )
+                assert quests.reconcile([draft], facts)[0].status == status
+
+    def test_level_drafts_carry_their_own_text_and_xp(self) -> None:
+        drafts = [
+            quests.draft_for_key("exercise_10", WEDNESDAY, level)
+            for level, _, _ in QUEST_LEVELS["exercise_10"]
+        ]
+        assert [(d.title, d.xp_value, d.difficulty) for d in drafts] == [
+            ("Move for 5 minutes", 20, "easy"),
+            ("Move for 10 minutes", 40, "normal"),
+            ("Move for 20 minutes", 60, "challenge"),
+        ]
+        # The normal level is the catalogue entry.
+        _, _, title, description, xp_value, size = next(
+            entry for entry in QUEST_POOL if entry[0] == "exercise_10"
+        )
+        normal = drafts[1]
+        assert (normal.title, normal.description, normal.xp_value, normal.difficulty) == (
+            title,
+            description,
+            xp_value,
+            size,
+        )
 
     def test_meal_row_detects_log_meal(self) -> None:
         facts = QuestDetectionFacts(

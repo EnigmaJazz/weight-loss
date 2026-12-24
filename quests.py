@@ -13,7 +13,12 @@ from hashlib import sha256
 from math import log1p
 from typing import AbstractSet, Mapping, Optional, Sequence
 
-from constants import MANDATORY_QUEST_KEYS, QUEST_POOL
+from constants import (
+    DEFAULT_QUEST_LEVEL,
+    MANDATORY_QUEST_KEYS,
+    QUEST_LEVELS,
+    QUEST_POOL,
+)
 from models import AppSettings, Quest, QuestDetectionFacts
 
 # Every key that can fill the two non-mandatory daily slots: the four rotating
@@ -109,31 +114,47 @@ def generate_quests(
     day: date,
     settings: AppSettings,
     weights: Optional[Mapping[str, float]] = None,
+    levels: Optional[Mapping[str, str]] = None,
 ) -> list[Quest]:
     """The day's three quest drafts (status open, source rules) with catalogue
-    metadata, in assignment order. Persistence is database.py's job."""
+    metadata, in assignment order. ``levels`` gives the level per quest key.
+    Persistence is database.py's job."""
+    resolved = levels if levels is not None else {}
     return [
-        draft_for_key(key, day)
+        draft_for_key(key, day, resolved.get(key, DEFAULT_QUEST_LEVEL))
         for key in selected_keys(user_id, day, settings, weights)
     ]
 
 
-def draft_for_key(key: str, day: date) -> Quest:
+def _level_values(key: str, level: str) -> tuple[int, int]:
+    """The (minutes, xp_value) of one level; an unknown level fails loudly."""
+    return next(
+        (minutes, xp) for name, minutes, xp in QUEST_LEVELS[key] if name == level
+    )
+
+
+def draft_for_key(key: str, day: date, level: str = DEFAULT_QUEST_LEVEL) -> Quest:
     """A single open quest draft for one catalogue key (id 0; the persistence
     layer stamps the real id/created_at). Replacement rows can be any rotating
     key not represented by a row that day — not necessarily one of the day's
-    originally selected keys — so the route builds them from this."""
-    entry = _POOL_BY_KEY[key]
+    originally selected keys — so the route builds them from this.
+    ``level`` matters only for a quest in QUEST_LEVELS."""
+    _, domain, title, description, xp_value, difficulty = _POOL_BY_KEY[key]
+    if key in QUEST_LEVELS:
+        minutes, xp_value = _level_values(key, level)
+        title = f"Move for {minutes} minutes"
+        description = f"Log exercise totalling at least {minutes} minutes today."
+        difficulty = level
     return Quest(
         id=0,
         date=day.isoformat(),
         quest_key=key,
-        domain=entry[1],
-        title=entry[2],
-        description=entry[3],
-        xp_value=entry[4],
+        domain=domain,
+        title=title,
+        description=description,
+        xp_value=xp_value,
         status="open",
-        difficulty=entry[5],
+        difficulty=difficulty,
         source="rules",
         created_at="",
     )
@@ -223,17 +244,19 @@ def skip_allowed(quest: Quest) -> bool:
     return quest.status in ("open", "skipped")
 
 
-def detect(facts: QuestDetectionFacts) -> set[str]:
+def detect(
+    facts: QuestDetectionFacts, exercise_level: str = DEFAULT_QUEST_LEVEL
+) -> set[str]:
     """The quest keys whose completion the given facts prove. Every catalogue
-    key maps to a fact: weight row, exercise sum >= 10, meal row, mood row,
-    habit row, or any qualifying entry row (streak_alive). The mood/habit
+    key maps to a fact: weight row, exercise sum at the minutes of
+    ``exercise_level``, meal row, mood row, habit row, or any qualifying entry row (streak_alive). The mood/habit
     facts are gathered by database.py; has_habit is HABIT_TYPES-driven there,
     so a catalogue change propagates to detection without touching this
     mapping."""
     detected: set[str] = set()
     if facts.has_weight:
         detected.add("log_weight")
-    if facts.exercise_min >= 10:
+    if facts.exercise_min >= _level_values("exercise_10", exercise_level)[0]:
         detected.add("exercise_10")
     if facts.has_meal:
         detected.add("log_meal")
@@ -249,11 +272,16 @@ def detect(facts: QuestDetectionFacts) -> set[str]:
 def reconcile(quests: Sequence[Quest], facts: QuestDetectionFacts) -> list[Quest]:
     """Return quest copies with open quests whose key the facts detect marked
     done (source 'detected'; the completion timestamp is stamped by the
-    persistence layer). Every other quest passes through untouched."""
-    detected = detect(facts)
+    persistence layer). A levelled quest needs the minutes of its own level.
+    Every other quest passes through untouched."""
     updated: list[Quest] = []
     for quest in quests:
-        if quest.status == "open" and quest.quest_key in detected:
+        level = (
+            quest.difficulty
+            if quest.quest_key in QUEST_LEVELS
+            else DEFAULT_QUEST_LEVEL
+        )
+        if quest.status == "open" and quest.quest_key in detect(facts, level):
             updated.append(_with_status(quest, "done", "detected", None))
         else:
             updated.append(quest)

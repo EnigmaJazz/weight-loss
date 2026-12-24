@@ -35,13 +35,14 @@ Done. The art pass shipped in PRs #69–#76. The plant mapping gate, the island 
 Scope per `docs/strategy.md` §1018. Requirements and open decisions D1–D7: `docs/brainstorms/2026-12-24-r3-personalisation-requirements.md`.
 
 - [x] Draft R3 requirements
-- [ ] Answer decisions D1–D7 (owner)
+- [x] Decisions D1–D3: quest levels
+- [ ] Answer decisions D4–D7 (owner)
 - [x] Quest scoring: relevance × preference × difficulty × novelty (`recommend.py`)
 - [ ] Quest rerolls: one replacement a day exists; more is D4
-- [ ] Easy / challenge mode
+- [x] Easy / challenge levels for the exercise quest (5, 10 or 20 minutes)
 - [ ] Planned rest days
 - [ ] Recovery quests after missed days
-- [ ] Adaptation rules: missed or rejected quests become less likely (built); harder and easier versions need D1–D3
+- [x] Adaptation rules: 3 misses in a row give an easier level, 5 completions a harder one; rejected quests become less likely
 - [ ] Coach screen surface (backlog "Coach + World screens (R3+)")
 
 ## Continuous / unscheduled

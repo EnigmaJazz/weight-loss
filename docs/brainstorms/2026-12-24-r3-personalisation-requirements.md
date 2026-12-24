@@ -1,7 +1,7 @@
 ---
 date: 2026-12-24
 topic: r3-personalisation
-status: draft — owner decisions open
+status: D1–D3 approved, D4–D7 open
 ---
 
 # R3 Personalisation — Requirements
@@ -18,7 +18,7 @@ Each rotating quest gets a weight: relevance × preference × difficulty fit × 
 |---|---|---|
 | Relevance | A goal matches the quest; a health domain matches the quest | +0.5 for each |
 | Preference | 3 skips or replacements in one quest category in 28 days | × 0.5 |
-| Difficulty fit | A normal quest missed 3 times in a row, or done less than 40% over the last 7 attempts | × 0.5 |
+| Difficulty fit | The exercise quest missed 3 times in a row at its easiest level, or done less than 40% over the last 7 attempts at the level due next | × 0.5 |
 | Novelty | The quest was assigned yesterday | × 0.7 |
 
 - A weight never reaches zero, so every quest stays possible.
@@ -26,9 +26,17 @@ Each rotating quest gets a weight: relevance × preference × difficulty fit × 
 - The `general_health` goal matches no quest, so it is neutral.
 - Day of week has an effect only through the weigh-in day.
 
-The rotation has four quests and only one is above "small". Scoring alone therefore gives a modest difference between users. Slice 2 is what makes the difference large.
+The rotation has four quests and only one is above "small". Scoring alone therefore gives a modest difference between users. The quest levels in slice 2 add the larger difference.
 
-## Open decisions
+## Slice 2 — quest levels (built)
+
+The owner approved D1, D2 and D3 on 2026-12-24. The exercise quest has three levels: easy (5 minutes, 20 XP), normal (10 minutes, 40 XP) and challenge (20 minutes, 60 XP).
+
+- Three misses in a row at one level move the quest one level easier. Five completions in a row move it one level harder.
+- The user can change the level while the quest is open. The next exercise quest starts from that level.
+- The difficulty factor lowers the weight only at the level the user would get next. A step to an easier level therefore does not also make the quest rare.
+
+## Decisions
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
@@ -42,12 +50,11 @@ The rotation has four quests and only one is above "small". Scoring alone theref
 
 ## Proposed slices after the decisions
 
-1. **Quest levels** (D1, D2, D3): exercise levels, the lower and harder rules, detection by minutes.
-2. **Planned rest** (D5): storage, streak and momentum rules, a control on Today.
-3. **Recovery quest** (D6): a rule in quest generation.
+1. **Planned rest** (D5): storage, streak and momentum rules, a control on Today.
+2. **Recovery quest** (D6): a rule in quest generation.
 
 Each slice is one pull request with tests first.
 
 ## Exit condition
 
-Two users with different goals and history receive meaningfully different quest programmes. `tests/test_recommend.py` checks this for the score. Check it again after the quest levels ship.
+Two users with different goals and history receive meaningfully different quest programmes. `tests/test_recommend.py` checks this for the score. The same file checks the quest levels.

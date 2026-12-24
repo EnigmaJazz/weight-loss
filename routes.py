@@ -4,7 +4,7 @@ import asyncio
 import re
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -28,11 +28,13 @@ from constants import (
     ACHIEVEMENTS,
     ACTIVITY_LEVELS,
     COLLECTIBLE_CATALOG,
+    DEFAULT_QUEST_LEVEL,
     EXERCISE_TYPES,
     HABIT_TYPES,
     NOTIFICATION_TYPES,
     PRIMARY_GOALS,
     PUBLIC_URL,
+    QUEST_LEVELS,
     RECOMMEND_HISTORY_DAYS,
     RESET_TOKEN_EXPIRY_SECONDS,
     SESSION_COOKIE_NAME,
@@ -403,6 +405,10 @@ class HabitIn(BaseModel):
         if value not in HABIT_TYPES:
             raise ValueError("unknown habit_type")
         return value
+
+
+class QuestLevelIn(BaseModel):
+    level: Literal["easy", "normal", "challenge"]
 
 
 class PushSubscribeIn(BaseModel):
@@ -1286,19 +1292,18 @@ def _recent_completion_dict(quest: Quest) -> dict[str, Any]:
     }
 
 
-async def _rotation_weights(
-    db: Database, user: User, day: date, settings: AppSettings
-) -> dict[str, float]:
-    """The user's quest weights for ``day``, from their goals and the quest
-    rows of the previous RECOMMEND_HISTORY_DAYS days. Today's rows stay out,
-    so the weights do not move during the day."""
-    history = await run_db(
+async def _recommendation_history(
+    db: Database, user: User, day: date
+) -> list[Quest]:
+    """The quest rows of the previous RECOMMEND_HISTORY_DAYS days, which
+    recommend.py scores. Today's rows stay out, so the result does not move
+    during the day."""
+    return await run_db(
         db.list_quests_between,
         user.id,
         (day - timedelta(days=RECOMMEND_HISTORY_DAYS)).isoformat(),
         day.isoformat(),
     )
-    return recommend.rotation_weights(day, settings, history)
 
 
 async def _ensure_today_quests(
@@ -1315,12 +1320,14 @@ async def _ensure_today_quests(
     settings = await run_db(db.get_settings, user.id)
     rows = await run_db(db.list_quests_for_date, user.id, today_str)
     if not rows:
-        weights = await _rotation_weights(db, user, today, settings)
+        past = await _recommendation_history(db, user, today)
+        weights = recommend.rotation_weights(today, settings, past)
+        levels = recommend.quest_levels(past)
         rows = await run_db(
             db.insert_quests,
             user.id,
             today_str,
-            quests.generate_quests(user.id, today, settings, weights),
+            quests.generate_quests(user.id, today, settings, weights, levels),
         )
     facts = await run_db(db.quest_detection_facts, user.id, today_str)
     reconciled = quests.reconcile(rows, facts)
@@ -1354,7 +1361,8 @@ async def get_quests(
 ) -> dict[str, Any]:
     """Today's quests: generate-if-missing, reconcile (read-detected
     completions persist), and return the current rows, weigh-in flag,
-    replacement availability, and the newest 10 history rows."""
+    replacement availability, the newest 10 history rows, and the levels each
+    levelled quest offers."""
     rows, today_str, settings = await _ensure_today_quests(db, user)
     current = [q for q in rows if q.status != "replaced"]
     assigned = await run_db(db.list_assigned_keys_today, user.id, today_str)
@@ -1368,6 +1376,13 @@ async def get_quests(
         "is_today_weigh_in": quests.is_weigh_in_day(date.today(), settings),
         "can_replace": can_replace,
         "history": [_quest_dict(q) for q in history],
+        "levels": {
+            key: [
+                {"level": level, "minutes": minutes, "xp_value": xp_value}
+                for level, minutes, xp_value in options
+            ]
+            for key, options in QUEST_LEVELS.items()
+        },
     }
 
 
@@ -1461,7 +1476,8 @@ async def replace_quest(
     assigned = await run_db(db.list_assigned_keys_today, user.id, today_str)
     replaced_count = await run_db(db.count_replaced_today, user.id, today_str)
     settings = await run_db(db.get_settings, user.id)
-    weights = await _rotation_weights(db, user, today, settings)
+    past = await _recommendation_history(db, user, today)
+    weights = recommend.rotation_weights(today, settings, past)
     allowed, new_key = quests.can_replace(
         user.id, today, assigned, replaced_count, weights
     )
@@ -1470,13 +1486,37 @@ async def replace_quest(
             status_code=409, detail="replacement limit reached for today"
         )
     await run_db(db.update_quest_status, user.id, quest_id, "replaced")
-    replacement = [quests.draft_for_key(new_key, today)]
+    level = recommend.quest_levels(past).get(new_key, DEFAULT_QUEST_LEVEL)
+    replacement = [quests.draft_for_key(new_key, today, level)]
     inserted = await run_db(db.insert_quests, user.id, today_str, replacement)
     fresh = next(q for q in inserted if q.quest_key == new_key)
     logger.info(
         "replaced quest %s with %s for user %s", quest_id, new_key, user.username
     )
     return _quest_dict(fresh)
+
+
+@router.post("/api/quests/{quest_id}/level")
+async def set_quest_level(
+    quest_id: int,
+    payload: QuestLevelIn,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Change the level of an open quest from today. A quest without levels,
+    or one that is no longer open, is 409; foreign/missing 404. The next
+    quest read completes it if the logged minutes already reach the level."""
+    quest_row = await _owned_today_quest(db, user, quest_id)
+    if quest_row.quest_key not in QUEST_LEVELS:
+        raise HTTPException(status_code=409, detail="quest has no levels")
+    draft = quests.draft_for_key(quest_row.quest_key, date.today(), payload.level)
+    updated = await run_db(db.set_quest_level, user.id, quest_id, draft)
+    if updated is None:
+        raise HTTPException(status_code=409, detail="quest level cannot be changed")
+    logger.info(
+        "set quest %s to level %s for user %s", quest_id, payload.level, user.username
+    )
+    return _quest_dict(updated)
 
 
 @router.get("/api/xp")
