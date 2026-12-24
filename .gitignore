@@ -35,8 +35,9 @@ scripts/config.local.sh
 # Playwright CLI session state
 .playwright-cli/
 
-# UI smoke test artifact
+# UI smoke test artifacts
 smoke-ui.png
+/artifacts/
 
 # Tailscale TLS certs (served by tailscale serve, not git)
 *.ts.net.crt
