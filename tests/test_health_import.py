@@ -152,11 +152,12 @@ def test_workout_needs_five_full_minutes() -> None:
     parsed = _parse(
         exercise=[
             _walk("2026-12-25T09:00:00Z", "2026-12-25T09:04:59Z"),
+            _walk("2026-12-25T09:30:00.5Z", "2026-12-25T09:35:00Z"),
             _walk("2026-12-25T10:00:00Z", "2026-12-25T10:05:00Z"),
         ]
     )
     assert [w.duration_min for w in parsed.workouts] == [5]
-    assert parsed.skipped == 1
+    assert parsed.skipped == 2
 
 
 def test_bad_sleep_workout_and_deletion_are_skipped() -> None:
@@ -299,6 +300,19 @@ def test_resend_keeps_the_users_edit_and_deletion(db: Database) -> None:
     _store(db, user, exercise=[WALK_1_LONGER])
     _store(db, user, **phone_rewrite)
     assert _minutes(db, user) == []
+
+
+def test_edit_back_to_the_imported_values_still_wins(db: Database) -> None:
+    user = make_user(db).id
+    _store(db, user, exercise=[WALK_1])
+    entry = db.list_exercise(user)[0]
+    for minutes in (40, 30):
+        db.update_exercise(
+            user, entry.id, entry.date, entry.time, entry.exercise_type, minutes
+        )
+    _store(db, user, exercise=[WALK_1_LONGER])
+    _store(db, user, deleted=[{"type": "exercise", "id": "w1"}])
+    assert _minutes(db, user) == [30]
 
 
 def test_phone_edit_into_another_workout_is_ignored(db: Database) -> None:

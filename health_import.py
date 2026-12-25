@@ -151,9 +151,9 @@ def _sleep(
 def _workout(
     item: Mapping[str, Any], zone: Optional[tzinfo], now: datetime
 ) -> ImportedWorkout:
-    start = _instant(item["start_time"])
-    start_s, end_s = _interval(start, _instant(item["end_time"]), now)
-    if end_s - start_s < IMPORT_MIN_WORKOUT_MIN * 60:
+    start, end = _instant(item["start_time"]), _instant(item["end_time"])
+    start_s, end_s = _interval(start, end, now)
+    if end - start < timedelta(minutes=IMPORT_MIN_WORKOUT_MIN):
         raise ValueError("workout is too short")
     local = start.astimezone(zone)
     return ImportedWorkout(

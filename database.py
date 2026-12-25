@@ -208,8 +208,8 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
     """,
     # Health import (R4). health_samples holds steps and sleep; the times are
     # epoch seconds. imported_workouts links a phone workout to its
-    # exercise_entries row and keeps the imported values, which show whether
-    # the user edited the row. The link stays when the user deletes the row, so
+    # exercise_entries row; ``edited`` is 1 once the user has saved that row in
+    # the app. The link stays when the user deletes the row, so
     # a resend does not bring it back.
     """
     CREATE TABLE IF NOT EXISTS import_keys (
@@ -242,10 +242,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         entry_id INTEGER NOT NULL,
         start_s INTEGER NOT NULL,
         end_s INTEGER NOT NULL,
-        date TEXT NOT NULL,
-        time TEXT NOT NULL,
-        exercise_type TEXT NOT NULL,
-        duration_min INTEGER NOT NULL,
+        edited INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (user_id, source_key)
     );
     """,
@@ -626,6 +623,11 @@ class Database:
                 " SET date = ?, time = ?, exercise_type = ?, duration_min = ?"
                 " WHERE id = ? AND user_id = ?",
                 (date, time, exercise_type, duration_min, entry_id, user_id),
+            )
+            conn.execute(
+                "UPDATE imported_workouts SET edited = 1"
+                " WHERE entry_id = ? AND user_id = ?",
+                (entry_id, user_id),
             )
             row = conn.execute(
                 "SELECT id, date, time, exercise_type, duration_min, created_at"
@@ -1983,14 +1985,11 @@ def _delete_imported(
         )
 
 
-# The exercise row of one imported workout, if it still holds what was imported.
+# The exercise row of one imported workout, if the user has not edited it.
 _UNEDITED_ENTRY = (
     "FROM imported_workouts AS source JOIN exercise_entries AS entry"
     " ON entry.id = source.entry_id AND entry.user_id = source.user_id"
-    " AND entry.date = source.date AND entry.time = source.time"
-    " AND entry.exercise_type = source.exercise_type"
-    " AND entry.duration_min = source.duration_min"
-    " WHERE source.user_id = ? AND source.source_key = ?"
+    " WHERE source.user_id = ? AND source.source_key = ? AND source.edited = 0"
 )
 
 
@@ -2082,10 +2081,9 @@ def _store_workout(
         )
         if updated.rowcount:
             conn.execute(
-                "UPDATE imported_workouts SET date = ?, time = ?,"
-                " exercise_type = ?, duration_min = ?, start_s = ?, end_s = ?"
+                "UPDATE imported_workouts SET start_s = ?, end_s = ?"
                 " WHERE user_id = ? AND source_key = ?",
-                (*values, workout.start_s, workout.end_s, *source),
+                (workout.start_s, workout.end_s, *source),
             )
         return
     cursor = conn.execute(
@@ -2096,10 +2094,9 @@ def _store_workout(
     )
     conn.execute(
         "INSERT INTO imported_workouts"
-        " (user_id, source_key, date, time, exercise_type, duration_min,"
-        "  start_s, end_s, entry_id)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (*source, *values, workout.start_s, workout.end_s, cursor.lastrowid),
+        " (user_id, source_key, start_s, end_s, entry_id)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (*source, workout.start_s, workout.end_s, cursor.lastrowid),
     )
 
 
