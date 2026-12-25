@@ -13,7 +13,8 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R2B | Per-user accent colour | Shipped (#67) |
 | R2A | Island theme polish (Duolingo-style fox, 16 progressive plants, scenery, quest badges) | Shipped (PRs #69–#76) |
 | R3 | Rules-based personalisation (scoring, rerolls, easy/challenge, planned rest, recovery quests) | Shipped (PRs #79–#82) |
-| R4–R11 | Health integrations, NL logging/AI, AI coach, world expansion, analytics, nutrition, social, maintenance | Not started |
+| R4 | Health integrations: phone import of steps, sleep and workouts, auto-completed walk quest | Server part built; phone setup open |
+| R5–R11 | NL logging/AI, AI coach, world expansion, analytics, nutrition, social, maintenance | Not started |
 
 ## Now — close R2A
 
@@ -51,6 +52,18 @@ Scope per `docs/strategy.md` §1018. Requirements and decisions D1–D7: `docs/b
 - [ ] Asset polish (R2A+): PWA icons, plant artwork, fox pose variants, favicon/metadata — does not gate any release
 - [ ] Mascot personality pass: fox reaction states on milestones/streaks (World/Coach surfaces)
 
+## R4 health integrations (in progress)
+
+Requirements and phone setup: `docs/brainstorms/2026-12-25-r4-health-import-requirements.md`.
+
+- [x] Import endpoint with a private key per user
+- [x] Steps, sleep and workouts stored once; workouts count for the exercise quest and streak
+- [x] Steps and sleep charts on Journey
+- [x] "Walk 5,000 steps" quest that completes from phone data
+- [ ] Android phone and Pixel Watch connected and checked with real data
+- [ ] iPhone connected and checked with real data (owner decision: paid app or free Shortcut)
+- [ ] Domain consistency and personal records views
+
 ## Future releases (not yet planned)
 
-R4 health integrations & auto-complete · R5 natural-language logging & AI summaries · R6 AI quest generation, coach, adaptive difficulty · R7 world expansion · R8 analytics & experiments · R9 nutrition expansion · R10 social · R11 maintenance & graduation. See `docs/strategy.md` §1068–1397 and the development order at §1399.
+R5 natural-language logging & AI summaries · R6 AI quest generation, coach, adaptive difficulty · R7 world expansion · R8 analytics & experiments · R9 nutrition expansion · R10 social · R11 maintenance & graduation. See `docs/strategy.md` §1068–1397 and the development order at §1399.

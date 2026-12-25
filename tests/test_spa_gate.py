@@ -2143,3 +2143,22 @@ async def test_today_ships_the_rest_day_card(client):
     assert "loadRestDays()" in _js_fn_body(body, "loadData")
     change = _js_fn_body(body, "changeRestDay")
     assert "renderStreaks(" in change and "loadJourneyCards(" in change
+
+
+@pytest.mark.asyncio
+async def test_page_ships_the_health_import_cards(client):
+    html = (await client.get("/")).text
+    journey = html[html.index('id="tab-journey"') : html.index('id="tab-world"')]
+    assert 'id="steps-card" hidden' in journey
+    assert 'id="sleep-card" hidden' in journey
+    me = html[html.index('id="tab-me"') :]
+    assert 'id="import-card"' in me
+    assert 'id="import-key-new" hidden' in me
+    body = (await client.get("/static/app.js")).text
+    load = _js_fn_body(body, "loadData")
+    assert "loadHealth()" in load and "loadImportKey()" in load
+    for redraw in ("applyTheme", "applyAccent", "switchTab"):
+        assert "drawHealthCharts(" in _js_fn_body(body, redraw)
+    # The key must not stay on the page for the next person who logs in.
+    assert '$("import-header").value = ""' in _js_fn_body(body, "logout")
+    assert "innerHTML" not in _js_fn_body(body, "renderImportKey")

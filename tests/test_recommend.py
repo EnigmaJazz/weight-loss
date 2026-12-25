@@ -15,7 +15,7 @@ from tests.conftest import auth_user_id, make_user
 
 TODAY = date(2026, 8, 12)  # a Wednesday: not a weigh-in day for Monday users
 SETTINGS = AppSettings(reminder_weekday=0)
-ROTATING = {"exercise_10", "log_meal", "streak_alive", "habit_checkin"}
+ROTATING = {"exercise_10", "log_meal", "streak_alive", "habit_checkin", "walk_5000"}
 
 
 def _past(key: str, days_ago: int, status: str, level: str = "normal") -> Quest:

@@ -1,6 +1,7 @@
 """HTTP API routes for the weight-loss tracker."""
 
 import asyncio
+import json
 import re
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
@@ -15,9 +16,11 @@ from py_vapid import Vapid
 
 import mailer
 from auth import (
+    generate_import_key,
     generate_password_salt,
     generate_reset_token,
     generate_session_token,
+    hash_import_key,
     hash_password,
     hash_reset_token,
     hash_session_token,
@@ -31,6 +34,8 @@ from constants import (
     DEFAULT_QUEST_LEVEL,
     EXERCISE_TYPES,
     HABIT_TYPES,
+    IMPORT_CHART_DAYS,
+    IMPORT_MAX_BODY_BYTES,
     NOTIFICATION_TYPES,
     PRIMARY_GOALS,
     PUBLIC_URL,
@@ -60,6 +65,7 @@ from models import (
     AppSettings,
     ExerciseEntry,
     HabitEntry,
+    HealthImport,
     MealEntry,
     MoodEntry,
     Quest,
@@ -69,6 +75,7 @@ from models import (
 )
 import achievements
 import collectibles
+import health_import
 import momentum
 import notifications
 import quests
@@ -114,6 +121,20 @@ async def require_user(
     user = await run_db(db.get_user_by_session, hash_session_token(token))
     if user is None:
         raise HTTPException(status_code=401, detail="not authenticated")
+    return user
+
+
+async def require_import_user(
+    request: Request, db: Database = Depends(get_db)
+) -> User:
+    """Resolve ``Authorization: Bearer <import key>`` to its owner, or raise
+    401. The key opens only the import endpoint, never the rest of the API."""
+    scheme, _, key = request.headers.get("authorization", "").partition(" ")
+    user = None
+    if scheme.lower() == "bearer" and key.strip():
+        user = await run_db(db.get_user_by_import_key, hash_import_key(key.strip()))
+    if user is None:
+        raise HTTPException(status_code=401, detail="invalid import key")
     return user
 
 
@@ -1347,15 +1368,25 @@ async def _ensure_today_quests(
             today,
             await run_db(db.list_rest_days, user.id),
         )
+        tracks_steps = await run_db(db.tracks_steps, user.id, today)
         rows = await run_db(
             db.insert_quests,
             user.id,
             today_str,
             quests.generate_quests(
-                user.id, today, settings, weights, levels, recovering
+                user.id, today, settings, weights, levels, recovering, tracks_steps
             ),
         )
-    facts = await run_db(db.quest_detection_facts, user.id, today_str)
+    rows = await _reconcile_quests(db, user, today_str, rows)
+    return rows, today_str, settings
+
+
+async def _reconcile_quests(
+    db: Database, user: User, day: str, rows: list[Quest]
+) -> list[Quest]:
+    """Complete the open quests of ``day`` that its log rows prove, pay any
+    weekly award they earn, and return the stored rows."""
+    facts = await run_db(db.quest_detection_facts, user.id, day)
     reconciled = quests.reconcile(rows, facts)
     stored_by_id = {q.id: q for q in rows}
     detection_persisted = False
@@ -1377,8 +1408,7 @@ async def _ensure_today_quests(
         # R6: a read-detected completion pays the 40-XP weekly award at the
         # moment the objective becomes met — before the caller's next XP read.
         await run_db(db.reconcile_weekly_awards, user.id)
-    rows = await run_db(db.list_quests_for_date, user.id, today_str)
-    return rows, today_str, settings
+    return await run_db(db.list_quests_for_date, user.id, day)
 
 
 @router.get("/api/quests")
@@ -1393,8 +1423,9 @@ async def get_quests(
     current = [q for q in rows if q.status != "replaced"]
     assigned = await run_db(db.list_assigned_keys_today, user.id, today_str)
     replaced_count = await run_db(db.count_replaced_today, user.id, today_str)
+    tracks_steps = await run_db(db.tracks_steps, user.id, date.today())
     can_replace, _ = quests.can_replace(
-        user.id, date.today(), assigned, replaced_count
+        user.id, date.today(), assigned, replaced_count, tracks_steps=tracks_steps
     )
     history = await run_db(db.list_quest_history, user.id, today_str, 10)
     return {
@@ -1504,8 +1535,9 @@ async def replace_quest(
     settings = await run_db(db.get_settings, user.id)
     past = await _recommendation_history(db, user, today)
     weights = recommend.rotation_weights(today, settings, past)
+    tracks_steps = await run_db(db.tracks_steps, user.id, today)
     allowed, new_key = quests.can_replace(
-        user.id, today, assigned, replaced_count, weights
+        user.id, today, assigned, replaced_count, weights, tracks_steps
     )
     if not allowed or new_key is None:
         raise HTTPException(
@@ -1696,6 +1728,127 @@ async def delete_rest_day(
         raise HTTPException(status_code=404, detail="rest day not found")
     logger.info("removed rest day %s for user %s", day, user.username)
     return await _rest_view(db, user)
+
+
+# ---- health import (R4) --------------------------------------------------
+
+
+async def _import_key_view(db: Database, user: User) -> dict[str, Any]:
+    key = await run_db(db.get_import_key, user.id)
+    return {
+        "active": key is not None,
+        "created_at": key.created_at if key else None,
+        "last_used_at": key.last_used_at if key else None,
+    }
+
+
+@router.get("/api/import-key")
+async def get_import_key(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    return await _import_key_view(db, user)
+
+
+@router.post("/api/import-key", status_code=201)
+async def create_import_key(
+    response: Response,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Make a new import key and stop the old one. This is the only response
+    that ever contains the key."""
+    key = generate_import_key()
+    await run_db(db.set_import_key, user.id, hash_import_key(key))
+    response.headers["Cache-Control"] = "no-store"
+    logger.info("created import key for user %s", user.username)
+    return {**await _import_key_view(db, user), "key": key}
+
+
+@router.delete("/api/import-key")
+async def delete_import_key(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """Stop the import key. Imported data stays. Idempotent."""
+    await run_db(db.delete_import_key, user.id)
+    logger.info("removed import key for user %s", user.username)
+    return await _import_key_view(db, user)
+
+
+async def _read_import_body(request: Request) -> bytes:
+    """The request body, or 413 as soon as it passes the size limit."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > IMPORT_MAX_BODY_BYTES:
+            raise HTTPException(status_code=413, detail="payload is too large")
+    return bytes(body)
+
+
+def _parse_import(body: bytes, now: datetime) -> tuple[HealthImport, bool]:
+    """The parsed payload, and whether it is only a connection test."""
+    # Bad UTF-8 and bad JSON are ValueErrors; deep nesting is a RecursionError.
+    try:
+        payload = json.loads(body)
+    except (ValueError, RecursionError) as exc:
+        raise HTTPException(status_code=422, detail="body must be JSON") from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="body must be a JSON object")
+    return health_import.parse_payload(payload, now), payload.get("test") is True
+
+
+@router.post("/api/health/import")
+async def import_health(
+    request: Request,
+    user: User = Depends(require_import_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Store the steps, sleep and workouts a phone sends. Safe to repeat: the
+    same payload again changes nothing. The body is read here and not as a
+    model, so the key is checked before anything is parsed. A payload with
+    ``"test": true`` is checked but not stored."""
+    body = await _read_import_body(request)
+    batch, is_test = await asyncio.to_thread(
+        _parse_import, body, datetime.now(timezone.utc)
+    )
+    if not is_test:
+        await run_db(db.import_health, user.id, batch)
+        # Yesterday too: the phone often sends the evening's data after
+        # midnight. Only days that already have quests are touched.
+        for offset in (1, 0):
+            day = (date.today() - timedelta(days=offset)).isoformat()
+            rows = await run_db(db.list_quests_for_date, user.id, day)
+            if rows:
+                await _reconcile_quests(db, user, day, rows)
+    logger.info(
+        "health import for user %s: %d samples, %d workouts, %d skipped%s",
+        user.username,
+        len(batch.samples),
+        len(batch.workouts),
+        batch.skipped,
+        " (test)" if is_test else "",
+    )
+    return {
+        "test": is_test,
+        "steps": sum(s.kind == "steps" for s in batch.samples),
+        "sleep": sum(s.kind == "sleep" for s in batch.samples),
+        "exercise": len(batch.workouts),
+        "deleted": len(batch.deleted),
+        "skipped": batch.skipped,
+    }
+
+
+@router.get("/api/health")
+async def get_health(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """Imported totals per day for the Journey charts, oldest first."""
+    since = (date.today() - timedelta(days=IMPORT_CHART_DAYS - 1)).isoformat()
+    steps = await run_db(db.list_health_days, user.id, "steps", since)
+    sleep = await run_db(db.list_health_days, user.id, "sleep", since)
+    return {
+        "steps": [{"date": d.date, "count": d.value} for d in steps],
+        "sleep": [{"date": d.date, "minutes": d.value} for d in sleep],
+    }
 
 
 # ---- rewards ------------------------------------------------------------

@@ -27,6 +27,7 @@ project-specific.
 - `achievements.py` — achievement unlock-date detection from `AchievementFacts`
 - `streaks.py` — weight/exercise/meal streaks and first-run milestones (`streak_state`)
 - `rest.py` — planned rest day rules (`can_plan`, `within_limit`) and the recovery-quest rule (`needs_recovery`)
+- `health_import.py` — parser for the health data a phone sends (`parse_payload`)
 - `momentum.py` — rolling-window day classification (`momentum_state`)
 - `weekly.py` — weekly goals and good-day counts (`goal_state`)
 - `collectibles.py` — island collectible states from checkpoint/weekly-token dates

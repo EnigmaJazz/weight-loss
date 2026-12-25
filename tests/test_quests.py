@@ -58,11 +58,12 @@ class TestQuestPool:
     def test_catalogue_order_and_values(self) -> None:
         by_key = _pool_by_key()
         # Catalogue order: rotation pool first, then mandatory + weekly keys.
-        assert [entry[0] for entry in QUEST_POOL][:4] == [
+        assert [entry[0] for entry in QUEST_POOL][:5] == [
             "exercise_10",
             "log_meal",
             "streak_alive",
             "habit_checkin",
+            "walk_5000",
         ]
         assert set(by_key) == {
             "log_weight",
@@ -71,12 +72,14 @@ class TestQuestPool:
             "log_meal",
             "streak_alive",
             "habit_checkin",
+            "walk_5000",
             "recovery_log",
         }
         # Normative XP values (spec table: small/20, normal/40).
         assert by_key["log_weight"][4] == 20
         assert by_key["mood_checkin"][4] == 20
         assert by_key["exercise_10"][4] == 40
+        assert by_key["walk_5000"][4] == 40
         assert by_key["log_meal"][4] == 20
         assert by_key["streak_alive"][4] == 20
         assert by_key["habit_checkin"][4] == 20
@@ -397,6 +400,7 @@ class TestDetectionMatrix:
             has_mood=True,
             has_habit=True,
             has_any_entry=True,
+            steps=5000,
         )
         assert quests.detect(full) == set(_pool_by_key())
 

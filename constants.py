@@ -221,8 +221,9 @@ CELEBRATION_MESSAGES: tuple[tuple[str, str], ...] = (
 # ---- daily quests (r1-quests-xp) ----
 
 # Quest catalogue as (key, domain, title, description, xp_value, size) tuples.
-# Order is normative: the four rotating keys first (catalogue order doubles
-# as the rotation tie-break), then the mandatory daily mood check-in and the
+# Order is normative: the five rotating keys first (catalogue order doubles
+# as the rotation tie-break; walk_5000 only for users with imported steps), then
+# the mandatory daily mood check-in and the
 # weekly weigh-in quest. ``size`` maps to the quests.difficulty column.
 # Values are pinned by tests/test_quests.py.
 QUEST_POOL: tuple[tuple[str, str, str, str, int, str], ...] = (
@@ -257,6 +258,14 @@ QUEST_POOL: tuple[tuple[str, str, str, str, int, str], ...] = (
         "Record a healthy habit for today.",
         20,
         "small",
+    ),
+    (
+        "walk_5000",
+        "movement",
+        "Walk 5,000 steps",
+        "Your phone sends your steps. This completes by itself at 5,000.",
+        40,
+        "normal",
     ),
     (
         "mood_checkin",
@@ -301,13 +310,13 @@ DEFAULT_QUEST_LEVEL = "normal"
 # Rotating quests that serve each PRIMARY_GOALS value and each health domain
 # offered by the settings form. A goal or domain without an entry is neutral.
 GOAL_QUESTS: dict[str, tuple[str, ...]] = {
-    "weight_loss": ("exercise_10", "log_meal"),
-    "fitness": ("exercise_10", "streak_alive"),
+    "weight_loss": ("exercise_10", "log_meal", "walk_5000"),
+    "fitness": ("exercise_10", "streak_alive", "walk_5000"),
     "wellbeing": ("habit_checkin",),
 }
 DOMAIN_QUESTS: dict[str, tuple[str, ...]] = {
     "nutrition": ("log_meal",),
-    "exercise": ("exercise_10",),
+    "exercise": ("exercise_10", "walk_5000"),
     "sleep": ("habit_checkin",),
     "hydration": ("habit_checkin",),
 }
@@ -328,6 +337,35 @@ REST_DAYS_PER_SPAN = 2  # rest days allowed in any REST_SPAN_DAYS days
 REST_SPAN_DAYS = 7
 REST_MAX_DAYS_AHEAD = 90
 RECOVERY_MISSED_DAYS = 3  # missed days before the recovery quest appears
+
+# ---- health import (R4, health_import.py) ----
+
+IMPORT_KEY_BYTES = 32
+IMPORT_MAX_BODY_BYTES = 10 * 1024 * 1024
+IMPORT_MAX_INTERVAL_HOURS = 25  # one day, also when the clocks go back
+IMPORT_MAX_STEPS = 200_000  # per record; more is bad data
+IMPORT_MIN_WORKOUT_MIN = 5  # a watch also records very short walks
+IMPORT_CHART_DAYS = 30
+WALK_QUEST_STEPS = 5000
+# The walk quest needs steps this recent, so it stops when the phone stops.
+WALK_QUEST_ACTIVE_DAYS = 7
+
+# Health Connect ExerciseSessionRecord.EXERCISE_TYPE_* codes, which the export
+# app sends as text. A code without an entry becomes "other".
+IMPORT_EXERCISE_TYPES: dict[str, str] = {
+    "8": "cycling",  # biking
+    "9": "cycling",  # stationary bike
+    "37": "walk",  # hiking
+    "56": "run",
+    "57": "run",  # treadmill
+    "70": "gym",  # strength training
+    "73": "swim",  # open water
+    "74": "swim",  # pool
+    "79": "walk",
+    "81": "gym",  # weightlifting
+}
+# SleepSessionRecord.STAGE_TYPE_*: awake, out of bed, awake in bed.
+IMPORT_SLEEP_AWAKE_STAGES: tuple[str, ...] = ("1", "3", "7")
 
 # ---- achievements (r2-achievements) ----
 

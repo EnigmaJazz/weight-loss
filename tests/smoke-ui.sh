@@ -1207,6 +1207,28 @@ esac
 playwright-cli screenshot --filename="smoke-ui.png" >/dev/null 2>&1
 [ -f smoke-ui.png ] && step_ok "screenshot saved (smoke-ui.png)" || step_fail "screenshot saved"
 
+# ---- 6.9 phone health data (R4) ---------------------------------------------
+# Make a key on Me, send data as a phone does, and see the charts on Journey.
+# Runs last because the steps change which quests can appear.
+echo "-- phone health data"
+playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "#import-create" >/dev/null 2>&1; sleep 1
+IMPORT_HEADER="$(playwright-cli --raw eval "document.querySelector('#import-header').value" 2>&1 | tr -d '"')"
+IMPORT_URL="$(playwright-cli --raw eval "document.querySelector('#import-url').value" 2>&1 | tr -d '"')"
+IMPORT_REPLY="$(curl -s -X POST "$IMPORT_URL" -H "Authorization: $IMPORT_HEADER" -H 'Content-Type: application/json' \
+  -d "{\"steps\":[{\"date\":\"$ST_DATE\",\"count\":4200},{\"date\":\"$TEST_DATE\",\"count\":6100}],\"sleep\":[{\"session_end_time\":\"${ST_DATE}T07:00:00+00:00\",\"duration_seconds\":27000}]}")"
+case "$IMPORT_REPLY" in
+  *'"steps":2,"sleep":1'*) step_ok "import accepts data with the key from Me" ;;
+  *) step_fail "import accepts data with the key from Me (got '$IMPORT_REPLY')" ;;
+esac
+playwright-cli reload >/dev/null 2>&1; sleep 2
+playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+IMPORT_STATE="$(playwright-cli --raw eval "document.querySelector('#import-key-new').hidden + '|' + document.querySelector('#import-header').value + '|' + document.querySelector('#import-status').textContent.startsWith('Last data received') + '|' + document.querySelector('#import-create').textContent" 2>&1 | tr -d '"')"
+[ "$IMPORT_STATE" = "true||true|Replace key" ] && step_ok "import key is shown once and its use is reported" || step_fail "import key is shown once and its use is reported (got '$IMPORT_STATE')"
+playwright-cli click "[data-tab=journey]" >/dev/null 2>&1; sleep 1
+HEALTH_CHARTS="$(playwright-cli --raw eval "['steps','sleep'].map((n) => { const c = document.querySelector('#chart-' + n); return !document.querySelector('#' + n + '-card').hidden && c.width > 0 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v > 0); }).join('|')" 2>&1 | tr -d '"')"
+[ "$HEALTH_CHARTS" = "true|true" ] && step_ok "steps and sleep charts are drawn" || step_fail "steps and sleep charts are drawn (got '$HEALTH_CHARTS')"
+
 # ---- 7. logout returns to the gate -----------------------------------------
 
 echo "-- logout"

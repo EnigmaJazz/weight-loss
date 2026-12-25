@@ -931,7 +931,9 @@ button.link:hover { color: var(--accent); background: none; }
 
 #chart,
 #chart-exercise,
-#chart-meals {
+#chart-meals,
+#chart-steps,
+#chart-sleep {
   width: 100%;
   margin: 0.5rem 0 0.25rem;
 }
