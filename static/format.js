@@ -559,6 +559,28 @@
     return { stone: Math.floor(tenths / 140), lb: (tenths % 140) / 10 };
   }
 
+  /** The API request that saves one checked card of "Tell the fox". `values`
+   * holds the field values of the card, as strings. */
+  function tellRequest(kind, values) {
+    const { date } = values;
+    switch (kind) {
+      case "exercise":
+        return { url: "/api/exercise", body: { date, exercise_type: values.exercise_type, duration_min: Number(values.duration_min) } };
+      case "meal":
+        return { url: "/api/meals", body: { date, calories: Number(values.calories), description: values.description.trim() || null } };
+      case "weight": {
+        const kg = "stone" in values ? stoneLbToKg(Number(values.stone), Number(values.lb)) : Number(values.weight_kg);
+        return { url: "/api/weight", body: { date, weight_kg: kg } };
+      }
+      case "mood":
+        return { url: "/api/mood", body: { date, mood: Number(values.mood) } };
+      case "habit":
+        return { url: "/api/habits", body: { date, habit_type: values.habit_type } };
+      default:
+        throw new Error(`Unknown entry kind: ${kind}`);
+    }
+  }
+
   /* ---- Journey cards (interface redesign) --------------------------------- */
   /** Totals of `field` for the last `count` days, oldest first; `today` is the
    * last one. A day without an entry is 0. */
@@ -609,7 +631,7 @@
     return lostKg > 0 ? `${kg} kg lost` : `${kg} kg above the start`;
   }
 
-  const api = { dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState };
+  const api = { tellRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

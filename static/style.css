@@ -432,6 +432,8 @@ main {
 }
 .add-tile:hover { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
 .add-tile .line-icon { width: 40px; height: 40px; }
+.add-tile[data-add="tell"] { grid-column: 1 / -1; padding: 10px 4px; }
+.add-tile[data-add="tell"] .line-icon { color: var(--accent); }
 .add-tile[data-add="weight"] .line-icon { color: var(--qi-sleep); }
 .add-tile[data-add="exercise"] .line-icon { color: var(--qi-movement); }
 .add-tile[data-add="meal"] .line-icon { color: var(--qi-exercise); }
@@ -596,6 +598,31 @@ main {
 .log-units .radio-option { margin: 0 8px; min-height: 44px; }
 .log-when { margin: 20px 0; }
 .log-when summary { min-height: 44px; line-height: 44px; text-align: center; color: var(--muted); cursor: pointer; }
+
+/* Tell the fox (R5): one text box, then one card for each entry. */
+#tell-text { width: 100%; padding: 12px 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--text); font: inherit; font-size: 1.2rem; resize: none; }
+/* Directly below the text, so that the keyboard of the phone does not hide it. */
+#tell-read { position: static; margin-top: 16px; box-shadow: 0 4px 0 var(--edge); }
+#log-flow[aria-busy="true"] .log-ask svg { animation: fox-ponder 1.2s ease-in-out infinite alternate; }
+@keyframes fox-ponder { to { transform: translateY(-6px) rotate(-3deg); } }
+/* The two forms share the section, and only one shows a step. */
+#tell-form:not(:has(.log-step:not([hidden]))),
+#tell-check:not(:has(.log-step:not([hidden]))) { display: none; }
+#tell-fields { display: flex; flex: 1 0 auto; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: none; }
+.tell-cards { display: grid; gap: 14px; margin: 0 0 20px; padding: 0; list-style: none; }
+.tell-card { padding: 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); }
+.tell-head { display: flex; align-items: center; gap: 10px; }
+.tell-head h3 { flex: 1; margin: 0; }
+.tell-head .line-icon { width: 30px; height: 30px; color: var(--accent); }
+.tell-remove { min-height: 44px; margin: 0; }
+.tell-amount { display: flex; align-items: end; gap: 12px; margin: 0.55rem 0; }
+.tell-amount label { flex: 1; margin: 0; }
+.tell-amount input { text-align: center; font-size: 1.3rem; font-weight: 600; appearance: textfield; }
+.tell-amount input::-webkit-inner-spin-button { appearance: none; }
+.tell-amount button { width: 56px; height: 48px; margin: 0; padding: 0; font-size: 1.6rem; line-height: 1; touch-action: manipulation; }
+.tell-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tell-card input:invalid { border-color: var(--danger); }
+.tell-estimate { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
 /* Quest path (interface redesign step 2): Today fills the screen between the
  * two bars. The scene uses the island tokens, so it follows the theme. */
@@ -1155,6 +1182,7 @@ button.link:hover { color: var(--accent); background: none; }
 .entry-type { width: 5.5rem; color: var(--accent-dark); font-weight: 600; }
 .entry-duration { flex: 1; color: var(--text); }
 .entry-calories { flex: 1; font-weight: 600; }
+.entry-description { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
 
 .entry-edit-btn {
   background: transparent;
