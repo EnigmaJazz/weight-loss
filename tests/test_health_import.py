@@ -44,7 +44,10 @@ def db(tmp_path: Any) -> Database:
 
 
 def _store(db: Database, user_id: int, **lists: Any) -> None:
-    db.import_health(user_id, _parse(**lists))
+    key_hash = f"key-{user_id}"
+    if db.get_import_key(user_id) is None:
+        db.set_import_key(user_id, key_hash)
+    assert db.import_health(user_id, key_hash, _parse(**lists))
 
 
 def _daily(db: Database, user_id: int, kind: str = "steps") -> dict[str, int]:
@@ -145,6 +148,17 @@ def test_bad_item_is_skipped_and_the_rest_is_kept(bad: Any) -> None:
     assert parsed.skipped == 1
 
 
+def test_workout_needs_five_full_minutes() -> None:
+    parsed = _parse(
+        exercise=[
+            _walk("2026-12-25T09:00:00Z", "2026-12-25T09:04:59Z"),
+            _walk("2026-12-25T10:00:00Z", "2026-12-25T10:05:00Z"),
+        ]
+    )
+    assert [w.duration_min for w in parsed.workouts] == [5]
+    assert parsed.skipped == 1
+
+
 def test_bad_sleep_workout_and_deletion_are_skipped() -> None:
     parsed = _parse(
         sleep=[
@@ -220,6 +234,9 @@ def test_overlapping_sleep_counts_the_most_time_asleep_and_naps_add(
     night, restless = _sleep_item("07:00", 7), _sleep_item("07:10", 8, awake=5)
     for items in ([night, restless], [restless, night]):
         _store(db, user, sleep=items)
+        assert _daily(db, user, "sleep") == {"2026-12-25": 420}
+    for awake in (0, 2):  # the same session from a second app
+        _store(db, user, sleep=[_sleep_item("07:00", 7, awake=awake)])
         assert _daily(db, user, "sleep") == {"2026-12-25": 420}
     _store(db, user, sleep=[_sleep_item("15:00", 0.5)])
     assert _daily(db, user, "sleep") == {"2026-12-25": 450}
@@ -300,6 +317,39 @@ def test_same_workout_from_two_apps_counts_once(db: Database) -> None:
     assert _minutes(db, user) == [30]
     _store(db, user, exercise=[later])
     assert sorted(_minutes(db, user)) == [10, 30]
+
+
+def test_workout_logged_by_hand_counts_next_to_the_import(db: Database) -> None:
+    user = make_user(db).id
+    db.insert_exercise(user, "2026-12-25", "walk", 30, "09:00")
+    _store(db, user, exercise=[WALK_1])
+    assert _minutes(db, user) == [30, 30]
+
+
+def test_import_stores_nothing_when_the_key_stops_meanwhile(db: Database) -> None:
+    user = make_user(db).id
+    batch = _parse(steps=[{"date": "2026-12-25", "count": 100}])
+    db.set_import_key(user, "old")
+    db.set_import_key(user, "new")
+    assert not db.import_health(user, "old", batch)
+    db.delete_import_key(user)
+    assert not db.import_health(user, "new", batch)
+    assert _daily(db, user) == {}
+
+
+def test_detection_completes_only_an_open_quest(db: Database) -> None:
+    user = make_user(db).id
+    draft = quests.draft_for_key("walk_5000", date(2026, 12, 25))
+    quest = db.insert_quests(user, "2026-12-25", [draft])[0]
+    assert quest.id is not None
+    db.update_quest_status(user, quest.id, "skipped")
+    assert not db.complete_detected_quest(user, quest.id)
+    db.update_quest_status(user, quest.id, "open")
+    assert db.complete_detected_quest(user, quest.id)
+    stored = db.get_quest(user, quest.id)
+    assert stored is not None
+    assert (stored.status, stored.source) == ("done", "detected")
+    assert stored.completed_at
 
 
 def test_deleted_workout_can_return_under_a_new_id(db: Database) -> None:

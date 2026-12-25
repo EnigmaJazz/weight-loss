@@ -124,15 +124,21 @@ async def require_user(
     return user
 
 
+def _import_key_hash(request: Request) -> Optional[str]:
+    """The hash of the bearer key in the request, or None without one."""
+    scheme, _, key = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not key.strip():
+        return None
+    return hash_import_key(key.strip())
+
+
 async def require_import_user(
     request: Request, db: Database = Depends(get_db)
 ) -> User:
     """Resolve ``Authorization: Bearer <import key>`` to its owner, or raise
     401. The key opens only the import endpoint, never the rest of the API."""
-    scheme, _, key = request.headers.get("authorization", "").partition(" ")
-    user = None
-    if scheme.lower() == "bearer" and key.strip():
-        user = await run_db(db.get_user_by_import_key, hash_import_key(key.strip()))
+    key_hash = _import_key_hash(request)
+    user = await run_db(db.get_user_by_import_key, key_hash) if key_hash else None
     if user is None:
         raise HTTPException(status_code=401, detail="invalid import key")
     return user
@@ -1395,14 +1401,8 @@ async def _reconcile_quests(
             candidate.status == "done"
             and candidate.source == "detected"
             and stored_by_id[candidate.id].status != "done"
+            and await run_db(db.complete_detected_quest, user.id, candidate.id)
         ):
-            await run_db(
-                db.update_quest_status,
-                user.id,
-                candidate.id,
-                "done",
-                source="detected",
-            )
             detection_persisted = True
     if detection_persisted:
         # R6: a read-detected completion pays the 40-XP weekly award at the
@@ -1811,7 +1811,10 @@ async def import_health(
         _parse_import, body, datetime.now(timezone.utc)
     )
     if not is_test:
-        await run_db(db.import_health, user.id, batch)
+        # The upload can be slow, so the store checks the key once more.
+        key_hash = _import_key_hash(request) or ""
+        if not await run_db(db.import_health, user.id, key_hash, batch):
+            raise HTTPException(status_code=401, detail="invalid import key")
         # Yesterday too: the phone often sends the evening's data after
         # midnight. Only days that already have quests are touched.
         for offset in (1, 0):

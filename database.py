@@ -1324,17 +1324,24 @@ class Database:
             ).fetchone()
         return _user_from_row(row) if row is not None else None
 
-    def import_health(self, user_id: int, batch: HealthImport) -> None:
+    def import_health(self, user_id: int, key_hash: str, batch: HealthImport) -> bool:
         """Store one payload in one transaction. The same payload again
         changes nothing. Deletions run first: a phone app may delete a record
-        and write it again under a new id in the same payload."""
+        and write it again under a new id in the same payload. Returns False,
+        and stores nothing, when the key stopped during the upload."""
         with self._tx() as conn:
+            if not conn.execute(
+                "SELECT 1 FROM import_keys WHERE user_id = ? AND key_hash = ?",
+                (user_id, key_hash),
+            ).fetchone():
+                return False
             for kind, record_id in batch.deleted:
                 _delete_imported(conn, user_id, kind, record_id)
             for sample in batch.samples:
                 _store_sample(conn, user_id, sample)
             for workout in batch.workouts:
                 _store_workout(conn, user_id, workout)
+        return True
 
     def list_health_days(self, user_id: int, kind: str, since: str) -> list[DayTotal]:
         """The total of one kind per date from ``since`` on, oldest first."""
@@ -1495,6 +1502,17 @@ class Database:
         if row is None:
             return None
         return _quest_from_row(row)
+
+    def complete_detected_quest(self, user_id: int, quest_id: int) -> bool:
+        """Mark a quest done from log data, only while it is still open: the
+        user may skip or replace it at the same moment."""
+        with self._tx() as conn:
+            cursor = conn.execute(
+                "UPDATE quests SET status = 'done', source = 'detected',"
+                " completed_at = ? WHERE id = ? AND user_id = ? AND status = 'open'",
+                (_local_now(), quest_id, user_id),
+            )
+        return cursor.rowcount > 0
 
     def set_quest_level(
         self, user_id: int, quest_id: int, draft: Quest
@@ -1988,9 +2006,9 @@ def _store_sample(
 ) -> None:
     """Store a record so that no two records of a kind overlap: two apps can
     record the same time, and the phone sends a growing total for today and a
-    partial total at the edge of its window. The same interval again takes the
-    new value. Otherwise the longest steps record wins, and the sleep session
-    with the most time asleep."""
+    partial total at the edge of its window. The longest steps record wins, and
+    the same steps interval again takes the new value. For sleep, the session
+    with the most time asleep wins."""
     owner = (user_id, sample.kind)
     if sample.record_id is not None:
         conn.execute(
@@ -2010,7 +2028,8 @@ def _store_sample(
     )
     replaced = [tuple(row) for row in _overlapping(rows, sample.start_s)]
     if any(
-        old[:2] != interval and rank(*old) >= rank(*interval, sample.value)
+        (sample.kind == "sleep" or old[:2] != interval)
+        and rank(*old) >= rank(*interval, sample.value)
         for old in replaced
     ):
         return

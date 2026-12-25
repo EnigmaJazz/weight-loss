@@ -153,8 +153,7 @@ def _workout(
 ) -> ImportedWorkout:
     start = _instant(item["start_time"])
     start_s, end_s = _interval(start, _instant(item["end_time"]), now)
-    minutes = round((end_s - start_s) / 60)
-    if minutes < IMPORT_MIN_WORKOUT_MIN:
+    if end_s - start_s < IMPORT_MIN_WORKOUT_MIN * 60:
         raise ValueError("workout is too short")
     local = start.astimezone(zone)
     return ImportedWorkout(
@@ -164,5 +163,5 @@ def _workout(
         start_s=start_s,
         end_s=end_s,
         exercise_type=IMPORT_EXERCISE_TYPES.get(str(item.get("type")), "other"),
-        duration_min=minutes,
+        duration_min=round((end_s - start_s) / 60),
     )

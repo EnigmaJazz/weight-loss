@@ -16,12 +16,12 @@ Threat model: in scope are a leaked import key, data of one user that reaches an
 
 | Topic | Rule |
 |---|---|
-| Key | One per user, made on Me and shown once. The server stores only its hash. The key opens only `POST /api/health/import`. A new key stops the old one. |
-| Steps | Of records that overlap, only the longest counts. A growing total for today replaces the earlier one; a partial total never replaces a full day. A total can therefore be too low, but not too high. |
+| Key | One per user, made on Me and shown once. The server stores only its hash. The key opens only `POST /api/health/import`. A new key stops the old one, also for an upload in progress. |
+| Steps | Of records that overlap, only the longest counts. A growing total for today replaces the earlier one; a partial total never replaces a full day. A total can therefore be too low, but not too high. A record with the same id is an edit of that record, so it replaces it, also when it is shorter. A fraction of a step is dropped. |
 | Sleep | Counts time asleep on the wake-up date. Of sessions that overlap, only the one with the most time asleep counts. |
-| Workouts | Go to the exercise log, so they count for the exercise quest and the streak. At least 5 minutes. A repeat adds nothing. An edit or deletion by the user in the app always wins over the phone. |
+| Workouts | Go to the exercise log, so they count for the exercise quest and the streak. At least 5 minutes. A repeat adds nothing. An edit or deletion by the user in the app wins over the phone. An entry that still equals the imported workout follows the phone. |
 | Same workout twice | A workout that overlaps another imported one is dropped. A workout that the user also logs by hand is not detected and counts twice. |
-| Walk quest | 5,000 steps, 40 XP. Only for users whose phone sent steps in the last 7 days. |
+| Walk quest | 5,000 steps, 40 XP. Only for users with imported steps dated in the last 7 days. The user can also complete it by hand, as every quest, for example when the phone stayed at home. |
 | Other quests | Steps and sleep are not log entries. They never complete another quest. A completed walk quest makes the day active, as every completed quest does. |
 | Late data | An import also completes the open quests of yesterday, because the phone often sends the evening after midnight. |
 | Bad records | One bad record is skipped and counted in the reply. The rest is stored. |
