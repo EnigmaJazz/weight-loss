@@ -64,6 +64,7 @@ class MealEntry:
     calories: float
     created_at: str
     time: Optional[str] = None
+    description: Optional[str] = None
 
 
 @dataclass
@@ -435,3 +436,24 @@ class Attempts:
 
     count: int
     last: float
+
+
+# ---- natural-language logging ----
+
+
+@dataclass
+class ProposedEntry:
+    """One entry that the model found in a sentence, for the user to check.
+    ``kind`` names the fields that apply. None in such a field, or in ``date``,
+    means that the text did not state it and the user must fill it in."""
+
+    kind: str
+    date: Optional[str]
+    exercise_type: Optional[str] = None
+    duration_min: Optional[int] = None
+    calories: Optional[float] = None
+    calories_estimated: bool = False
+    description: Optional[str] = None
+    weight_kg: Optional[float] = None
+    mood: Optional[int] = None
+    habit_type: Optional[str] = None

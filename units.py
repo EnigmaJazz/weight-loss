@@ -31,6 +31,15 @@ def kg_to_stone(weight_kg: float) -> tuple[int, float]:
     return whole, remaining
 
 
+# Pounds in each unit that a sentence can name (natural-language logging).
+WEIGHT_UNITS: dict[str, float] = {"kg": KG_TO_LB, "lb": 1.0, "st": float(STONE_LB)}
+
+
+def to_kg(value: float, unit: str, extra_lb: float = 0.0) -> float:
+    """Kilograms for ``value`` in a unit of WEIGHT_UNITS plus ``extra_lb``."""
+    return (value * WEIGHT_UNITS[unit] + extra_lb) / KG_TO_LB
+
+
 def calculate_bmi(weight_kg: float, height_cm: Optional[float]) -> Optional[float]:
     """BMI = kg / (m)^2; None when height is missing or non-positive."""
     if height_cm is None or height_cm <= 0:

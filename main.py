@@ -12,8 +12,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
 
 from constants import (
+    AI_URL,
     DB_PATH,
     INDEX_HTML_PATH,
+    NL_REQUESTS_PER_HOUR,
     STATIC_DIR,
     SW_PATH,
     THROTTLE_FREE_PER_ACCOUNT,
@@ -25,7 +27,7 @@ from database import Database
 from notifications import load_or_generate_vapid
 from routes import router
 from scheduler import scheduler_loop
-from throttle import Throttle
+from throttle import RateLimit, Throttle
 
 logger = get_logger("main")
 
@@ -85,6 +87,9 @@ def init_app_state(
     app.state.scheduler_task = None
     app.state.account_throttle = Throttle(THROTTLE_FREE_PER_ACCOUNT)
     app.state.address_throttle = Throttle(THROTTLE_FREE_PER_ADDRESS)
+    app.state.ai_url = AI_URL
+    app.state.ai_lock = asyncio.Lock()
+    app.state.parse_limit = RateLimit(NL_REQUESTS_PER_HOUR, 60 * 60)
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.
     app.state.index_html = _stamped_index_html()

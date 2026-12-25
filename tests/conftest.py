@@ -13,6 +13,8 @@ os.environ["WEIGHT_LOSS_COOKIE_SECURE"] = ""
 # Registration needs the invite code; the live code in .env must not matter here.
 INVITE_CODE = "test-invite"
 os.environ["WEIGHT_LOSS_INVITE_CODE"] = INVITE_CODE
+# Tests never call the live model; a test that needs one sets app.state.ai_url.
+os.environ["WEIGHT_LOSS_AI_URL"] = ""
 
 from datetime import date, timedelta
 
