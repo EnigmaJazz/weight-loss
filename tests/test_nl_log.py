@@ -71,6 +71,8 @@ def _one(text: str, entry: dict[str, Any]) -> ProposedEntry:
         ("walked for three quarters of an hour", None, 45, 45),
         ("walked for hours", 3, None, None),
         ("walked 1h10m", 1, 10, 70),
+        ("walked for 1.5 hours", 1, 30, 90),  # the model split it
+        ("walked for 1.5 hours", 1, 20, None),
     ],
 )
 def test_minutes_must_be_stated_and_possible(

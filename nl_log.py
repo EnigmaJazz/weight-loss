@@ -170,17 +170,16 @@ def _minutes(text: str, raw: dict[str, Any]) -> Optional[int]:
     if not _TIME_WORDS.search(text):
         return None
     stated = _stated_numbers(text)
-    parts = {60: raw.get("hours"), 1: raw.get("minutes")}
-    total = 0.0
-    for size, part in parts.items():
-        if part is None or part == 0:
-            continue
-        value = _number(part, 0, NL_MAX_MINUTES)
-        if value is None or value not in stated:
-            return None
-        total += value * size
-    minutes = round(total)
-    return minutes if 1 <= minutes <= NL_MAX_MINUTES else None
+    hours, minutes = (
+        _number(raw.get(key) or 0, 0, NL_MAX_MINUTES) for key in ("hours", "minutes")
+    )
+    if hours is None or minutes is None:
+        return None
+    total = 60 * hours + minutes
+    # The model can split "1.5 hours" into 1 hour and 30 minutes.
+    if not ({hours, minutes} <= stated | {0} or total / 60 in stated):
+        return None
+    return round(total) if 1 <= total <= NL_MAX_MINUTES else None
 
 
 def _weight_kg(text: str, raw: dict[str, Any]) -> Optional[float]:
