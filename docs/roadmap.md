@@ -49,8 +49,8 @@ Scope per `docs/strategy.md` §1018. Requirements and decisions D1–D7: `docs/b
 
 ## Continuous / unscheduled
 
-- [ ] Asset polish (R2A+): PWA icons, plant artwork, fox pose variants, favicon/metadata — does not gate any release
-- [ ] Mascot personality pass: fox reaction states on milestones/streaks (World/Coach surfaces)
+- [ ] Asset polish (R2A+): PWA icons, plant artwork, favicon/metadata — does not gate any release
+- [x] Mascot personality pass: the fox has arms and a pose for each context (PR #93)
 
 ## R4 health integrations (in progress)
 
@@ -76,6 +76,15 @@ Approved mock-up: a quest path on the island, one large task per screen, bright 
 
 Public access without Tailscale is live (`docs/public-access.md`).
 
+## R5 natural-language logging (plan waits for approval)
+
+Plan and decisions: `docs/plans/2026-12-25-001-feat-r5-natural-language-logging-plan.md`.
+
+- [ ] Decisions D1–D4
+- [ ] Slice 1, server: text to proposed entries with the local model
+- [ ] Slice 2, screen: "Tell the fox", check the entries, save
+- [ ] Weekly AI summaries: a separate plan after two weeks of use
+
 ## Future releases (not yet planned)
 
-R5 natural-language logging & AI summaries · R6 AI quest generation, coach, adaptive difficulty · R7 world expansion · R8 analytics & experiments · R9 nutrition expansion · R10 social · R11 maintenance & graduation. See `docs/strategy.md` §1068–1397 and the development order at §1399.
+R6 AI quest generation, coach, adaptive difficulty · R7 world expansion · R8 analytics & experiments · R9 nutrition expansion · R10 social · R11 maintenance & graduation. See `docs/strategy.md` §1068–1397 and the development order at §1399.
