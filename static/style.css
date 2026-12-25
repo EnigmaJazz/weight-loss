@@ -13,7 +13,7 @@
 }
 
 :root {
-  --bg: #f5f7fa;
+  --bg: #ffffff;
   --card: #ffffff;
   --text: #1f2933;
   --muted: #6b7280;
@@ -22,6 +22,7 @@
                             * stays lockstep with --accent; used by the mascot
                             * tile and the green swatch. */
   --accent-dark: #266442;
+  --edge: color-mix(in srgb, var(--accent) 70%, black); /* lower edge of raised buttons */
   --border: #e2e8f0;
   --danger: #c0392b;
   /* game-appearance tokens (design §Token Architecture) */
@@ -251,6 +252,9 @@
 
 * { box-sizing: border-box; }
 
+/* Focus and jumps must stop clear of the fixed bars. */
+html { scroll-padding: 64px 0 88px; }
+
 /* Make the `hidden` attribute bulletproof: #tracker carries display:flex
  * (to preserve the card spacing when the tracker div wraps the sections),
  * and an author display rule would otherwise override the UA's
@@ -259,7 +263,7 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
@@ -301,9 +305,7 @@ header h1 {
  * behind the shared fox symbol; fill comes from --brand-green (lockstep with
  * --accent) so the tile can never drift from the header brand colour. */
 .mascot-tile { fill: var(--brand-green); }
-/* Theme toggle + Log out group at the far right of the header row (design
- * D4: margin-left:auto moved from #logout-btn to #theme-toggle so the pair
- * stays grouped at flex-end; the toggle is always visible pre-auth, D3). */
+/* The theme toggle is for the login and set-up screens; Me has the choice after that. */
 #theme-toggle { margin-left: auto; }
 .tagline { margin: 0.25rem 0 0; opacity: 0.9; font-size: 0.9rem; }
 
@@ -324,37 +326,146 @@ main {
   gap: 1.25rem;
 }
 
-/* tabbed layout: the tab bar is #tracker's first flex child, so the flex gap
- * keeps the cards below it spaced; the panels themselves are plain block
+/* tabbed layout: the tab bar is fixed to the bottom of the screen. The panels themselves are plain block
  * containers (no display rule, so the [hidden] attribute stays authoritative)
  * and the sibling margin below reproduces the card spacing inside a panel. */
-.tabs {
-  display: flex;
-  gap: 0.25rem;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 1.25rem;
+.tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  background: var(--card);
+  border-top: 2px solid var(--border);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
 }
+
+/* Five columns: the middle one is free for the add button. */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 30rem;
+  margin: 0 auto;
+}
+.tab-btn:nth-child(3) { grid-column: 4; }
 
 .tab-btn {
-  background: transparent;
+  display: grid;
+  justify-items: center;
+  background: none;
   color: var(--muted);
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  padding: 0.5rem 0.9rem;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 3px 0;
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.tab-btn:hover {
-  background: color-mix(in srgb, var(--accent) 10%, var(--card));
-  color: var(--accent-dark);
-}
+.tab-btn:hover { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
 
 .tab-btn.active {
   color: var(--accent-dark);
+  background: color-mix(in srgb, var(--accent) 14%, var(--card));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--card));
+}
+
+.line-icon {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#add-btn {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  display: grid;
+  place-content: center;
+  width: 58px;
+  height: 50px;
+  margin: 0 0 0 -29px;
+  padding: 0;
+  border-radius: 20px;
+}
+
+#add-sheet {
+  width: min(100%, 30rem);
+  max-width: none;
+  margin: auto auto 0;
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  border: none;
+  border-radius: 26px 26px 0 0;
+  background: var(--card);
+  color: var(--text);
+}
+#add-sheet[open] { animation: sheet-up 0.22s ease-out; }
+#add-sheet::backdrop { background: rgba(0, 0, 0, 0.5); }
+#add-sheet h2 { margin: 0 0 14px; text-align: center; font-size: 1.3rem; }
+#add-close { width: 100%; }
+@keyframes sheet-up { from { transform: translateY(60%); } }
+
+.add-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.add-tile {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 16px 4px;
+  border: 2px solid var(--border);
+  border-bottom-width: 5px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  background: var(--card);
+  color: var(--text);
   font-weight: 600;
-  border-bottom: 2px solid var(--accent);
+}
+.add-tile:hover { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.add-tile .line-icon { width: 40px; height: 40px; }
+.add-tile[data-add="weight"] .line-icon { color: var(--qi-sleep); }
+.add-tile[data-add="exercise"] .line-icon { color: var(--qi-movement); }
+.add-tile[data-add="meal"] .line-icon { color: var(--qi-exercise); }
+.add-tile[data-add="mood"] .line-icon { color: var(--qi-wellbeing); }
+.add-tile[data-add="habit"] .line-icon { color: var(--qi-nutrition); }
+.add-tile[data-add="rest"] .line-icon { color: var(--qi-routine); }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  border-bottom: 2px solid var(--border);
+  background: var(--card);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.topbar-stat { display: flex; align-items: center; gap: 6px; }
+.topbar-level { display: flex; flex: 0 1 11rem; align-items: center; gap: 8px; white-space: nowrap; }
+.topbar-track { flex: 1; height: 14px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+#topbar-fill { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.6s ease; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .tab-panel > .card + .card { margin-top: 1.25rem; }
@@ -535,13 +646,13 @@ main {
 
 .card {
   background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 2px solid var(--border);
+  border-bottom-width: 5px;
+  border-radius: var(--radius-lg);
   padding: 1.1rem 1.25rem;
-  box-shadow: var(--shadow-1);
 }
 
-.card h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+.card h2 { margin: 0 0 0.75rem; font-size: 1.25rem; line-height: 1.2; }
 
 label { display: block; margin: 0.55rem 0; font-size: 0.9rem; color: var(--muted); }
 
@@ -622,10 +733,12 @@ button {
   margin-top: 0.6rem;
   padding: 0.55rem 1rem;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--edge);
   background: var(--accent);
   color: #fff;
-  font-size: 0.95rem;
+  font-size: 1rem;
+  font-weight: 600;
   font-family: var(--font-body);
   cursor: pointer;
   min-height: 48px;
@@ -634,12 +747,13 @@ button {
 button:hover { background: var(--accent-dark); }
 
 /* press physics on primary buttons (design §Component Styling Plan) */
-button:active { transform: scale(0.97); }
+button:active { transform: translateY(4px); box-shadow: none; }
 
 button.secondary {
   background: var(--card);
-  color: var(--accent);
-  border: 1px solid var(--accent);
+  color: var(--accent-dark);
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
 }
 
 button.secondary:hover {
@@ -649,6 +763,7 @@ button.secondary:hover {
 /* subtle text-style button for secondary auth actions (e.g. forgot password) */
 button.link {
   background: none;
+  box-shadow: none;
   border: none;
   padding: 0;
   min-height: 0;
@@ -1070,7 +1185,8 @@ button.link:hover { color: var(--accent); background: none; }
   padding: 0.35rem 0.25rem;
   font-size: 0.85rem;
   white-space: pre-line; /* the level on one line, its minutes on the next */
-  border: 1px solid var(--accent);
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
   background: var(--card);
   color: var(--accent-dark);
 }
@@ -1082,7 +1198,8 @@ button.link:hover { color: var(--accent); background: none; }
  * outline next to the filled actions. */
 .quest-goto {
   padding: 0.35rem 0.7rem;
-  border: 1px solid var(--accent);
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
   background: var(--card);
   color: var(--accent-dark);
 }
@@ -1298,7 +1415,8 @@ button.link:hover { color: var(--accent); background: none; }
   min-height: 48px;
   padding: 0.35rem 0.6rem;
   margin: 0;
-  border: 1px solid var(--accent);
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
   border-radius: var(--radius-md);
   background: var(--card);
   color: var(--accent-dark);
@@ -1333,7 +1451,8 @@ button.link:hover { color: var(--accent); background: none; }
   min-height: 48px;
   padding: 0.35rem 0.8rem;
   margin: 0;
-  border: 1px solid var(--accent);
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
   border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--accent-dark);
@@ -1486,7 +1605,7 @@ button.link:hover { color: var(--accent); background: none; }
  * attribute stays authoritative (rule at top of this file). */
 .toast {
   position: fixed;
-  bottom: 1rem;
+  bottom: 6rem; /* above the tab bar */
   left: 50%;
   transform: translateX(-50%) translateY(8px);
   background: var(--toast-bg);
@@ -1524,7 +1643,7 @@ button.link:hover { color: var(--accent); background: none; }
 .quest-delight.is-animating { animation: quest-delight-pop 0.6s ease forwards; }
 @keyframes quest-delight-pop { 0% { transform: scale(0.4); opacity: 0; } 50% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 
-footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 0.5rem 1rem 1.5rem; }
+footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 0.5rem 1rem 6.5rem; }
 
 /* onboarding wizard: one card, one step visible at a time; the [hidden]
  * attribute stays authoritative (see the rule at the top of this file). */

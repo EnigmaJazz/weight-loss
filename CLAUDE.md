@@ -34,7 +34,7 @@ FastAPI backend + vanilla-JS PWA, single process, SQLite.
 - **Pure domain modules** — gamification and calculations are kept I/O-free so they unit-test without a DB: `rewards.py` (checkpoint rewards), `quests.py` + `recommend.py` + `xp.py` (daily quests, quest scoring, XP), `achievements.py`, `streaks.py`, `momentum.py`, `rest.py` (planned rest days, recovery rule), `weekly.py`, `collectibles.py`, `units.py` (raw kg/lb/st/BMI; rounding is the SPA's job), `auth.py` (scrypt hashing, session/reset tokens). Routes fetch data via the DB, then call these.
 - **Side effects** — `notifications.py` (Web Push via pywebpush), `mailer.py` (SMTP password reset), `scheduler.py` (background asyncio loop started in lifespan, dedupes via `notifications_sent`).
 - **Config** — `constants.py` loads `.env`, and holds tunables, allowlists (e.g. `ACCENT_COLORS`, `QUEST_POOL`), and env vars: `WEIGHT_LOSS_DB`, `WEIGHT_LOSS_VAPID_KEYS`, `WEIGHT_LOSS_COOKIE_SECURE`, `WEIGHT_LOSS_INVITE_CODE` (registration is closed without it), `WEIGHT_LOSS_SMTP_*`, public URL.
-- **Frontend** — `static/index.html` (also contains inline SVG symbols such as the island fox), `app.js` (the SPA, tabbed: Journey/World/Me), `auth.js` (login gate), `format.js` (pure formatting helpers tested by `tests/frontend/*.test.mjs`), `sw.js`, `style.css`.
+- **Frontend** — `static/index.html` (also contains inline SVG symbols such as the island fox), `app.js` (the SPA, a bottom bar with Today/Journey/Island/Me and a "+" sheet), `auth.js` (login gate), `format.js` (pure formatting helpers tested by `tests/frontend/*.test.mjs`), `sw.js`, `style.css`.
 
 ## Testing harness
 
