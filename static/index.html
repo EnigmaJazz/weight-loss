@@ -315,20 +315,32 @@
         </div>
 
         <div class="tab-panel" id="tab-journey" hidden>
+          <!-- small cards (interface redesign step 4): each one opens its .view.
+               app.js fills the figures. -->
+          <div class="view-menu">
+            <h2>Your journey</h2>
+            <div class="tiles">
+              <button type="button" class="tile" data-view="weight"><span>Weight</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="exercise"><span>Exercise</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="meals"><span>Meals</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="steps" hidden><span>Steps</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="sleep" hidden><span>Sleep</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="streaks"><span>Streaks and week</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="records"><span>Records</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="awards"><span>Awards</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="level"><span>Level</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button type="button" class="tile" data-view="checkins"><span>Check-ins</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+            </div>
+          </div>
+          <div class="view-head" hidden>
+            <button type="button" class="view-back" aria-label="Back to Journey"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+            <h2 class="view-title" tabindex="-1"></h2>
+          </div>
+          <div class="view" id="view-weight" data-title="Weight" hidden>
           <section class="card" id="summary-card">
             <h2>Summary</h2>
             <div class="goal-ring" id="goal-ring" aria-hidden="true"></div>
             <div class="stats-grid" id="summary-stats"></div>
-          </section>
-
-          <section class="card xp-chip" id="xp-summary-chip" aria-label="XP summary">
-            <h2>XP</h2>
-            <div id="xp-chip-content"></div>
-          </section>
-
-          <section class="card" id="streaks-card">
-            <h2>Streaks</h2>
-            <div class="streak-grid" id="streak-stats"></div>
           </section>
 
           <section class="card" id="rewards-card">
@@ -341,45 +353,50 @@
             <canvas id="chart" height="260"></canvas>
           </section>
 
+          <section class="card" id="history-card">
+            <h2>History</h2>
+            <ul class="entry-list" id="entry-list"></ul>
+          </section>
+          </div>
+          <div class="view" id="view-exercise" data-title="Exercise" hidden>
           <section class="card">
             <h2>Exercise (minutes/week)</h2>
             <canvas id="chart-exercise" height="260"></canvas>
           </section>
 
           <section class="card">
-            <h2>Meals (calories/day)</h2>
-            <canvas id="chart-meals" height="260"></canvas>
-          </section>
-
-          <!-- imported health data (R4): app.js shows each card once it has data. -->
-          <section class="card" id="steps-card" hidden>
-            <h2>Steps (per day)</h2>
-            <canvas id="chart-steps" height="260"></canvas>
-          </section>
-
-          <section class="card" id="sleep-card" hidden>
-            <h2>Sleep (hours per night)</h2>
-            <canvas id="chart-sleep" height="260"></canvas>
-          </section>
-
-          <section class="card" id="history-card">
-            <h2>History</h2>
-            <ul class="entry-list" id="entry-list"></ul>
-          </section>
-
-          <section class="card">
             <h2>Exercise history</h2>
             <ul class="entry-list" id="exercise-list"></ul>
+          </section>
+          </div>
+          <div class="view" id="view-meals" data-title="Meals" hidden>
+          <section class="card">
+            <h2>Meals (calories/day)</h2>
+            <canvas id="chart-meals" height="260"></canvas>
           </section>
 
           <section class="card">
             <h2>Meal history</h2>
             <ul class="entry-list" id="meal-list"></ul>
           </section>
-
-          <section class="card xp-card" id="xp-card" aria-label="XP progress">
-            <h2>XP progress</h2>
-            <div id="xp-card-content"></div>
+          </div>
+          <div class="view" id="view-steps" data-title="Steps" hidden>
+          <!-- imported health data (R4): app.js shows each card once it has data. -->
+          <section class="card" id="steps-card" hidden>
+            <h2>Steps (per day)</h2>
+            <canvas id="chart-steps" height="260"></canvas>
+          </section>
+          </div>
+          <div class="view" id="view-sleep" data-title="Sleep" hidden>
+          <section class="card" id="sleep-card" hidden>
+            <h2>Sleep (hours per night)</h2>
+            <canvas id="chart-sleep" height="260"></canvas>
+          </section>
+          </div>
+          <div class="view" id="view-streaks" data-title="Streaks and week" hidden>
+          <section class="card" id="streaks-card">
+            <h2>Streaks</h2>
+            <div class="streak-grid" id="streak-stats"></div>
           </section>
 
           <section class="card momentum-card" id="momentum-card" aria-label="Momentum">
@@ -427,13 +444,15 @@
             <div id="weekly-current-status"></div>
             <div id="weekly-history"></div>
           </section>
-
+          </div>
+          <div class="view" id="view-records" data-title="Records" hidden>
           <!-- personal records and active days per week (R4) -->
           <section class="card" id="records-card" aria-label="Personal records">
             <h2>Personal records</h2>
             <div id="records-content"></div>
           </section>
-
+          </div>
+          <div class="view" id="view-awards" data-title="Awards" hidden>
           <section class="card achievements-card" id="achievements-card" aria-label="Achievements">
             <h2>Achievements</h2>
             <div id="achievements-card-content"></div>
@@ -446,16 +465,29 @@
             <p class="hint error" id="collectibles-error" hidden></p>
             <ul class="collectible-list" id="collectibles-list"></ul>
           </section>
+          </div>
+          <div class="view" id="view-level" data-title="Level" hidden>
+          <section class="card xp-chip" id="xp-summary-chip" aria-label="XP summary">
+            <h2>XP</h2>
+            <div id="xp-chip-content"></div>
+          </section>
+
+          <section class="card xp-card" id="xp-card" aria-label="XP progress">
+            <h2>XP progress</h2>
+            <div id="xp-card-content"></div>
+          </section>
 
           <section class="card quest-history-card" id="quest-history-card" aria-label="Quest history">
             <h2>Quest history</h2>
             <div id="quest-history-content"></div>
           </section>
-
+          </div>
+          <div class="view" id="view-checkins" data-title="Check-ins" hidden>
           <section class="card checkin-history-card" id="checkin-history-card" aria-label="Check-in history">
             <h2>Check-in history</h2>
             <div id="checkin-history-content"></div>
           </section>
+          </div>
         </div>
 
         <div class="tab-panel" id="tab-world" hidden>
@@ -854,16 +886,22 @@
         </div>
 
         <div class="tab-panel" id="tab-me" hidden>
-          <section class="card">
-            <h2>Account</h2>
-            <form id="account-form" autocomplete="off">
-              <label for="account-email">Email (for password reset)</label>
-              <input type="email" id="account-email" placeholder="you@example.com">
-              <button type="submit">Save email</button>
-            </form>
-            <button id="logout-btn" type="button" class="secondary">Log out</button>
-          </section>
-
+          <div class="view-menu">
+            <h2>Me</h2>
+            <div class="rows">
+              <button type="button" class="menu-row" data-view="goal"><span>Goal and body</span><small>Target weight and height</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              <button type="button" class="menu-row" data-view="lifestyle"><span>Goals and lifestyle</span><small>What you want to improve</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              <button type="button" class="menu-row" data-view="look"><span>Look and units</span><small>Theme, colour and weight display</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              <button type="button" class="menu-row" data-view="reminders"><span>Reminders</span><small>Times and notifications</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              <button type="button" class="menu-row" data-view="import"><span>Phone health data</span><small>Steps, sleep and workouts</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              <button type="button" class="menu-row" data-view="account"><span>Account</span><small>Email and log out</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+            </div>
+          </div>
+          <div class="view-head" hidden>
+            <button type="button" class="view-back" aria-label="Back to Me"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+            <h2 class="view-title" tabindex="-1"></h2>
+          </div>
+          <div class="view" id="view-goal" data-title="Goal and body" hidden>
           <section class="card">
             <h2>Goal &amp; body</h2>
             <form id="goal-form" autocomplete="off">
@@ -899,7 +937,8 @@
               <button type="submit">Save goal</button>
             </form>
           </section>
-
+          </div>
+          <div class="view" id="view-lifestyle" data-title="Goals and lifestyle" hidden>
           <section class="card">
             <h2>Goals &amp; lifestyle</h2>
             <form id="goals-lifestyle-settings-form" autocomplete="off">
@@ -938,7 +977,8 @@
               <button type="submit">Save goals</button>
             </form>
           </section>
-
+          </div>
+          <div class="view" id="view-look" data-title="Look and units" hidden>
           <section class="card">
             <h2>Units &amp; display</h2>
             <form id="display-form" autocomplete="off">
@@ -971,7 +1011,8 @@
               <p class="hint">Appearance choices save automatically.</p>
             </form>
           </section>
-
+          </div>
+          <div class="view" id="view-reminders" data-title="Reminders" hidden>
           <section class="card">
             <h2>Reminders</h2>
             <form id="reminders-form" autocomplete="off">
@@ -995,6 +1036,15 @@
             </form>
           </section>
 
+          <section class="card" id="push-card">
+            <h2>Daily reminders</h2>
+            <p class="hint">Enable push notifications to receive daily tips and reminders on this device.</p>
+            <button id="enable-push" type="button">Enable notifications</button>
+            <button id="disable-push" type="button" class="secondary" hidden>Disable notifications</button>
+            <button id="test-push" type="button" class="secondary" hidden>Send test notification</button>
+          </section>
+          </div>
+          <div class="view" id="view-import" data-title="Phone health data" hidden>
           <!-- health import key (R4): app.js fills the state and the address. -->
           <section class="card" id="import-card" aria-labelledby="import-heading">
             <h2 id="import-heading">Phone health data</h2>
@@ -1011,14 +1061,18 @@
             <button type="button" id="import-remove" class="secondary" hidden>Remove key</button>
             <p class="hint error" id="import-error" role="alert" hidden></p>
           </section>
-
-          <section class="card" id="push-card">
-            <h2>Daily reminders</h2>
-            <p class="hint">Enable push notifications to receive daily tips and reminders on this device.</p>
-            <button id="enable-push" type="button">Enable notifications</button>
-            <button id="disable-push" type="button" class="secondary" hidden>Disable notifications</button>
-            <button id="test-push" type="button" class="secondary" hidden>Send test notification</button>
+          </div>
+          <div class="view" id="view-account" data-title="Account" hidden>
+          <section class="card">
+            <h2>Account</h2>
+            <form id="account-form" autocomplete="off">
+              <label for="account-email">Email (for password reset)</label>
+              <input type="email" id="account-email" placeholder="you@example.com">
+              <button type="submit">Save email</button>
+            </form>
+            <button id="logout-btn" type="button" class="secondary">Log out</button>
           </section>
+          </div>
         </div>
 
         <div class="tabbar">

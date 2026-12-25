@@ -225,6 +225,7 @@ printf '%s' "$TOPBAR" | grep -Eq '^1\|Level 1\|([0-9]+)\|\1 XP$' && step_ok "top
 # Choose a theme on the Me tab. The caller goes back to the tab that it needs.
 set_theme() {
   playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+  playwright-cli click "[data-view=look]" >/dev/null 2>&1
   playwright-cli click "input[name=appearance][value=$1]" >/dev/null 2>&1
 }
 
@@ -258,6 +259,7 @@ fi
 # Deterministic light theme via the Me-tab Appearance radio (same path section
 # 5.75 uses), then the island pins on the World tab.
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="appearance"][value="light"]' >/dev/null 2>&1
 sleep 1
 LIGHT_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
@@ -354,6 +356,7 @@ sleep 1
 # The weight history list lives on the Journey tab (the longitudinal view);
 # switch to it before asserting, then back to Today for the summary assertion.
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
+playwright-cli click "[data-view=weight]" >/dev/null 2>&1
 assert_find "journey shows the new weight entry" "$TEST_WEIGHT"
 assert_find "summary shows a current value (not —)" "Current"
 
@@ -373,6 +376,7 @@ playwright-cli click "#entry-form button[type=submit]" >/dev/null 2>&1
 sleep 1
 
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
+playwright-cli click "[data-view=weight]" >/dev/null 2>&1
 # The st+lb entry (12 st 4 lb = 172 lb) renders as total pounds in the
 # default weight-display mode (lb); "12 st" no longer appears anywhere.
 assert_find "journey shows the st+lb entry" "172.0 lb"
@@ -383,6 +387,7 @@ echo "-- me (settings)"
 # The Goal & body form lives on the Me tab (the old Settings panel); switch to
 # it before filling.
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=goal]" >/dev/null 2>&1
 playwright-cli fill "#height-cm" "175" >/dev/null 2>&1
 playwright-cli fill "#target-weight" "70" >/dev/null 2>&1
 playwright-cli click "#goal-form button[type=submit]" >/dev/null 2>&1
@@ -390,16 +395,17 @@ sleep 1
 
 # The summary card on Journey renders the BMI.
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
+playwright-cli click "[data-view=weight]" >/dev/null 2>&1
 assert_find "BMI renders after height saved" "BMI 2"
 
 # ---- 5.1 goals & lifestyle settings card (S5b) ----------------------------
 # The wizard completed with all four goals/lifestyle fields untouched, so the
 # Me card must prefill the empty state; then a select save round-trips through
 # PUT /api/settings and back into the re-rendered card (loadData re-renders
-# settings, and any reload lands on Today — the values are read from the DOM
-# regardless of the active tab).
+# settings and stays on the open view).
 echo "-- goals & lifestyle settings card"
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=lifestyle]" >/dev/null 2>&1
 GOAL_EMPTY="$(playwright-cli --raw eval "document.querySelector('#primary-goal').value" 2>&1 | tr -d '"')"
 if [ "$GOAL_EMPTY" = "" ]; then
   step_ok "goals card prefills empty primary goal after wizard"
@@ -412,6 +418,7 @@ playwright-cli click "#goals-lifestyle-settings-form button[type=submit]" >/dev/
 sleep 1
 GOAL_AFTER="$(playwright-cli --raw eval "document.querySelector('#primary-goal').value" 2>&1 | tr -d '"')"
 LEVEL_AFTER="$(playwright-cli --raw eval "document.querySelector('#activity-level').value" 2>&1 | tr -d '"')"
+assert_visibility "a save on Me stays on the open view" "#view-lifestyle" "visible"
 if [ "$GOAL_AFTER" = "weight_loss" ] && [ "$LEVEL_AFTER" = "moderate" ]; then
   step_ok "goals card save round-trips primary_goal + activity_level"
 else
@@ -853,6 +860,7 @@ LAST_WEEK_MONDAY="$(date -d "today -$((DOW - 1 + 7)) days" +%F 2>/dev/null || da
 TWO_WEEKS_MONDAY="$(date -d "today -$((DOW - 1 + 14)) days" +%F 2>/dev/null || date -v-"$((DOW - 1 + 14))d" +%F)"
 WEEKLY_MOCK='{"activation":"2026-01-01 09:00:00","current":{"week_start":"'"$WEEK_MONDAY"'","exempt":true,"goals":[{"goal":"quests","current":10,"target":10,"met":true,"awarded":true},{"goal":"good_days","current":1,"target":3,"met":false,"awarded":false}]},"history":[{"week_start":"'"$LAST_WEEK_MONDAY"'","exempt":false,"goals":[{"goal":"quests","current":10,"target":10,"met":true,"awarded":true},{"goal":"good_days","current":3,"target":3,"met":true,"awarded":true}]},{"week_start":"'"$TWO_WEEKS_MONDAY"'","exempt":true,"goals":[{"goal":"quests","current":2,"target":10,"met":false,"awarded":false},{"goal":"good_days","current":0,"target":3,"met":false,"awarded":false}]}],"met_flips":["quests"]}'
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="appearance"][value="light"]' >/dev/null 2>&1
 sleep 1
 playwright-cli route "**/api/weekly" --body="$WEEKLY_MOCK" >/dev/null 2>&1
@@ -872,6 +880,7 @@ WEEKLY_TODAY_COPY="$(playwright-cli --raw eval "document.querySelector('#weekly-
 printf '%s' "$WEEKLY_TODAY_COPY" | grep -Eq 'XP' && step_fail "weekly Today scope has no XP award copy" || step_ok "weekly Today scope has no XP award copy"
 playwright-cli screenshot --filename="artifacts/r2-completion-s3/weekly-light.png" --full-page >/dev/null 2>&1
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
+playwright-cli click "[data-view=streaks]" >/dev/null 2>&1
 sleep 1
 WEEKLY_JOURNEY_STATES="$(playwright-cli --raw eval "[...document.querySelectorAll('#weekly-current-status .weekly-status-state')].map(e => e.textContent.trim()).join('|')" 2>&1)"
 printf '%s' "$WEEKLY_JOURNEY_STATES" | grep -Eq '^"?Exempt\|Exempt"?$' && step_ok "journey current status overrides both goals to Exempt" || step_fail "journey current status overrides both goals to Exempt (got '$WEEKLY_JOURNEY_STATES')"
@@ -890,6 +899,7 @@ WEEKLY_DARK_STATUS="$(playwright-cli --raw eval "document.querySelector('#weekly
 [ "$WEEKLY_DARK_STATUS" = "Met" ] && step_ok "weekly Today card renders met state in dark theme" || step_fail "weekly Today card renders met state in dark theme (got '$WEEKLY_DARK_STATUS')"
 playwright-cli resize 390 844 >/dev/null 2>&1 && playwright-cli screenshot --filename="artifacts/r2-completion-s3/weekly-dark-mobile.png" --full-page >/dev/null 2>&1 && playwright-cli resize 1920 1080 >/dev/null 2>&1
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="appearance"][value="system"]' >/dev/null 2>&1 && playwright-cli click 'input[name="appearance"][value="light"]' >/dev/null 2>&1
 sleep 1
 BACK_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
@@ -956,6 +966,7 @@ done
 COLLECTIBLE_EXPECTED="${COLLECTIBLE_EXPECTED%|}"
 
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="appearance"][value="light"]' >/dev/null 2>&1
 sleep 1
 playwright-cli route "**/api/collectibles" --body="$COLLECTIBLE_MOCK" --content-type=application/json >/dev/null 2>&1
@@ -965,6 +976,7 @@ sleep 1
 COLLECTIBLE_SIGNALS0="$(playwright-cli --raw eval "collectibleSignals.length" 2>&1 | tr -d '"')"
 [ "$COLLECTIBLE_SIGNALS0" = "0" ] && step_ok "first fulfilled collectibles read emits no signal" || step_fail "first fulfilled collectibles read emits no signal (got '$COLLECTIBLE_SIGNALS0')"
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
+playwright-cli click "[data-view=awards]" >/dev/null 2>&1
 sleep 1
 COLLECTIBLE_ORDER="$(playwright-cli --raw eval "[...document.querySelectorAll('#collectibles-card .collectible-row')].map(r => r.dataset.key).join('|')" 2>&1 | tr -d '"')"
 [ "$COLLECTIBLE_ORDER" = "$COLLECTIBLE_EXPECTED" ] && step_ok "collectibles shelf renders the exact 16-row catalogue order" || step_fail "collectibles shelf renders the exact 16-row catalogue order (got '$COLLECTIBLE_ORDER')"
@@ -1029,6 +1041,7 @@ WORLD_PLANTS_DARK="$(playwright-cli --raw eval "(() => { const plants = [...docu
 [ "$WORLD_PLANTS_DARK" = "$PLANT_SET_COUNT|2|$PLANT_LOCKED_COUNT" ] && step_ok "world plants keep the 2-earned split in dark theme ($WORLD_PLANTS_DARK)" || step_fail "world plants keep the 2-earned split in dark theme (got '$WORLD_PLANTS_DARK')"
 playwright-cli resize 390 844 >/dev/null 2>&1 && playwright-cli screenshot --filename="artifacts/r2-completion-s5/plants-world-dark-mobile.png" --full-page >/dev/null 2>&1 && playwright-cli resize 1920 1080 >/dev/null 2>&1
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="appearance"][value="system"]' >/dev/null 2>&1 && playwright-cli click 'input[name="appearance"][value="light"]' >/dev/null 2>&1
 sleep 1
 BACK_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
@@ -1096,9 +1109,11 @@ echo "-- weight-display radio toggle"
 # "Save settings" click. Toggling to st-lb must re-render the Journey history
 # list immediately (and persist via the debounced settings PUT).
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="weight-display"][value="st-lb"]' >/dev/null 2>&1
 sleep 1
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
+playwright-cli click "[data-view=weight]" >/dev/null 2>&1
 # The 12 st 4 lb entry (172 lb) renders as stones+pounds once st-lb is chosen;
 # "12 st" only appears in this mode, so this proves the toggle took effect
 # without any Save click.
@@ -1111,8 +1126,24 @@ playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
 assert_visibility "journey panel visible" "#tab-journey" "visible"
 assert_visibility "today panel hidden on journey tab" "#tab-today" "hidden"
 
-# The canvases have zero width while their panel is hidden; a non-zero
-# clientWidth proves each chart was redrawn when Journey became visible.
+# Journey is one short page of small cards, and its figures are the entries of
+# this run. A card opens its view; the arrow and the browser's Back close it.
+TILES="$(playwright-cli --raw eval "(() => { const text = v => document.querySelector('.tile[data-view=' + v + '] strong').textContent; return [[...document.querySelectorAll('.tile')].filter(t => t.checkVisibility()).length, /^[0-9.]+ kg$/.test(text('weight')), text('exercise'), text('level').startsWith('Level '), document.querySelectorAll('.tile[data-view=weight] polyline').length, document.documentElement.scrollWidth <= innerWidth].join('|'); })()" 2>&1 | tr -d '"')"
+[ "$TILES" = "8|true|0 min|true|1|true" ] && step_ok "Journey shows eight small cards" || step_fail "Journey shows eight small cards (got '$TILES')"
+view_state() { playwright-cli --raw eval "[[...document.querySelectorAll('.view')].filter(v => v.checkVisibility()).map(v => v.id).join(), document.querySelector('#tab-journey .view-menu').checkVisibility(), document.activeElement.dataset.view ?? document.activeElement.textContent].join('|')" 2>&1 | tr -d '"'; }
+playwright-cli click "[data-view=exercise]" >/dev/null 2>&1
+VIEW="$(view_state)"
+playwright-cli click "#tab-journey .view-back" >/dev/null 2>&1; sleep 0.3
+VIEW="$VIEW $(view_state)"
+playwright-cli click "[data-view=meals]" >/dev/null 2>&1
+playwright-cli go-back >/dev/null 2>&1; sleep 0.3
+VIEW="$VIEW $(view_state)"
+[ "$VIEW" = "view-exercise|false|Exercise |true|exercise |true|meals" ] && step_ok "a card opens its view, the arrow and Back return to it" || step_fail "a card opens its view, the arrow and Back return to it (got '$VIEW')"
+
+# The canvases have zero width while their view is hidden; a non-zero
+# clientWidth proves each chart was redrawn when its view opened.
+open_view() { playwright-cli click "[data-tab=$1]" >/dev/null 2>&1; playwright-cli click "[data-view=$2]" >/dev/null 2>&1; }
+open_view journey weight
 CHART_W="$(playwright-cli --raw eval "!!document.querySelector('#chart').clientWidth" 2>&1 | tr -d '"')"
 if [ "$CHART_W" = "true" ]; then
   step_ok "weight chart draws on journey tab"
@@ -1120,6 +1151,7 @@ else
   step_fail "weight chart draws on journey tab (clientWidth=$CHART_W)"
 fi
 
+open_view journey exercise
 EXERCISE_CHART_W="$(playwright-cli --raw eval "!!document.querySelector('#chart-exercise').clientWidth" 2>&1 | tr -d '"')"
 if [ "$EXERCISE_CHART_W" = "true" ]; then
   step_ok "exercise chart draws on journey tab"
@@ -1127,6 +1159,7 @@ else
   step_fail "exercise chart draws on journey tab (clientWidth=$EXERCISE_CHART_W)"
 fi
 
+open_view journey meals
 MEALS_CHART_W="$(playwright-cli --raw eval "!!document.querySelector('#chart-meals').clientWidth" 2>&1 | tr -d '"')"
 if [ "$MEALS_CHART_W" = "true" ]; then
   step_ok "meals chart draws on journey tab"
@@ -1159,6 +1192,7 @@ echo "-- theme toggle"
 # toggle cycle system->light->dark->system gives exactly: dark, then back to
 # the system-resolved theme. All assertions are selector-only.
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="appearance"][value="light"]' >/dev/null 2>&1
 sleep 1
 RADIO_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
@@ -1235,6 +1269,7 @@ for tab in today journey world me; do
 done
 
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="appearance"][value="dark"]' >/dev/null 2>&1
 sleep 1
 for tab in today journey world me; do
@@ -1285,6 +1320,7 @@ playwright-cli screenshot --filename="smoke-ui.png" >/dev/null 2>&1
 # Runs last because the steps change which quests can appear.
 echo "-- phone health data"
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=import]" >/dev/null 2>&1
 playwright-cli click "#import-create" >/dev/null 2>&1; sleep 1
 IMPORT_HEADER="$(playwright-cli --raw eval "document.querySelector('#import-header').value" 2>&1 | tr -d '"')"
 IMPORT_URL="$(playwright-cli --raw eval "document.querySelector('#import-url').value" 2>&1 | tr -d '"')"
@@ -1296,11 +1332,15 @@ case "$IMPORT_REPLY" in
 esac
 playwright-cli reload >/dev/null 2>&1; sleep 2
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=import]" >/dev/null 2>&1
 IMPORT_STATE="$(playwright-cli --raw eval "document.querySelector('#import-key-new').hidden + '|' + document.querySelector('#import-header').value + '|' + document.querySelector('#import-status').textContent.startsWith('Last data received') + '|' + document.querySelector('#import-create').textContent" 2>&1 | tr -d '"')"
 [ "$IMPORT_STATE" = "true||true|Replace key" ] && step_ok "import key is shown once and its use is reported" || step_fail "import key is shown once and its use is reported (got '$IMPORT_STATE')"
-playwright-cli click "[data-tab=journey]" >/dev/null 2>&1; sleep 1
-HEALTH_CHARTS="$(playwright-cli --raw eval "['steps','sleep'].map((n) => { const c = document.querySelector('#chart-' + n); return !document.querySelector('#' + n + '-card').hidden && c.width > 0 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v > 0); }).join('|')" 2>&1 | tr -d '"')"
-[ "$HEALTH_CHARTS" = "true|true" ] && step_ok "steps and sleep charts are drawn" || step_fail "steps and sleep charts are drawn (got '$HEALTH_CHARTS')"
+HEALTH_CHARTS=""
+for n in steps sleep; do
+  open_view journey "$n"; sleep 0.5
+  HEALTH_CHARTS="$HEALTH_CHARTS$(playwright-cli --raw eval "(() => { const c = document.querySelector('#chart-$n'); return c.checkVisibility() && c.width > 0 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v > 0) && document.querySelector('.tile[data-view=$n] strong').textContent; })()" 2>&1 | tr -d '"')|"
+done
+[ "$HEALTH_CHARTS" = "6,100|7 h 30 min|" ] && step_ok "steps and sleep have a card and a chart" || step_fail "steps and sleep have a card and a chart (got '$HEALTH_CHARTS')"
 
 # A better day beats the record that this browser saw on the last load.
 RECORD_ROW="$(playwright-cli --raw eval "document.querySelector('[data-record=most_steps] .record-value')?.textContent + '|' + document.querySelectorAll('.active-week').length" 2>&1 | tr -d '"')"
@@ -1321,6 +1361,7 @@ playwright-cli click "[data-tab=journey]" >/dev/null 2>&1; sleep 1
 
 echo "-- logout"
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=account]" >/dev/null 2>&1
 playwright-cli click "#logout-btn" >/dev/null 2>&1
 sleep 1
 

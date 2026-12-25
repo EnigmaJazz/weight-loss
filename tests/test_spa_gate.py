@@ -982,9 +982,10 @@ async def test_app_js_redraws_charts_on_journey_tab(client):
     assert "panel.id !== `tab-${name}`" in body, (
         "switchTab must keep the [hidden] panel toggle"
     )
-    # ...and redraws the charts when the Journey tab is shown.
-    assert 'if (name === "journey")' in body, (
-        "switchTab must redraw charts on the Journey tab"
+    # ...and a Journey view draws its charts when it opens.
+    view = _js_fn_body(body, "openView")
+    assert 'panel.id === "tab-journey"' in view and "drawChart(" in view, (
+        "openView must draw the charts of a Journey view"
     )
     assert 'name === "progress"' not in body, (
         "switchTab must not branch on the removed progress tab"
@@ -2170,7 +2171,7 @@ async def test_page_ships_the_health_import_cards(client):
     body = (await client.get("/static/app.js")).text
     load = _js_fn_body(body, "loadData")
     assert "loadHealth()" in load and "loadImportKey()" in load
-    for redraw in ("applyTheme", "applyAccent", "switchTab"):
+    for redraw in ("applyTheme", "applyAccent", "openView"):
         assert "drawHealthCharts(" in _js_fn_body(body, redraw)
     # The key must not stay on the page for the next person who logs in.
     assert '$("import-header").value = ""' in _js_fn_body(body, "logout")
@@ -2186,3 +2187,19 @@ async def test_page_ships_the_records_card(client):
     assert "renderRecords(" in _js_fn_body(body, "loadJourneyCards")
     # The last seen records of one user must not affect the next user.
     assert "records:${me.username}" in _js_fn_body(body, "loadData")
+
+
+@pytest.mark.asyncio
+async def test_every_card_of_journey_and_me_opens_its_view(client):
+    html = (await client.get("/")).text
+    for panel, end in (("tab-journey", 'id="tab-world"'), ("tab-me", 'class="tabbar"')):
+        part = html[html.index(f'id="{panel}"') : html.index(end)]
+        cards = re.findall(r'<button [^>]*data-view="([^"]+)"', part)
+        views = re.findall(r'<div class="view" id="view-([^"]+)" data-title="[^"]+" hidden>', part)
+        assert cards == views and len(cards) > 5
+        # No section stays outside the views, on the page of small cards.
+        assert "<section" not in part[: part.index('<div class="view" ')]
+    body = (await client.get("/static/app.js")).text
+    # A new load, for example after a save on Me, must not leave the open view.
+    assert "switchTab(" not in _js_fn_body(body, "loadData")
+    assert "closeViews()" in _js_fn_body(body, "switchTab")
