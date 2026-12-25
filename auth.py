@@ -10,6 +10,7 @@ import hmac
 import secrets
 
 from constants import (
+    IMPORT_KEY_BYTES,
     RESET_TOKEN_BYTES,
     SCRIPT_DKLEN,
     SCRIPT_N,
@@ -61,3 +62,13 @@ def generate_reset_token() -> str:
 def hash_reset_token(token: str) -> str:
     """Return the SHA-256 hex digest that is stored instead of the raw token."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def generate_import_key() -> str:
+    """Return a fresh random health-import key (never persisted in plaintext)."""
+    return secrets.token_urlsafe(IMPORT_KEY_BYTES)
+
+
+def hash_import_key(key: str) -> str:
+    """Return the SHA-256 hex digest that is stored instead of the raw key."""
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()

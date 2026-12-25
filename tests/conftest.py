@@ -151,8 +151,11 @@ def make_user(db: Database, username: str = "user") -> User:
     return db.create_user(username, "hash", "salt")
 
 
-# The six quests of an ordinary week; the recovery quest needs missed days.
-EVERYDAY_KEYS = [entry[0] for entry in QUEST_POOL if entry[0] != "recovery_log"]
+# The six quests of an ordinary week; the recovery quest needs missed days and
+# the walk quest needs steps from a phone.
+EVERYDAY_KEYS = [
+    entry[0] for entry in QUEST_POOL if entry[0] not in ("recovery_log", "walk_5000")
+]
 
 
 def mark_done(db: Database, user_id: int, day: date, keys: list[str]) -> None:

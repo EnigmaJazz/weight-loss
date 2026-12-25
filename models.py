@@ -215,6 +215,7 @@ class QuestDetectionFacts:
     has_mood: bool = False
     has_habit: bool = False
     has_any_entry: bool = False
+    steps: int = 0
 
 
 @dataclass
@@ -346,3 +347,59 @@ class CollectibleState:
     title: str
     earned: bool
     unlocked_at: Optional[str] = None
+
+
+# ---- health import (R4) ----
+
+
+@dataclass
+class HealthSample:
+    """One imported steps or sleep record over [start_s, end_s), in epoch
+    seconds. ``value`` is a step count or the minutes asleep."""
+
+    kind: str
+    date: str
+    start_s: int
+    end_s: int
+    value: int
+    record_id: Optional[str] = None
+
+
+@dataclass
+class ImportedWorkout:
+    """One imported workout. ``source_key`` identifies it when it is resent."""
+
+    source_key: str
+    date: str
+    time: str
+    start_s: int
+    end_s: int
+    exercise_type: str
+    duration_min: int
+
+
+@dataclass
+class HealthImport:
+    """The usable content of one import payload. ``deleted`` holds
+    (type, record id) pairs; ``skipped`` counts the unusable items."""
+
+    samples: list[HealthSample] = field(default_factory=list)
+    workouts: list[ImportedWorkout] = field(default_factory=list)
+    deleted: list[tuple[str, str]] = field(default_factory=list)
+    skipped: int = 0
+
+
+@dataclass
+class DayTotal:
+    """One total per calendar day (steps or minutes asleep)."""
+
+    date: str
+    value: int
+
+
+@dataclass
+class ImportKey:
+    """The state of a user's import key; the key itself is never stored."""
+
+    created_at: str
+    last_used_at: Optional[str] = None

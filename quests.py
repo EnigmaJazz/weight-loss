@@ -18,12 +18,13 @@ from constants import (
     MANDATORY_QUEST_KEYS,
     QUEST_LEVELS,
     QUEST_POOL,
+    WALK_QUEST_STEPS,
 )
 from models import AppSettings, Quest, QuestDetectionFacts
 
-# Every key that can fill the two non-mandatory daily slots: the four rotating
+# Every key that can fill the two non-mandatory daily slots: the five rotating
 # quests plus the weekly weigh-in and the recovery quest. mood_checkin is always
-# assigned and is never part of this pool. Rotation itself ranks only the four
+# assigned and is never part of this pool. Rotation itself ranks only the five
 # rotating keys (see _rotating_keys); log_weight appears only on weigh-in days
 # and recovery_log only after missed days.
 ROTATION_POOL: frozenset[str] = frozenset(
@@ -33,6 +34,8 @@ ROTATION_POOL: frozenset[str] = frozenset(
 RECOVERY_KEY = "recovery_log"
 # Any log completes both, so they never share a day.
 _RECOVERY_TWIN = "streak_alive"
+# Needs steps from the user's phone (health_import.py).
+WALK_KEY = "walk_5000"
 
 _POOL_BY_KEY: dict[str, tuple[str, str, str, str, int, str]] = {
     entry[0]: entry for entry in QUEST_POOL
@@ -72,7 +75,7 @@ def _rotating_keys(
     exclude: AbstractSet[str],
     weights: Optional[Mapping[str, float]] = None,
 ) -> list[str]:
-    """The four rotating keys in rank order, minus ``exclude``. ``weights``
+    """The rotating keys in rank order, minus ``exclude``. ``weights``
     (recommend.py; every weight above zero) makes a key more or less likely to
     rank first; None means equal weights."""
     resolved = weights if weights is not None else {}
@@ -97,9 +100,14 @@ def is_weigh_in_day(day: date, settings: AppSettings) -> bool:
     return day.weekday() == reminder_weekday
 
 
-def _unavailable(assigned: AbstractSet[str]) -> AbstractSet[str]:
+def _unavailable(assigned: AbstractSet[str], tracks_steps: bool) -> set[str]:
     """The keys the rotation may not add to a day that has ``assigned``."""
-    return assigned | {_RECOVERY_TWIN} if RECOVERY_KEY in assigned else assigned
+    keys = set(assigned)
+    if RECOVERY_KEY in assigned:
+        keys.add(_RECOVERY_TWIN)
+    if not tracks_steps:
+        keys.add(WALK_KEY)
+    return keys
 
 
 def selected_keys(
@@ -108,18 +116,22 @@ def selected_keys(
     settings: AppSettings,
     weights: Optional[Mapping[str, float]] = None,
     recovering: bool = False,
+    tracks_steps: bool = False,
 ) -> list[str]:
     """The day's quest keys in assignment order: mood_checkin, then log_weight
     on weigh-in days, then the recovery quest when ``recovering``
     (rest.needs_recovery), then the highest-ranked rotating keys to reach
-    three. Deterministic for the same arguments and never duplicate within a
+    three. The walk quest takes part only when ``tracks_steps``. Deterministic
+    for the same arguments and never duplicate within a
     day."""
     picks = ["mood_checkin"]
     if is_weigh_in_day(day, settings):
         picks.append("log_weight")
     if recovering:
         picks.append(RECOVERY_KEY)
-    rotating = _rotating_keys(user_id, day, _unavailable(set(picks)), weights)
+    rotating = _rotating_keys(
+        user_id, day, _unavailable(set(picks), tracks_steps), weights
+    )
     picks.extend(rotating[: 3 - len(picks)])
     return picks
 
@@ -131,6 +143,7 @@ def generate_quests(
     weights: Optional[Mapping[str, float]] = None,
     levels: Optional[Mapping[str, str]] = None,
     recovering: bool = False,
+    tracks_steps: bool = False,
 ) -> list[Quest]:
     """The day's three quest drafts (status open, source rules) with catalogue
     metadata, in assignment order. ``levels`` gives the level per quest key.
@@ -138,7 +151,9 @@ def generate_quests(
     resolved = levels if levels is not None else {}
     return [
         draft_for_key(key, day, resolved.get(key, DEFAULT_QUEST_LEVEL))
-        for key in selected_keys(user_id, day, settings, weights, recovering)
+        for key in selected_keys(
+            user_id, day, settings, weights, recovering, tracks_steps
+        )
     ]
 
 
@@ -182,6 +197,7 @@ def can_replace(
     assigned_keys: AbstractSet[str],
     replaced_count: int,
     weights: Optional[Mapping[str, float]] = None,
+    tracks_steps: bool = False,
 ) -> tuple[bool, Optional[str]]:
     """Whether a replacement is allowed and which key it would use. Denied
     (False, None) when the one-per-day cap is reached or every rotating key is
@@ -189,7 +205,9 @@ def can_replace(
     unassigned rotating key."""
     if replaced_count >= 1:
         return False, None
-    ranked = _rotating_keys(user_id, day, _unavailable(assigned_keys), weights)
+    ranked = _rotating_keys(
+        user_id, day, _unavailable(assigned_keys, tracks_steps), weights
+    )
     if not ranked:
         return False, None
     return True, ranked[0]
@@ -265,7 +283,7 @@ def detect(
 ) -> set[str]:
     """The quest keys whose completion the given facts prove. Every catalogue
     key maps to a fact: weight row, exercise sum at the minutes of
-    ``exercise_level``, meal row, mood row, habit row, or any
+    ``exercise_level``, meal row, mood row, habit row, step total, or any
     qualifying entry row (streak_alive and recovery_log). The mood/habit facts are gathered by database.py; has_habit is HABIT_TYPES-driven there,
     so a catalogue change propagates to detection without touching this
     mapping."""
@@ -280,6 +298,8 @@ def detect(
         detected.add("mood_checkin")
     if facts.has_habit:
         detected.add("habit_checkin")
+    if facts.steps >= WALK_QUEST_STEPS:
+        detected.add(WALK_KEY)
     if facts.has_any_entry:
         detected.update((_RECOVERY_TWIN, RECOVERY_KEY))
     return detected

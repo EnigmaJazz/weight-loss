@@ -452,6 +452,17 @@
             <canvas id="chart-meals" height="260"></canvas>
           </section>
 
+          <!-- imported health data (R4): app.js shows each card once it has data. -->
+          <section class="card" id="steps-card" hidden>
+            <h2>Steps (per day)</h2>
+            <canvas id="chart-steps" height="260"></canvas>
+          </section>
+
+          <section class="card" id="sleep-card" hidden>
+            <h2>Sleep (hours per night)</h2>
+            <canvas id="chart-sleep" height="260"></canvas>
+          </section>
+
           <section class="card" id="history-card">
             <h2>History</h2>
             <ul class="entry-list" id="entry-list"></ul>
@@ -1044,6 +1055,23 @@
               <input type="time" id="exercise-time">
               <button type="submit">Save reminders</button>
             </form>
+          </section>
+
+          <!-- health import key (R4): app.js fills the state and the address. -->
+          <section class="card" id="import-card" aria-labelledby="import-heading">
+            <h2 id="import-heading">Phone health data</h2>
+            <p class="hint">An export app on your phone can send your steps, sleep and workouts here. It needs this address and your private key.</p>
+            <label for="import-url">Address</label>
+            <input type="text" id="import-url" readonly>
+            <div id="import-key-new" hidden>
+              <label for="import-header">Authorization header</label>
+              <input type="text" id="import-header" readonly>
+              <p class="hint">Copy this now. It is not shown again.</p>
+            </div>
+            <p class="hint" id="import-status" role="status"></p>
+            <button type="button" id="import-create">Create key</button>
+            <button type="button" id="import-remove" class="secondary" hidden>Remove key</button>
+            <p class="hint error" id="import-error" role="alert" hidden></p>
           </section>
 
           <section class="card" id="push-card">

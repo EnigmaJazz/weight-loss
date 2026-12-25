@@ -337,6 +337,7 @@ async function logout() {
   setAuthMode("login");
   $("auth-username").value = "";
   $("auth-password").value = "";
+  $("import-header").value = "";
   showAuthScreen();
 }
 
@@ -653,7 +654,7 @@ async function submitOnboarding() {
 // Cached API payloads the charts redraw from when the Journey tab becomes
 // visible (the canvases have zero width while their panel is hidden, so the
 // charts are drawn on visibility, not just at load time).
-let chartData = { weightEntries: [], weightSummary: null, exerciseEntries: [], mealEntries: [], rewards: null };
+let chartData = { weightEntries: [], weightSummary: null, exerciseEntries: [], mealEntries: [], health: { steps: [], sleep: [] }, rewards: null };
 
 // Last earned-checkpoint count seen by loadData. null until the first load
 // so the first render is always suppressed (design §Confetti).
@@ -732,6 +733,8 @@ async function loadData() {
   const r1 = await loadQuestsAndXp();
   await loadJourneyCards(r1.quests, r1.xp);
   await loadRestDays();
+  await loadHealth();
+  await loadImportKey();
   // Any reload lands back on Today.
   switchTab("today");
 }
@@ -1320,6 +1323,7 @@ function applyTheme(theme) {
     drawChart(chartData.weightEntries, chartData.weightSummary);
     drawExerciseChart(chartData.exerciseEntries);
     drawMealChart(chartData.mealEntries);
+    drawHealthCharts(chartData.health);
   }
   syncThemeSystemListener();
 }
@@ -1359,6 +1363,7 @@ function applyAccent(pref) {
     drawChart(chartData.weightEntries, chartData.weightSummary);
     drawExerciseChart(chartData.exerciseEntries);
     drawMealChart(chartData.mealEntries);
+    drawHealthCharts(chartData.health);
   }
 }
 
@@ -1489,6 +1494,7 @@ function switchTab(name) {
     drawChart(chartData.weightEntries, chartData.weightSummary);
     drawExerciseChart(chartData.exerciseEntries);
     drawMealChart(chartData.mealEntries);
+    drawHealthCharts(chartData.health);
   }
 }
 
@@ -1528,6 +1534,22 @@ function drawMealChart(entries) {
     return;
   }
   drawBars(canvas, ctx, days.map((d) => d.calories), days.map((d) => formatDate(d.date)));
+}
+
+/* Imported steps and sleep (R4). A card stays hidden until it has data. */
+function drawHealthCharts(health) {
+  drawHealthChart("steps", health.steps, (d) => d.count);
+  drawHealthChart("sleep", health.sleep, (d) => d.minutes / 60);
+}
+
+function drawHealthChart(name, days, valueOf) {
+  $(`${name}-card`).hidden = days.length === 0;
+  if (!days.length) return;
+  const canvas = $(`chart-${name}`);
+  const ctx = canvas.getContext("2d");
+  canvas.width = canvas.clientWidth;
+  canvas.height = 260;
+  drawBars(canvas, ctx, days.map(valueOf), days.map((d) => formatDate(d.date)));
 }
 
 function drawBars(canvas, ctx, values, labels) {
@@ -2087,6 +2109,60 @@ async function changeRestDay(method, day) {
     showRestError(`Could not change the rest day: ${err.message}`);
   } finally {
     for (const btn of $("rest-card").querySelectorAll("button")) btn.disabled = false;
+  }
+}
+
+/* ---- phone health data (R4) --------------------------------------------- */
+
+async function loadHealth() {
+  try {
+    chartData.health = await fetchJson("/api/health");
+  } catch (_) {
+    chartData.health = { steps: [], sleep: [] };
+  }
+  drawHealthCharts(chartData.health);
+}
+
+function showImportError(text) {
+  $("import-error").textContent = text;
+  $("import-error").hidden = !text;
+}
+
+/* `state.key` is present only right after the key was made. */
+function renderImportKey(state) {
+  $("import-url").value = `${window.location.origin}/api/health/import`;
+  $("import-header").value = state.key ? `Bearer ${state.key}` : "";
+  $("import-key-new").hidden = !state.key;
+  $("import-create").textContent = state.active ? "Replace key" : "Create key";
+  $("import-remove").hidden = !state.active;
+  let status = "No key yet.";
+  if (state.active) {
+    status = state.last_used_at
+      ? `Last data received: ${formatDate(state.last_used_at.slice(0, 10))}, ${state.last_used_at.slice(11, 16)}.`
+      : "Key is active. No data received yet.";
+  }
+  $("import-status").textContent = status;
+}
+
+async function loadImportKey() {
+  try {
+    renderImportKey(await fetchJson("/api/import-key"));
+    showImportError("");
+  } catch (_) {
+    showImportError("Could not load the key status");
+  }
+}
+
+async function changeImportKey(method) {
+  const buttons = [$("import-create"), $("import-remove")];
+  for (const btn of buttons) btn.disabled = true;
+  showImportError("");
+  try {
+    renderImportKey(await fetchJson("/api/import-key", { method }));
+  } catch (err) {
+    showImportError(`Could not change the key: ${err.message}`);
+  } finally {
+    for (const btn of buttons) btn.disabled = false;
   }
 }
 
@@ -3212,6 +3288,14 @@ async function init() {
   $("rest-list").addEventListener("click", (ev) => {
     const btn = ev.target.closest(".rest-remove");
     if (btn) void changeRestDay("DELETE", btn.dataset.date);
+  });
+  $("import-create").addEventListener("click", () => {
+    const replaces = !$("import-remove").hidden;
+    if (replaces && !window.confirm("Replace the key? The phone stops sending until you give it the new key.")) return;
+    void changeImportKey("POST");
+  });
+  $("import-remove").addEventListener("click", () => {
+    if (window.confirm("Remove the key? The phone can then send no more data.")) void changeImportKey("DELETE");
   });
   $("quests-list").addEventListener("click", (ev) => {
     const goto = ev.target.closest(".quest-goto");

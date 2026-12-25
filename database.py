@@ -7,17 +7,28 @@ import sqlite3
 import threading
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable, Iterator, Optional, Sequence
+from itertools import takewhile
+from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
 
-from constants import DEFAULT_SETTINGS, HABIT_TYPES, get_logger
+from constants import (
+    DEFAULT_SETTINGS,
+    HABIT_TYPES,
+    WALK_QUEST_ACTIVE_DAYS,
+    get_logger,
+)
 from models import (
     AchievementFacts,
     AchievementQuestFact,
     AppSettings,
     CollectibleFacts,
+    DayTotal,
     ExerciseDayFacts,
     ExerciseEntry,
     HabitEntry,
+    HealthImport,
+    HealthSample,
+    ImportedWorkout,
+    ImportKey,
     MealEntry,
     MomentumDayFacts,
     MoodEntry,
@@ -195,6 +206,48 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         PRIMARY KEY (user_id, date)
     );
     """,
+    # Health import (R4). health_samples holds steps and sleep; the times are
+    # epoch seconds. imported_workouts links a phone workout to its
+    # exercise_entries row; ``edited`` is 1 once the user has saved that row in
+    # the app. The link stays when the user deletes the row, so
+    # a resend does not bring it back.
+    """
+    CREATE TABLE IF NOT EXISTS import_keys (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        key_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        last_used_at TEXT
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS health_samples (
+        user_id INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('steps', 'sleep')),
+        start_s INTEGER NOT NULL,
+        end_s INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        value INTEGER NOT NULL,
+        record_id TEXT,
+        PRIMARY KEY (user_id, kind, start_s)
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_health_samples_date"
+    " ON health_samples(user_id, kind, date);",
+    "CREATE INDEX IF NOT EXISTS idx_health_samples_record"
+    " ON health_samples(user_id, record_id) WHERE record_id IS NOT NULL;",
+    """
+    CREATE TABLE IF NOT EXISTS imported_workouts (
+        user_id INTEGER NOT NULL,
+        source_key TEXT NOT NULL,
+        entry_id INTEGER NOT NULL,
+        start_s INTEGER NOT NULL,
+        end_s INTEGER NOT NULL,
+        edited INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, source_key)
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_imported_workouts_start"
+    " ON imported_workouts(user_id, start_s);",
     # ---- identity tables (user-accounts-auth) ----
     """
     CREATE TABLE IF NOT EXISTS users (
@@ -570,6 +623,11 @@ class Database:
                 " SET date = ?, time = ?, exercise_type = ?, duration_min = ?"
                 " WHERE id = ? AND user_id = ?",
                 (date, time, exercise_type, duration_min, entry_id, user_id),
+            )
+            conn.execute(
+                "UPDATE imported_workouts SET edited = 1"
+                " WHERE entry_id = ? AND user_id = ?",
+                (entry_id, user_id),
             )
             row = conn.execute(
                 "SELECT id, date, time, exercise_type, duration_min, created_at"
@@ -1226,6 +1284,83 @@ class Database:
             )
 
 
+    # ---- health import (R4) ----
+
+    def set_import_key(self, user_id: int, key_hash: str) -> None:
+        """Store a new key; the user's previous key stops working."""
+        with self._tx() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO import_keys (user_id, key_hash, created_at)"
+                " VALUES (?, ?, ?)",
+                (user_id, key_hash, _local_now()),
+            )
+
+    def get_import_key(self, user_id: int) -> Optional[ImportKey]:
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT created_at, last_used_at FROM import_keys WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return ImportKey(
+            created_at=row["created_at"], last_used_at=row["last_used_at"]
+        )
+
+    def delete_import_key(self, user_id: int) -> None:
+        with self._tx() as conn:
+            conn.execute("DELETE FROM import_keys WHERE user_id = ?", (user_id,))
+
+    def get_user_by_import_key(self, key_hash: str) -> Optional[User]:
+        """The owner of a key, or None. Records the time of use."""
+        with self._tx() as conn:
+            conn.execute(
+                "UPDATE import_keys SET last_used_at = ? WHERE key_hash = ?",
+                (_local_now(), key_hash),
+            )
+            row = conn.execute(
+                "SELECT users.* FROM import_keys"
+                " JOIN users ON users.id = import_keys.user_id"
+                " WHERE import_keys.key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        return _user_from_row(row) if row is not None else None
+
+    def import_health(self, user_id: int, key_hash: str, batch: HealthImport) -> bool:
+        """Store one payload in one transaction. The same payload again
+        changes nothing. Deletions run first: a phone app may delete a record
+        and write it again under a new id in the same payload. Returns False,
+        and stores nothing, when the key stopped during the upload."""
+        with self._tx() as conn:
+            if not conn.execute(
+                "SELECT 1 FROM import_keys WHERE user_id = ? AND key_hash = ?",
+                (user_id, key_hash),
+            ).fetchone():
+                return False
+            for kind, record_id in batch.deleted:
+                _delete_imported(conn, user_id, kind, record_id)
+            for sample in batch.samples:
+                _store_sample(conn, user_id, sample)
+            for workout in batch.workouts:
+                _store_workout(conn, user_id, workout)
+        return True
+
+    def list_health_days(self, user_id: int, kind: str, since: str) -> list[DayTotal]:
+        """The total of one kind per date from ``since`` on, oldest first."""
+        with self._tx() as conn:
+            rows = conn.execute(
+                "SELECT date, SUM(value) AS total FROM health_samples"
+                " WHERE user_id = ? AND kind = ? AND date >= ?"
+                " GROUP BY date ORDER BY date",
+                (user_id, kind, since),
+            ).fetchall()
+        return [DayTotal(date=row["date"], value=int(row["total"])) for row in rows]
+
+    def tracks_steps(self, user_id: int, today: date) -> bool:
+        """Whether the user's phone sent steps recently (the walk quest)."""
+        since = today - timedelta(days=WALK_QUEST_ACTIVE_DAYS)
+        return bool(self.list_health_days(user_id, "steps", since.isoformat()))
+
     # ---- daily quests (r1-quests-xp) ----
 
     def insert_quests(
@@ -1370,6 +1505,17 @@ class Database:
             return None
         return _quest_from_row(row)
 
+    def complete_detected_quest(self, user_id: int, quest_id: int) -> bool:
+        """Mark a quest done from log data, only while it is still open: the
+        user may skip or replace it at the same moment."""
+        with self._tx() as conn:
+            cursor = conn.execute(
+                "UPDATE quests SET status = 'done', source = 'detected',"
+                " completed_at = ? WHERE id = ? AND user_id = ? AND status = 'open'",
+                (_local_now(), quest_id, user_id),
+            )
+        return cursor.rowcount > 0
+
     def set_quest_level(
         self, user_id: int, quest_id: int, draft: Quest
     ) -> Optional[Quest]:
@@ -1451,8 +1597,14 @@ class Database:
                 f" AND habit_type IN ({habit_placeholders}) LIMIT 1",
                 (user_id, date_str, *HABIT_TYPES),
             ).fetchone()
+            steps = conn.execute(
+                "SELECT COALESCE(SUM(value), 0) AS total FROM health_samples"
+                " WHERE user_id = ? AND kind = 'steps' AND date = ?",
+                (user_id, date_str),
+            ).fetchone()
         return QuestDetectionFacts(
             date=date_str,
+            steps=int(steps["total"]),
             has_weight=weight is not None,
             exercise_min=int(exercise["total"]),
             has_meal=meal is not None,
@@ -1805,6 +1957,147 @@ def _merge_momentum_day_facts(
             by_date[day] = day_facts
         day_facts.log_rows += int(row["n"])
     return sorted(by_date.values(), key=lambda fact: fact.date)
+
+
+def _delete_imported(
+    conn: sqlite3.Connection, user_id: int, kind: str, record_id: str
+) -> None:
+    """Remove a record that was deleted on the phone. Other kinds are not
+    stored, so they match nothing. A workout that the user edited or deleted
+    in the app stays as the user left it, and its link stays, so the same
+    workout under a new id does not come in again."""
+    if kind != "exercise":
+        conn.execute(
+            "DELETE FROM health_samples"
+            " WHERE user_id = ? AND kind = ? AND record_id = ?",
+            (user_id, kind, record_id),
+        )
+        return
+    removed = conn.execute(
+        "DELETE FROM exercise_entries WHERE id IN"
+        f" (SELECT entry.id {_UNEDITED_ENTRY})",
+        (user_id, record_id),
+    )
+    if removed.rowcount:
+        conn.execute(
+            "DELETE FROM imported_workouts WHERE user_id = ? AND source_key = ?",
+            (user_id, record_id),
+        )
+
+
+# The exercise row of one imported workout, if the user has not edited it.
+_UNEDITED_ENTRY = (
+    "FROM imported_workouts AS source JOIN exercise_entries AS entry"
+    " ON entry.id = source.entry_id AND entry.user_id = source.user_id"
+    " WHERE source.user_id = ? AND source.source_key = ? AND source.edited = 0"
+)
+
+
+def _overlapping(rows: Iterable[sqlite3.Row], start_s: int) -> Iterator[sqlite3.Row]:
+    """The rows that end after ``start_s``. ``rows`` come newest first and
+    never overlap each other, so the first row that ends earlier ends the
+    search."""
+    return takewhile(lambda row: row["end_s"] > start_s, rows)
+
+
+def _store_sample(
+    conn: sqlite3.Connection, user_id: int, sample: HealthSample
+) -> None:
+    """Store a record so that no two records of a kind overlap: two apps can
+    record the same time, and the phone sends a growing total for today and a
+    partial total at the edge of its window. The longest steps record wins, and
+    the same steps interval again takes the new value. For sleep, the session
+    with the most time asleep wins."""
+    owner = (user_id, sample.kind)
+    if sample.record_id is not None:
+        conn.execute(
+            "DELETE FROM health_samples"
+            " WHERE user_id = ? AND kind = ? AND record_id = ?",
+            (*owner, sample.record_id),
+        )
+
+    def rank(start_s: int, end_s: int, value: int) -> int:
+        return value if sample.kind == "sleep" else end_s - start_s
+
+    interval = (sample.start_s, sample.end_s)
+    rows = conn.execute(
+        "SELECT start_s, end_s, value FROM health_samples"
+        " WHERE user_id = ? AND kind = ? AND start_s < ? ORDER BY start_s DESC",
+        (*owner, sample.end_s),
+    )
+    replaced = [tuple(row) for row in _overlapping(rows, sample.start_s)]
+    if any(
+        (sample.kind == "sleep" or old[:2] != interval)
+        and rank(*old) >= rank(*interval, sample.value)
+        for old in replaced
+    ):
+        return
+    conn.executemany(
+        "DELETE FROM health_samples WHERE user_id = ? AND kind = ? AND start_s = ?",
+        [(*owner, old[0]) for old in replaced],
+    )
+    conn.execute(
+        "INSERT INTO health_samples"
+        " (user_id, kind, start_s, end_s, date, value, record_id)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (*owner, *interval, sample.date, sample.value, sample.record_id),
+    )
+
+
+def _store_workout(
+    conn: sqlite3.Connection, user_id: int, workout: ImportedWorkout
+) -> None:
+    """Add a workout to the exercise log once. A change on the phone reaches
+    the log only while the user has not edited or deleted the row in the app.
+    A workout that overlaps another imported one is the same workout from a
+    second app, so it is dropped."""
+    source = (user_id, workout.source_key)
+    values = (
+        workout.date,
+        workout.time,
+        workout.exercise_type,
+        workout.duration_min,
+    )
+    rows = conn.execute(
+        "SELECT source_key, end_s FROM imported_workouts"
+        " WHERE user_id = ? AND start_s < ? ORDER BY start_s DESC",
+        (user_id, workout.end_s),
+    )
+    if any(
+        row["source_key"] != workout.source_key
+        for row in _overlapping(rows, workout.start_s)
+    ):
+        return
+    known = conn.execute(
+        "SELECT entry_id FROM imported_workouts WHERE user_id = ? AND source_key = ?",
+        source,
+    ).fetchone()
+    if known is not None:
+        updated = conn.execute(
+            "UPDATE exercise_entries"
+            " SET date = ?, time = ?, exercise_type = ?, duration_min = ?"
+            f" WHERE id IN (SELECT entry.id {_UNEDITED_ENTRY})",
+            (*values, *source),
+        )
+        if updated.rowcount:
+            conn.execute(
+                "UPDATE imported_workouts SET start_s = ?, end_s = ?"
+                " WHERE user_id = ? AND source_key = ?",
+                (workout.start_s, workout.end_s, *source),
+            )
+        return
+    cursor = conn.execute(
+        "INSERT INTO exercise_entries"
+        " (user_id, date, time, exercise_type, duration_min, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (user_id, *values, _local_now()),
+    )
+    conn.execute(
+        "INSERT INTO imported_workouts"
+        " (user_id, source_key, start_s, end_s, entry_id)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (*source, workout.start_s, workout.end_s, cursor.lastrowid),
+    )
 
 
 def _rest_days(conn: sqlite3.Connection, user_id: int) -> set[str]:
