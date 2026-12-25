@@ -121,6 +121,8 @@ def test_our_code_converts_the_weight(
         ("two slices of toast, then a 1,200 calorie pizza", 1200, 1200, False),
         ("a five hundred calorie lunch", 500, 500, False),
         ("a five hundred calorie lunch", 650, 650, True),
+        ("a one thousand two hundred calorie pizza", 1200, 1200, False),
+        ("twelve hundred and fifty calories of pizza", 1250, 1250, False),
         ("a cheese sandwich", 0, None, False),
         ("a cheese sandwich", 90000, None, False),
         ("a cheese sandwich", None, None, False),

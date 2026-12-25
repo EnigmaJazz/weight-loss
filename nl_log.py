@@ -55,7 +55,7 @@ _NUMBER_WORDS: dict[str, int] = {
     **{word: 10 * value for value, word in enumerate(_TENS, start=2)},
     "couple": 2,
 }
-_MULTIPLIERS = {"hundred": 100, "thousand": 1000}
+_MULTIPLIERS = ("hundred", "thousand")
 
 # A number counts for a field only if the text names the unit too.
 _TIME_WORDS = re.compile(
@@ -135,21 +135,22 @@ def _stated_numbers(text: str) -> set[float]:
     text = text.lower()
     digits = re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3}\b)", "", text))
     numbers = set(map(float, digits))
-    total, last = 0, ""  # the number in words up to here, and its last word
+    # The number in words up to here: its thousands, the rest, and its last word.
+    thousands, rest, last = 0, 0, ""
     for word in [*re.findall(r"[a-z]+", text), ""]:
-        if word in _MULTIPLIERS:
-            total = max(total, 1) * _MULTIPLIERS[word]
-        elif word in _NUMBER_WORDS:
-            joined = last in _MULTIPLIERS or (last in _TENS and _NUMBER_WORDS[word] < 10)
-            if total and not joined:
-                numbers.add(total)
-                total = 0
-            total += _NUMBER_WORDS[word]
+        if word == "hundred":
+            rest = max(rest, 1) * 100
+        elif word == "thousand":
+            thousands, rest = max(rest, 1) * 1000, 0
         elif word == "and" and last in _MULTIPLIERS:
             continue  # "a hundred and seventy"
-        elif total:
-            numbers.add(total)
-            total = 0
+        else:
+            value = _NUMBER_WORDS.get(word, 0)
+            joined = last in _MULTIPLIERS or (last in _TENS and value < 10)
+            if thousands + rest and not (value and joined):
+                numbers.add(thousands + rest)
+                thousands, rest = 0, 0
+            rest += value
         last = word
     if re.search(r"(?<!\d)(?<!\d[ -])\bhour\b", text):
         numbers |= {1, 60}
