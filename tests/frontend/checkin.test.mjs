@@ -115,26 +115,3 @@ test("success messages use period punctuation, never an em dash", () => {
   assert.ok(!appJs.includes("Mood logged \u2014"), "no em dash in mood success copy");
   assert.ok(!appJs.includes("Habit logged \u2014"), "no em dash in habit success copy");
 });
-
-test("success hints use element-scoped timers, never a shared _t", () => {
-  const fn = jsFnBody(appJs, "showCheckinSuccess");
-  // Regression pin: the pre-fix implementation cached ONE timeout on the
-  // function itself, so a second success within 3s cleared the first hint's
-  // hide timer and the first message could stay visible forever.
-  assert.ok(!fn.includes("_t"), "showCheckinSuccess must not use a shared _t timer");
-  assert.ok(/get\(id\)/.test(fn), "timer lookup must be keyed by the target element id");
-  assert.ok(/set\(id, setTimeout/.test(fn), "each element must own its own hide timer");
-});
-
-test("a new request hides the stale success hint before posting", () => {
-  const mood = jsFnBody(appJs, "submitMood");
-  assert.ok(
-    mood.indexOf('hideCheckinSuccess("mood-success")') < mood.indexOf('fetchJson("/api/mood"'),
-    "submitMood must hide the previous success before a new mood POST"
-  );
-  const habit = jsFnBody(appJs, "logHabit");
-  assert.ok(
-    habit.indexOf('hideCheckinSuccess("habit-success")') < habit.indexOf('fetchJson("/api/habits"'),
-    "logHabit must hide the previous success before a new habit POST"
-  );
-});

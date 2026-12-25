@@ -1307,9 +1307,10 @@ async def test_today_quest_surface(client):
     assert 'id="quests-list"' in today
     assert 'id="quests-error"' in today
     assert 'role="alert"' in today
-    # XP summary chip: card + content container, inside the Today panel.
-    assert 'id="xp-summary-chip"' in today
-    assert 'id="xp-chip-content"' in today
+    # The XP summary chip is on Journey: Today is one screen.
+    journey = html[html.index('id="tab-journey"') : html.index('id="tab-world"')]
+    assert 'id="xp-summary-chip"' in journey
+    assert 'id="xp-chip-content"' in journey
 
     fmt = await client.get("/static/format.js")
     assert fmt.status_code == 200
@@ -1682,16 +1683,14 @@ async def test_index_html_ships_weekly_surfaces(client):
     resp = await client.get("/")
     assert resp.status_code == 200
     html = resp.text
-    today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
-    assert 'id="weekly-card"' in today
-    assert today.index('id="quests-card"') < today.index('id="weekly-card"')
-    card = today[today.index('id="weekly-card"') : today.index("</section>", today.index('id="weekly-card"'))]
+    journey = html[html.index('id="tab-journey"') : html.index('id="tab-world"')]
+    assert journey.index('id="weekly-card"') < journey.index('id="weekly-journey-card"')
+    card = journey[journey.index('id="weekly-card"') : journey.index("</section>", journey.index('id="weekly-card"'))]
     assert "<h2>Weekly objectives</h2>" in card
     assert card.count('class="weekly-progress-row"') == 2
     assert all(g in card for g in ('data-goal="quests"', 'data-goal="good_days"'))
     assert card.count('role="progressbar"') == 2 and card.count("progress-fill") == 2
     assert 'id="weekly-error"' in card
-    journey = html[html.index('id="tab-journey"') : html.index('id="tab-world"')]
     assert 'id="weekly-journey-card"' in journey
     assert (journey.index('id="momentum-card"')
             < journey.index('id="weekly-journey-card"')
@@ -1897,30 +1896,24 @@ async def test_celebration_queue_surfaces(client):
 
 
 # ---- check-in card (mood + habit quick-log) ------------------------------
-# The Today tab ships #checkin-card between #quests-card and #weekly-card:
+# The Today tab ships #checkin-card after #quests-card:
 # a mood scale (five 1-5 buttons, optional note <= 500, submit disabled until
 # a valid mood is selected) and a habit quick-log whose chips are rendered by
 # app.js FROM the pinned HABIT_TYPES literal (no hardcoded chip HTML). Logging
 # posts to /api/mood and /api/habits via fetchJson, refreshes quests+XP on
 # success, and keeps section-scoped accessible feedback (role=alert error,
-# role=status success). CSS token-only, static (no animation).
+# role=status toast). CSS token-only, static (no animation).
 
 
 @pytest.mark.asyncio
-async def test_index_html_ships_checkin_card_between_quests_and_weekly(client):
+async def test_index_html_ships_checkin_card_after_the_quests(client):
     resp = await client.get("/")
     assert resp.status_code == 200
     html = resp.text
     today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
-    # Strict ordering: quests-card < checkin-card < weekly-card (design: one
-    # card, mood first, habit second — never nested cards).
-    assert 'id="checkin-card"' in today
-    assert (
-        today.index('id="quests-card"')
-        < today.index('id="checkin-card"')
-        < today.index('id="weekly-card"')
-    ), "#checkin-card must sit between #quests-card and #weekly-card"
-    card = today[today.index('id="checkin-card"') : today.index('id="weekly-card"')]
+    # One card, mood first, habit second — never nested cards.
+    assert today.index('id="quests-card"') < today.index('id="checkin-card"')
+    card = today[today.index('id="checkin-card"') : today.index('id="rest-card"')]
     assert "<h2>Check in</h2>" in card
     # Mood section first, habit section second.
     assert card.index('id="mood-checkin"') < card.index('id="habit-quicklog"')
@@ -2035,11 +2028,10 @@ async def test_index_html_checkin_hints_are_accessible(client):
     assert resp.status_code == 200
     html = resp.text
     card = html[html.index('id="checkin-card"') : html.index('id="weekly-card"')]
-    # Error regions are role=alert; success hints are role=status (aria-live).
+    # Error regions are role=alert; the success toast is role=status (aria-live).
     assert 'id="mood-error"' in card and 'role="alert"' in card
-    assert 'id="mood-success"' in card and 'role="status"' in card
     assert 'id="habit-error"' in card and 'role="alert"' in card
-    assert 'id="habit-success"' in card and 'role="status"' in card
+    assert 'id="toast" class="toast" role="status"' in html
 
 
 @pytest.mark.asyncio
@@ -2072,25 +2064,39 @@ async def test_style_css_checkin_rules_token_only(client):
 
 
 @pytest.mark.asyncio
-async def test_open_checkin_quests_link_to_the_checkin_card(client):
+async def test_start_opens_a_form_for_every_quest_that_an_entry_completes(client):
     body = (await client.get("/static/app.js")).text
     html = (await client.get("/")).text
-    declared = re.search(r"const CHECKIN_TARGETS = (\{[^}]*\});", body)
-    assert declared is not None, "app.js must declare CHECKIN_TARGETS"
+    declared = re.search(r"const QUEST_TARGETS = (\{[^}]*\});", body)
+    assert declared is not None, "app.js must declare QUEST_TARGETS"
     targets = dict(re.findall(r'(\w+): "([\w-]+)"', declared.group(1)))
-    assert targets == {
-        "mood_checkin": "mood-checkin",
-        "habit_checkin": "habit-quicklog",
-    }
-    assert set(targets) <= {entry[0] for entry in QUEST_POOL}
+    # The phone sends steps, so no form completes walk_5000.
+    assert set(targets) == {entry[0] for entry in QUEST_POOL} - {"walk_5000"}
     for section_id in targets.values():
         assert f'id="{section_id}"' in html
     # A navigation control, so it stays outside the mutation controls.
     assert 'className = "quest-goto"' in _js_fn_body(body, "buildQuestActions")
-    assert "goToSection(CHECKIN_TARGETS[questKey])" in body
+    assert "goToSection(target)" in _js_fn_body(body, "startQuest")
     goto = _js_fn_body(body, "goToSection")
     assert "scrollIntoView" in goto and "reducedMotion()" in goto
     assert ".focus(" in goto
+
+
+@pytest.mark.asyncio
+async def test_today_is_the_path_or_one_form(client):
+    html = (await client.get("/")).text
+    today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
+    cards = re.findall(r'<section class="card ([^"]*)" id="([^"]+)"[^>]*?( hidden)?>', today)
+    assert len(cards) == 5
+    assert all("log-card" in classes and hidden for classes, _, hidden in cards), cards
+    path = today[today.index('id="quest-path"') : today.index("</section>")]
+    assert 'id="quests-card"' in path and 'id="path-say" role="status"' in path
+    assert 'id="path-chest"' in path and 'role="button" tabindex="0"' in path
+    body = (await client.get("/static/app.js")).text
+    # Quest titles are text, never markup.
+    assert "quest.title" not in re.sub(r'setAttribute\("aria-label"[^\n]*', "", _js_fn_body(body, "buildPathStop"))
+    for save in ("addEntry", "addExercise", "addMeal", "submitMood", "logHabit"):
+        assert "showPath()" in _js_fn_body(body, save), save
 
 
 @pytest.mark.asyncio

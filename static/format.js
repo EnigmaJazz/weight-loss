@@ -491,7 +491,21 @@
     return rows.slice(0, limit).map(({ kind, entry, label, note }) => ({ kind, date: entry.date, label, note }));
   }
 
-  const api = { fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords };
+  /* ---- Quest path (interface redesign) ------------------------------------ */
+  /** What the Today path shows for today's quests: the index of the next open
+   * quest (null when none is open), whether the Great Day chest is open (every
+   * quest done; a skipped quest blocks it, as in momentum.py) and the fox's line. */
+  function pathState(quests) {
+    const open = quests.filter((q) => q.status === "open").length;
+    const done = quests.filter((q) => q.status === "done").length;
+    const chestOpen = quests.length > 0 && done === quests.length;
+    let say = `${open} to go. You are doing well!`;
+    if (open === quests.length) say = `${open} quests today. Where do we start?`;
+    if (open === 0) say = chestOpen ? "Great Day! Every quest is done." : "That is all for today. See you tomorrow!";
+    return { next: open ? quests.findIndex((q) => q.status === "open") : null, chestOpen, say };
+  }
+
+  const api = { fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

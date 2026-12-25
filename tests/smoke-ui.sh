@@ -191,14 +191,17 @@ if [ "$RING_ARC" = "true" ]; then
 else
   step_fail "goal ring renders with an arc on Today (got '$RING_ARC')"
 fi
-assert_find "summary section visible" "Summary"
-assert_find "log-weight form visible" "Log weight"
+TODAY_FIT="$(playwright-cli --raw eval "(() => { const map = document.querySelector('#quest-path').getBoundingClientRect(); const bar = id => document.querySelector(id).getBoundingClientRect(); return [document.querySelectorAll('#path-stops .path-stop').length, document.querySelectorAll('.path-ring').length, Math.abs(map.top - bar('#topbar').bottom) < 2, document.documentElement.scrollHeight <= innerHeight || innerHeight < 660, document.documentElement.scrollWidth <= innerWidth].join('|'); })()" 2>&1 | tr -d '"')"
+[ "$TODAY_FIT" = "3|1|true|true|true" ] && step_ok "Today is one screen with three stops and one next stop" || step_fail "Today is one screen with three stops and one next stop (got '$TODAY_FIT')"
 assert_find "add button visible" "Add an entry"
 
 # The "+" sheet opens the form for one kind of entry, clear of both bars.
-playwright-cli click "#add-btn" >/dev/null 2>&1
-playwright-cli click "[data-add=meal]" >/dev/null 2>&1
-sleep 1
+open_log() {
+  playwright-cli click "#add-btn" >/dev/null 2>&1
+  playwright-cli click "[data-add=$1]" >/dev/null 2>&1
+  sleep 1
+}
+open_log meal
 ADD_JUMP="$(playwright-cli --raw eval "(() => { const r = document.activeElement.getBoundingClientRect(); return document.activeElement.id + '|' + document.querySelector('#add-sheet').open + '|' + (r.top >= document.querySelector('#topbar').getBoundingClientRect().bottom && r.bottom <= document.querySelector('.tabbar').getBoundingClientRect().top); })()" 2>&1 | tr -d '"')"
 [ "$ADD_JUMP" = "meal-date|false|true" ] && step_ok "the add sheet opens the meal form" || step_fail "the add sheet opens the meal form (got '$ADD_JUMP')"
 TOPBAR="$(playwright-cli --raw eval "[...document.querySelectorAll('#topbar-streak, #topbar-level, #topbar-xp')].map(e => e.textContent).join('|') + '|' + document.querySelector('.xp-chip-total').textContent" 2>&1 | tr -d '"')"
@@ -326,6 +329,7 @@ sleep 1
 # ---- 3. add a weight entry (kg) --------------------------------------------
 
 echo "-- weight entry"
+open_log weight
 playwright-cli fill "#entry-date" "$TEST_DATE" >/dev/null 2>&1
 playwright-cli fill "#entry-weight" "$TEST_WEIGHT" >/dev/null 2>&1
 playwright-cli click "#entry-form button[type=submit]" >/dev/null 2>&1
@@ -335,12 +339,12 @@ sleep 1
 # switch to it before asserting, then back to Today for the summary assertion.
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
 assert_find "journey shows the new weight entry" "$TEST_WEIGHT"
-playwright-cli click "[data-tab=today]" >/dev/null 2>&1
 assert_find "summary shows a current value (not —)" "Current"
 
 # ---- 4. unit-input toggle (st + lb) still works after login ----------------
 
 echo "-- unit-input toggle (st + lb)"
+open_log weight
 playwright-cli click 'input[name="weight-unit"][value="st-lb"]' >/dev/null 2>&1
 playwright-cli fill "#entry-date" "$ST_DATE" >/dev/null 2>&1
 playwright-cli fill "#entry-stone" "12" >/dev/null 2>&1
@@ -364,8 +368,8 @@ playwright-cli fill "#target-weight" "70" >/dev/null 2>&1
 playwright-cli click "#goal-form button[type=submit]" >/dev/null 2>&1
 sleep 1
 
-# Saving settings reloads data and lands back on the Today tab, where the
-# summary card renders the BMI.
+# The summary card on Journey renders the BMI.
+playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
 assert_find "BMI renders after height saved" "BMI 2"
 
 # ---- 5.1 goals & lifestyle settings card (S5b) ----------------------------
@@ -460,6 +464,7 @@ fi
 # the pressed level. The rotation decides whether that quest is assigned today.
 if [ "$(playwright-cli --raw eval "document.querySelectorAll('.quest-row[data-status=\"open\"] .quest-level').length" 2>&1 | tr -d '"')" = "3" ]; then
   LEVELS=""
+  playwright-cli --raw eval "(() => { const id = document.querySelector('.quest-level').dataset.questId; onPathStop(pathStop(id)); })()" >/dev/null 2>&1
   for level in challenge normal; do
     playwright-cli click ".quest-level[data-level=\"$level\"]" >/dev/null 2>&1
     sleep 1
@@ -534,8 +539,21 @@ else
   step_fail "check-in card ships 5 mood buttons and the four HABIT_TYPES chips (got '$CHECKIN_CARD')"
 fi
 
-# The open mood quest row offers "Check in", which moves focus to the mood
-# buttons and does not change the quest.
+# The mood stop on the path opens the pop-up; Escape closes it and gives the
+# focus back; "Start" moves focus to the mood buttons and does not change the quest.
+MOOD_STOP="$(playwright-cli --raw eval "document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]').closest('.quest-row').dataset.questId" 2>&1 | tr -d '"')"
+pop_state() { playwright-cli --raw eval "[document.querySelector('#quests-card').hidden, document.querySelectorAll('.quest-row:not([hidden])').length, document.activeElement.className.baseVal ?? document.activeElement.className].join('|')" 2>&1 | tr -d '"'; }
+# A mouse press at the centre of the stop: "click" waits for the animated map to hold still.
+read -r STOP_X STOP_Y < <(playwright-cli --raw eval "(() => { const r = document.querySelector('.path-stop[data-stop=\"$MOOD_STOP\"] > svg').getBoundingClientRect(); return Math.round(r.x + r.width / 2) + ' ' + Math.round(r.y + r.height / 2); })()" 2>&1 | tr -d '"')
+playwright-cli mousemove "$STOP_X" "$STOP_Y" >/dev/null 2>&1
+playwright-cli mousedown >/dev/null 2>&1
+playwright-cli mouseup >/dev/null 2>&1
+POP="$(pop_state)"
+playwright-cli press Escape >/dev/null 2>&1
+POP="$POP $(pop_state | cut -d'|' -f1,3)"
+playwright-cli press Enter >/dev/null 2>&1
+POP="$POP $(pop_state)"
+[ "$POP" = "false|1|quest-goto true|path-stop false|1|quest-goto" ] && step_ok "a stop opens its quest, Escape closes it, Enter opens it again" || step_fail "a stop opens its quest, Escape closes it, Enter opens it again (got '$POP')"
 playwright-cli click '.quest-goto[data-quest-key="mood_checkin"]' >/dev/null 2>&1
 sleep 1
 GOTO_STATE="$(playwright-cli --raw eval "(() => { const row = document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]')?.closest('.quest-row'); const box = document.querySelector('#mood-checkin').getBoundingClientRect(); return document.activeElement?.dataset.mood + '|' + row?.dataset.status + '|' + (box.top >= 0 && box.bottom <= innerHeight); })()" 2>&1 | tr -d '"')"
@@ -570,6 +588,7 @@ HABIT_QUEST_ID="$(playwright-cli --raw eval "(() => { const x = new XMLHttpReque
 if [ "$HABIT_QUEST_ID" != "none" ]; then
   HABIT_XP="$(playwright-cli --raw eval "(() => { const x = new XMLHttpRequest(); x.open('GET', '/api/quests', false); x.send(); const q = JSON.parse(x.responseText).quests.find(q => q.key === 'habit_checkin'); return String(q.xp_value); })()" 2>&1 | tr -d '"')"
   CHIP_PRE_HABIT="$(playwright-cli --raw eval "Number(document.querySelector('.xp-chip-total').textContent.replace(/[^0-9]/g, ''))" 2>&1 | tr -d '"')"
+  open_log habit
   playwright-cli click '.checkin-habit[data-habit-type="water"]' >/dev/null 2>&1
   sleep 1
   HABIT_ROW_STATUS="$(playwright-cli --raw eval "document.querySelector('#quests-card .quest-row[data-quest-id=\"$HABIT_QUEST_ID\"] .quest-status')?.textContent" 2>&1 | tr -d '"')"
@@ -587,6 +606,7 @@ fi
 # and preserve the user's selection + note (submit re-enables). Route /api/mood
 # to 422, then unroute so later sections hit the real server.
 playwright-cli route "**/api/mood" --status=422 --body='{"detail":"mood must be 1-5"}' --content-type=application/json >/dev/null 2>&1
+open_log mood
 playwright-cli click '.checkin-mood[data-mood="3"]' >/dev/null 2>&1
 playwright-cli fill '#mood-note' 'kept after failure' >/dev/null 2>&1
 playwright-cli click '#mood-submit' >/dev/null 2>&1
@@ -618,6 +638,7 @@ plan_rest_day() {
   playwright-cli --raw eval "(() => { document.querySelector('#rest-date').value = '$1'; document.querySelector('#rest-form').requestSubmit(); })()" >/dev/null 2>&1
   sleep 1
 }
+open_log rest
 playwright-cli click "#rest-today" >/dev/null 2>&1; sleep 1
 REST_FLOW="$(rest_state)"
 plan_rest_day "$(date -d '+3 days' +%F)"; REST_FLOW="$REST_FLOW $(rest_state)"

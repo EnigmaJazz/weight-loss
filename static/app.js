@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState } = globalThis.WeightFormat;
 const {
   normalizeUsername,
   validateUsername,
@@ -227,6 +227,7 @@ function showResetForm() {
 function setSignedInFrame(signedIn) {
   $("brand-header").hidden = signedIn;
   $("topbar").hidden = !signedIn;
+  document.querySelector("footer").hidden = signedIn;
 }
 
 function showAuthScreen() {
@@ -1226,6 +1227,7 @@ async function addExercise(ev) {
     $("exercise-duration").value = "";
     $("exercise-time").value = "";
     toast("Exercise saved");
+    showPath();
     await loadData();
   } catch (err) {
     toast(`Save failed: ${err.message}`);
@@ -1246,6 +1248,7 @@ async function addMeal(ev) {
     $("meal-calories").value = "";
     $("meal-time").value = "";
     toast("Meal saved");
+    showPath();
     await loadData();
   } catch (err) {
     toast(`Save failed: ${err.message}`);
@@ -1501,6 +1504,7 @@ function switchTab(name) {
   for (const panel of document.querySelectorAll(".tab-panel")) {
     panel.hidden = panel.id !== `tab-${name}`;
   }
+  if (name === "today") showPath();
   // The canvases have zero width while their panel is hidden, so the charts
   // are drawn here, on visibility, from the cached data — not only at load.
   if (name === "journey") {
@@ -2425,6 +2429,7 @@ function renderWeeklyJourney(data) {
 }
 
 function showQuestsError(err) {
+  $("quests-card").hidden = false;
   const errorEl = $("quests-error");
   errorEl.textContent = `Could not load quests: ${err.message}`;
   errorEl.hidden = false;
@@ -2441,6 +2446,11 @@ function questStatusLabel(q) {
 }
 
 function renderQuests(data) {
+  // A swapped quest has a new id, so the pop-up moves on to its replacement.
+  if (selectedQuestId !== null && !data.quests.some((q) => q.id === selectedQuestId)) {
+    const known = new Set((prevQuestStatus ?? []).map((q) => q.id));
+    selectedQuestId = data.quests.find((q) => !known.has(q.id))?.id ?? null;
+  }
   const list = $("quests-list");
   list.innerHTML = "";
   for (const q of data.quests) {
@@ -2468,20 +2478,24 @@ function renderQuests(data) {
     xp.className = "quest-xp";
     xp.textContent = `+${q.xp_value} XP`;
     meta.append(domain, xp);
+    const description = document.createElement("p");
+    description.className = "quest-description";
+    description.textContent = q.description;
     const status = document.createElement("div");
     status.className = "quest-status";
     if (q.status === "done") status.classList.add("is-done");
     status.textContent = questStatusLabel(q);
-    row.append(label, meta, status);
+    row.append(label, meta, description, status);
     // Open rows offer Complete/Skip/Replace; terminal (done/skipped) rows
     // expose no invalid controls.
     if (q.status === "open") {
       const levels = data.levels?.[q.key];
       if (levels) row.append(buildQuestLevels(q, levels));
-      row.append(buildQuestActions(q.id, q.key));
+      row.append(buildQuestActions(q));
     }
     list.append(row);
   }
+  renderPath(data.quests);
   enqueueCelebrationEvents(questStatusChanged(prevQuestStatus, data.quests).map((d) => ({ type: "quest_delight", questId: d.questId })));
   prevQuestStatus = data.quests.map((q) => ({ id: q.id, status: q.status }));
 }
@@ -2505,22 +2519,120 @@ function buildQuestLevels(quest, levels) {
   return group;
 }
 
-/* Quests that the Check in card completes, and the section for each. */
-const CHECKIN_TARGETS = {
-  mood_checkin: "mood-checkin",
+/* Where "Start" goes for each quest: the form that completes it, or the "+"
+ * sheet when any entry does. Steps come from the phone, so walk_5000 has none. */
+const QUEST_TARGETS = {
+  exercise_10: "log-exercise-card",
+  log_meal: "log-meal-card",
+  streak_alive: "add-sheet",
+  recovery_log: "add-sheet",
   habit_checkin: "habit-quicklog",
+  mood_checkin: "mood-checkin",
+  log_weight: "log-weight-card",
 };
 
-function goToCheckin(questKey) {
-  goToSection(CHECKIN_TARGETS[questKey]);
+function startQuest(questKey) {
+  const target = QUEST_TARGETS[questKey];
+  if (target === "add-sheet") $(target).showModal();
+  else goToSection(target);
 }
 
-/* Bring a section into view and focus its first control, so keyboard and
- * screen-reader users land there too. */
+/* Today shows the path or one form, never both. */
+function showPath() {
+  $("quest-path").hidden = false;
+  $("log-back").hidden = true;
+  for (const card of document.querySelectorAll(".log-card")) card.hidden = true;
+  window.scrollTo(0, 0);
+}
+
+/* Open the form that holds this section and focus its first control, so
+ * keyboard and screen-reader users land there too. */
 function goToSection(id) {
   const section = $(id);
+  selectQuest(null);
+  $("quest-path").hidden = true;
+  $("log-back").hidden = false;
+  for (const card of document.querySelectorAll(".log-card")) card.hidden = !card.contains(section);
   section.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
   section.querySelector("input, select, button").focus({ preventScroll: true });
+}
+
+/* ---- quest path --------------------------------------------------------- */
+
+/* Centre of each stop on the 400 x 620 map, from the bottom up, then the chest.
+ * The server assigns three quests a day. */
+const PATH_STOPS = [[128, 492], [268, 400], [136, 305]];
+const PATH_CHEST = [262, 216];
+const SVG_NS = "http://www.w3.org/2000/svg";
+let selectedQuestId = null;
+
+function renderPath(quests) {
+  const state = pathState(quests);
+  const focused = document.activeElement?.closest?.("#path-stops .path-stop")?.dataset.stop;
+  $("path-stops").replaceChildren(...quests.map((q, i) => buildPathStop(q, PATH_STOPS[i], i === state.next)));
+  const chest = $("path-chest");
+  chest.dataset.state = state.chestOpen ? "open" : "locked";
+  chest.setAttribute("aria-label", `Great Day chest, ${chest.dataset.state}`);
+  const [x, y] = state.next === null ? PATH_CHEST : PATH_STOPS[state.next];
+  $("path-fox").style.transform = `translate(${x + (x > 200 ? -84 : 42)}px, ${y - 60}px)`;
+  $("path-say").textContent = state.say;
+  if (focused) pathStop(focused)?.focus({ preventScroll: true });
+  selectQuest(selectedQuestId);
+}
+
+const pathStop = (id) => document.querySelector(`.path-stop[data-stop="${id}"]`);
+
+/* A stop is the quest's domain badge, drawn large: gold when done, grey when skipped. */
+function buildPathStop(quest, [x, y], isNext) {
+  const stop = document.createElementNS(SVG_NS, "g");
+  stop.setAttribute("class", "path-stop");
+  stop.setAttribute("transform", `translate(${x} ${y})`);
+  stop.setAttribute("role", "button");
+  stop.setAttribute("tabindex", "0");
+  stop.setAttribute("aria-label", `${quest.title}, ${questStatusLabel(quest)}`);
+  stop.dataset.stop = String(quest.id);
+  stop.dataset.status = quest.status;
+  stop.innerHTML = `${isNext ? '<ellipse class="path-ring" cy="3" rx="51" ry="49"/>' : ""}${iconForDomain(quest.domain)}`;
+  const badge = stop.querySelector("svg");
+  for (const [name, value] of [["x", -42], ["y", -42], ["width", 84], ["height", 84]]) badge.setAttribute(name, String(value));
+  if (quest.status === "done") {
+    stop.insertAdjacentHTML("beforeend", '<g class="path-tick"><circle cx="28" cy="-26" r="15"/><path d="m21 -26 5 5 9 -10"/></g>');
+  }
+  return stop;
+}
+
+/* Show the pop-up for one quest on the side of its stop with more room; null closes it. */
+function selectQuest(questId) {
+  selectedQuestId = questId;
+  const card = $("quests-card");
+  card.hidden = questId === null;
+  if (questId === null) return;
+  for (const row of card.querySelectorAll(".quest-row")) row.hidden = row.dataset.questId !== String(questId);
+  const map = $("quest-path").getBoundingClientRect();
+  const stop = pathStop(questId).getBoundingClientRect();
+  const above = stop.top - map.top;
+  const below = map.bottom - stop.bottom;
+  card.style.top = below > above ? `${map.height - below + 10}px` : "auto";
+  card.style.bottom = below > above ? "auto" : `${map.height - above + 10}px`;
+  card.style.maxHeight = `${Math.max(above, below) - 18}px`;
+}
+
+function onPathStop(stop) {
+  if (!stop) return selectQuest(null);
+  if (stop.dataset.stop === "chest") {
+    selectQuest(null);
+    $("path-say").textContent = stop.dataset.state === "open" ? "Great Day! See you tomorrow." : "Finish every quest to open the chest.";
+    return;
+  }
+  $("quests-error").hidden = true;
+  selectQuest(Number(stop.dataset.stop));
+  $("quests-card").querySelector(".quest-row:not([hidden]) button")?.focus({ preventScroll: true });
+}
+
+function closeQuest() {
+  const stop = pathStop(selectedQuestId);
+  selectQuest(null);
+  stop?.focus({ preventScroll: true });
 }
 
 /* The "+" sheet: each tile opens the form for one kind of entry. */
@@ -2532,15 +2644,15 @@ function onAddTile(ev) {
   goToSection(tile.dataset.target);
 }
 
-function buildQuestActions(questId, questKey) {
+function buildQuestActions(quest) {
   const actions = document.createElement("div");
   actions.className = "quest-actions";
-  if (questKey in CHECKIN_TARGETS) {
+  if (quest.key in QUEST_TARGETS) {
     const goto = document.createElement("button");
     goto.type = "button";
     goto.className = "quest-goto";
-    goto.dataset.questKey = questKey;
-    goto.textContent = "Check in";
+    goto.dataset.questKey = quest.key;
+    goto.textContent = `Start: +${quest.xp_value} XP`;
     actions.append(goto);
   }
   for (const [action, label] of [
@@ -2552,7 +2664,7 @@ function buildQuestActions(questId, questKey) {
     btn.type = "button";
     btn.className = "quest-action";
     btn.dataset.action = action;
-    btn.dataset.questId = String(questId);
+    btn.dataset.questId = String(quest.id);
     btn.textContent = label;
     actions.append(btn);
   }
@@ -2587,6 +2699,7 @@ async function mutateQuest(questId, action, body) {
     // mutateQuest POST reports a level crossing; consumed by the next
     // successful XP read so a failed read cannot lose it.
     if (res.level_up) pendingLevelUp = { from: res.level_up.from, to: res.level_up.to };
+    if ((action === "complete" || action === "skip") && selectedQuestId !== null) closeQuest();
     const r1 = await loadQuestsAndXp();
     await loadJourneyCards(r1.quests, r1.xp);
   } catch (err) {
@@ -2632,37 +2745,11 @@ function setMoodPending(pending) {
   $("mood-submit").disabled = pending || selectedMood() === null;
 }
 
-/* Per-element success-hint timers: each hint owns its hide timer, so a mood
- * success and a habit success within 3s of each other hide independently — a
- * shared timer would let the first message stay visible forever. */
-const _checkinSuccessTimers = new Map();
 // In-flight guard for submitMood: the mood form's single text input allows
 // Enter-key implicit submission in Chrome/Firefox even while the submit
 // button is disabled, so a double-Enter would otherwise double-POST. The
 // flag is set before the first await and cleared in finally.
 let _moodPosting = false;
-
-function showCheckinSuccess(id, message) {
-  const el = $(id);
-  el.textContent = message;
-  el.hidden = false;
-  const prev = _checkinSuccessTimers.get(id);
-  if (prev) clearTimeout(prev);
-  _checkinSuccessTimers.set(id, setTimeout(() => {
-    el.hidden = true;
-    _checkinSuccessTimers.delete(id);
-  }, 3000));
-}
-
-function hideCheckinSuccess(id) {
-  const el = $(id);
-  el.hidden = true;
-  const timer = _checkinSuccessTimers.get(id);
-  if (timer) {
-    clearTimeout(timer);
-    _checkinSuccessTimers.delete(id);
-  }
-}
 
 async function submitMood(ev) {
   ev.preventDefault();
@@ -2671,7 +2758,6 @@ async function submitMood(ev) {
   const note = $("mood-note").value.trim();
   const errorEl = $("mood-error");
   errorEl.hidden = true;
-  hideCheckinSuccess("mood-success");
   if (!validateMood(mood)) {
     errorEl.textContent = "Choose a mood from 1 to 5.";
     errorEl.hidden = false;
@@ -2693,7 +2779,8 @@ async function submitMood(ev) {
     for (const btn of document.querySelectorAll(".checkin-mood")) btn.setAttribute("aria-pressed", "false");
     $("mood-note").value = "";
     $("mood-submit").disabled = true;
-    showCheckinSuccess("mood-success", "Mood logged.");
+    showPath();
+    toast("Mood logged.");
     const r1 = await loadQuestsAndXp();
     await loadJourneyCards(r1.quests, r1.xp);
   } catch (err) {
@@ -2710,7 +2797,6 @@ async function logHabit(habitType) {
   const chips = document.querySelectorAll(".checkin-habit");
   const errorEl = $("habit-error");
   errorEl.hidden = true;
-  hideCheckinSuccess("habit-success");
   for (const chip of chips) chip.disabled = true;
   try {
     await fetchJson("/api/habits", {
@@ -2720,7 +2806,8 @@ async function logHabit(habitType) {
     });
     // Success: quick-log needs no form state; refresh quests + XP + Journey
     // cards so an assigned habit_checkin flips to Auto-completed everywhere.
-    showCheckinSuccess("habit-success", "Habit logged.");
+    showPath();
+    toast("Habit logged.");
     const r1 = await loadQuestsAndXp();
     await loadJourneyCards(r1.quests, r1.xp);
   } catch (err) {
@@ -3160,6 +3247,7 @@ async function addEntry(ev) {
     $("entry-weight").value = "";
     $("entry-time").value = "";
     toast("Entry saved");
+    showPath();
     await loadData();
   } catch (err) {
     toast(`Save failed: ${err.message}`);
@@ -3422,10 +3510,23 @@ async function init() {
   $("import-remove").addEventListener("click", () => {
     if (window.confirm("Remove the key? The phone can then send no more data.")) void changeImportKey("DELETE");
   });
+  $("log-back").addEventListener("click", showPath);
+  $("path-map").addEventListener("click", (ev) => onPathStop(ev.target.closest(".path-stop")));
+  $("path-map").addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    onPathStop(ev.target.closest(".path-stop"));
+  });
+  $("quest-path").addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && selectedQuestId !== null) closeQuest();
+  });
+  window.addEventListener("resize", () => {
+    if (!$("quest-path").hidden) selectQuest(selectedQuestId);
+  });
   $("quests-list").addEventListener("click", (ev) => {
     const goto = ev.target.closest(".quest-goto");
     if (goto) {
-      goToCheckin(goto.dataset.questKey);
+      startQuest(goto.dataset.questKey);
       return;
     }
     const level = ev.target.closest(".quest-level");
@@ -3447,8 +3548,7 @@ async function init() {
     }
     $("mood-submit").disabled = false;
     $("mood-error").hidden = true;
-    hideCheckinSuccess("mood-success");
-  });
+    });
   $("habit-chips").addEventListener("click", (ev) => {
     const chip = ev.target.closest(".checkin-habit");
     if (!chip || chip.disabled) return;
