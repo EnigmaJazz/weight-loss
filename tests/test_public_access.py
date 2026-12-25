@@ -1,6 +1,8 @@
 """The guards for an app that is open to the internet: the invite code and the
 attempt limiter."""
 
+from typing import Any
+
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -16,7 +18,7 @@ from constants import (
     THROTTLE_MAX_WAIT_S,
 )
 from tests.conftest import DEFAULT_PASSWORD, INVITE_CODE, register_user
-from throttle import Throttle, address_key
+from throttle import Throttle, account_key, address_key
 
 
 async def _login(
@@ -200,3 +202,84 @@ async def test_a_password_reset_ends_the_wait(
     )
     assert resp.status_code == 200
     assert (await _login(client, "alice", "new-password1")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_retries_on_a_waiting_account_do_not_block_the_address(
+    client: httpx.AsyncClient,
+) -> None:
+    await register_user(client, "bob")
+    for _ in range(THROTTLE_FREE_PER_ADDRESS + THROTTLE_FREE_PER_ACCOUNT):
+        await _login(client, "alice")
+    assert (await _login(client, "bob", DEFAULT_PASSWORD)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_registrations_with_a_used_name_are_limited(
+    client: httpx.AsyncClient,
+) -> None:
+    await register_user(client, "eve")
+    codes = [
+        (await _register(client, invite_code=INVITE_CODE)).status_code
+        for _ in range(THROTTLE_FREE_PER_ADDRESS + 1)
+    ]
+    assert codes == [409] * THROTTLE_FREE_PER_ADDRESS + [429]
+
+
+@pytest.mark.asyncio
+async def test_reset_token_guesses_are_limited(client: httpx.AsyncClient) -> None:
+    body = {"token": "wrong", "password": "new-password1"}
+    codes = [
+        (await client.post("/api/auth/reset-password", json=body)).status_code
+        for _ in range(THROTTLE_FREE_PER_ADDRESS + 1)
+    ]
+    assert codes == [422] * THROTTLE_FREE_PER_ADDRESS + [429]
+
+
+def test_a_long_name_makes_a_short_key() -> None:
+    assert len(account_key("login", "x" * 1_000_000)) < 100
+    assert account_key("login", "a") != account_key("reset", "a")
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_username_costs_one_password_hash(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    def spy(password: str, salt: str, expected: str) -> bool:
+        calls.append(salt)
+        return False
+
+    monkeypatch.setattr(routes, "verify_password", spy)
+    assert (await _login(client, "nobody")).status_code == 401
+    assert len(calls) == 1 and calls[0]
+
+
+@pytest.mark.asyncio
+async def test_the_reset_answer_does_not_wait_for_the_mail(
+    app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The response is complete before the account lookup starts."""
+    await register_user(client, "alice")
+    events: list[str] = []
+
+    async def spy(db: object, email: str) -> None:
+        events.append("lookup")
+
+    monkeypatch.setattr(routes, "_send_reset_link", spy)
+
+    async def recording(scope: Any, receive: Any, send: Any) -> None:
+        async def record(message: Any) -> None:
+            events.append(message["type"])
+            await send(message)
+
+        await app(scope, receive, record)
+
+    transport = httpx.ASGITransport(app=recording)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        resp = await http.post(
+            "/api/auth/forgot-password", json={"email": "alice@example.com"}
+        )
+    assert resp.status_code == 200
+    assert events == ["http.response.start", "http.response.body", "lookup"]

@@ -6,6 +6,7 @@ so parallel requests cannot pass the limit together; a success takes it back.
 The state is in memory: a restart clears it.
 """
 
+from hashlib import sha256
 from ipaddress import IPv6Address, ip_address
 
 from constants import (
@@ -29,27 +30,44 @@ def address_key(host: str) -> str:
     return str(address)
 
 
+def account_key(kind: str, name: str) -> str:
+    """The limiter key of an account name. The digest keeps every key short,
+    because a stranger can send a name of any length."""
+    return f"{kind}:{sha256(name.encode()).hexdigest()}"
+
+
 class Throttle:
     def __init__(self, free: int) -> None:
         self._free = free
         self._attempts: dict[str, Attempts] = {}
 
+    def wait(self, key: str, now: float) -> int:
+        """The seconds left to wait, or 0. This does not count an attempt."""
+        entry = self._attempts.get(key)
+        if entry is None or now - entry.last >= THROTTLE_FORGET_S:
+            return 0
+        over = entry.count - self._free
+        if over < 0:
+            return 0
+        # The exponent is capped too: a huge power is slow to compute.
+        wait = min(THROTTLE_FIRST_WAIT_S * 2 ** min(over, 16), THROTTLE_MAX_WAIT_S)
+        left = entry.last + wait - now
+        return int(left) + 1 if left > 0 else 0
+
     def take(self, key: str, now: float) -> int:
         """Count one attempt and return 0, or return the seconds left to wait.
         A refused attempt does not count, so it never makes the wait longer."""
+        left = self.wait(key, now)
+        if left > 0:
+            return left
         entry = self._attempts.get(key)
-        if entry is None or now - entry.last >= THROTTLE_FORGET_S:
-            entry = Attempts(count=0, last=now)
-        over = entry.count - self._free
-        if over >= 0:
-            # The exponent is capped too: a huge power is slow to compute.
-            wait = min(THROTTLE_FIRST_WAIT_S * 2 ** min(over, 16), THROTTLE_MAX_WAIT_S)
-            left = entry.last + wait - now
-            if left > 0:
-                return int(left) + 1
-        if key not in self._attempts and len(self._attempts) >= THROTTLE_MAX_KEYS:
+        if entry is None and len(self._attempts) >= THROTTLE_MAX_KEYS:
             self._drop_oldest()
-        self._attempts[key] = Attempts(count=entry.count + 1, last=now)
+        if entry is None or now - entry.last >= THROTTLE_FORGET_S:
+            count = 0
+        else:
+            count = entry.count
+        self._attempts[key] = Attempts(count=count + 1, last=now)
         return 0
 
     def give_back(self, key: str) -> None:
