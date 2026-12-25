@@ -774,6 +774,29 @@ main {
 .island-fox-face-shade { fill: var(--island-fox-face-shade); }
 .island-fox-eye-white { fill: var(--island-fox-eye-white); }
 .island-fox-eye { fill: var(--island-fox-eye); }
+/* Fox arms. Styles cannot select into a <use>, but custom properties inherit
+ * into it: data-pose on the fox or on its parent turns one arm set on. */
+.fox-arm,
+.fox-arm-edge,
+.fox-thumb { fill: none; stroke: var(--fox); stroke-width: 5.4; stroke-linecap: round; }
+.fox-arm-edge { stroke: var(--fox-dark); stroke-width: 7; }
+.fox-thumb { stroke: var(--fox-dark); stroke-width: 3.4; }
+.fox-arms-rest { display: var(--fox-rest, inline); }
+[data-pose] { --fox-rest: none; }
+.fox-arms-wave { display: var(--fox-wave, none); }
+[data-pose="wave"] { --fox-wave: inline; }
+.fox-arms-cheer { display: var(--fox-cheer, none); }
+[data-pose="cheer"] { --fox-cheer: inline; }
+.fox-arms-left { display: var(--fox-left, none); }
+[data-pose="left"] { --fox-left: inline; }
+.fox-arms-right { display: var(--fox-right, none); }
+[data-pose="right"] { --fox-right: inline; }
+.fox-arms-think { display: var(--fox-think, none); }
+[data-pose="think"] { --fox-think: inline; }
+.fox-arms-thumb { display: var(--fox-thumb, none); }
+[data-pose="thumb"] { --fox-thumb: inline; }
+.fox-arm-wave { transform-box: fill-box; transform-origin: 100% 100%; animation: fox-wave 0.5s ease-in-out infinite alternate; }
+@keyframes fox-wave { from { transform: rotate(-5deg); } to { transform: rotate(9deg); } }
 .island-fox-mouth {
   fill: none;
   stroke: var(--fox-outline);
@@ -1930,6 +1953,7 @@ a:focus-visible,
     animation: none !important;
   }
   .chest-top { transition: none !important; }
+  .fox-arm-wave { animation: none !important; }
   /* S6: the reward screen stays static (reduced motion) */
   #reward[open],
   .reward-fox { animation: none !important; }

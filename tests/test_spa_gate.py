@@ -2083,6 +2083,20 @@ async def test_start_opens_a_form_for_every_quest_that_an_entry_completes(client
 
 
 @pytest.mark.asyncio
+async def test_every_fox_pose_has_arms(client):
+    """A pose without its arm set or its CSS switch shows a fox with no arms."""
+    html = (await client.get("/")).text
+    css = (await client.get("/static/style.css")).text
+    scripts = (await client.get("/static/app.js")).text + (await client.get("/static/format.js")).text
+    arms = set(re.findall(r'class="fox-arms fox-arms-([a-z]+)"', html)) - {"rest"}
+    used = set(re.findall(r'data-pose="([a-z]+)"', html)) | set(re.findall(r'pose: "([a-z]+)"', scripts))
+    assert used | {"left", "right"} == arms
+    for pose in arms:
+        assert f".fox-arms-{pose} {{ display: var(--fox-{pose}, none); }}" in css
+        assert f'[data-pose="{pose}"] {{ --fox-{pose}: inline; }}' in css
+
+
+@pytest.mark.asyncio
 async def test_today_is_only_the_path(client):
     html = (await client.get("/")).text
     today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
