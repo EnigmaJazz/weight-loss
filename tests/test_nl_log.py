@@ -62,6 +62,15 @@ def _one(text: str, entry: dict[str, Any]) -> ProposedEntry:
         ("20 minute walk", None, 45, None),  # not the stated number
         ("walked 5000 minutes", None, 5000, None),  # longer than a day
         ("walked 0 minutes", None, 0, None),
+        ("walked for twenty-five minutes", None, 25, 25),
+        ("walked for twenty-five minutes", None, 45, None),
+        ("a one mile walk", 1, None, None),  # a number, but not a time
+        ("swimming, 2 lengths", None, 2, None),
+        ("walked for an hour and a half", 1.5, None, 90),
+        ("walked for an hour and a half", None, 90, 90),
+        ("walked for three quarters of an hour", None, 45, 45),
+        ("walked for hours", 3, None, None),
+        ("walked 1h10m", 1, 10, 70),
     ],
 )
 def test_minutes_must_be_stated_and_possible(
@@ -82,10 +91,16 @@ def test_minutes_must_be_stated_and_possible(
         ("weighed 4 kg", 4, "kg", None, None),
         ("weighed 784 kg", 784, "kg", None, None),
         ("weighed myself", 80, "kg", None, None),
+        ("twelve and a half stone", 12.5, "st", None, 79.38),
+        ("twelve and a half stone", 14, "st", None, None),
+        ("a hundred and seventy two pounds", 172, "lb", None, 78.02),
+        ("weighed 80 kg", 80, "st", None, None),  # not the stated unit
+        ("weighed 80 kg", 80, ["kg"], None, None),
+        ("weighed 80 kg", 80, "kg", {"a": 1}, None),
     ],
 )
 def test_our_code_converts_the_weight(
-    text: str, weight: float, unit: Optional[str], extra_lb: Optional[int],
+    text: str, weight: float, unit: Any, extra_lb: Any,
     expected: Optional[float],
 ) -> None:
     entry = _one(text, _raw("weight", weight=weight, weight_unit=unit, extra_lb=extra_lb))
@@ -105,6 +120,7 @@ def test_our_code_converts_the_weight(
         ("two slices of toast, then a 1,200 calorie pizza", 300, 300, True),
         ("two slices of toast, then a 1,200 calorie pizza", 1200, 1200, False),
         ("a five hundred calorie lunch", 500, 500, False),
+        ("a five hundred calorie lunch", 650, 650, True),
         ("a cheese sandwich", 0, None, False),
         ("a cheese sandwich", 90000, None, False),
         ("a cheese sandwich", None, None, False),
@@ -192,6 +208,16 @@ def test_the_request_keeps_the_text_apart_from_the_orders() -> None:
     item = body["response_format"]["json_schema"]["schema"]["properties"]["entries"]["items"]
     assert set(EXERCISE_TYPES) < set(item["properties"]["exercise_type"]["enum"])
     assert set(HABIT_TYPES) < set(item["properties"]["habit"]["enum"])
+
+
+@pytest.mark.parametrize("bad", [None, True, "x", -1, 1e400, 10**400, [], {}, [{}]])
+def test_a_wrong_value_in_any_field_never_raises(bad: Any) -> None:
+    text = "an hour, 12 stone, 600 calories, good, water"
+    for kind in ("exercise", "meal", "weight", "mood", "habit"):
+        good = _raw(kind, exercise_type="walk", hours=1, weight=12, weight_unit="st",
+                    calories=600, mood=4, habit="water")
+        for field in good:
+            _read(text, {**good, field: bad})
 
 
 # ---- rate limit ----------------------------------------------------------------
@@ -301,11 +327,14 @@ async def test_a_model_fault_is_503_and_the_text_is_not_logged(
 
 
 @pytest.mark.asyncio
-async def test_a_slow_model_is_503(
-    auth_client: httpx.AsyncClient, model: FakeModel, monkeypatch: pytest.MonkeyPatch
+async def test_a_slow_model_is_503_and_frees_the_model(
+    auth_client: httpx.AsyncClient, model: FakeModel
 ) -> None:
-    monkeypatch.setattr("routes.NL_TIMEOUT_S", 0.001)
-    assert (await _parse(auth_client)).status_code == 503
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("routes.NL_TIMEOUT_S", 0.001)
+        replies = await asyncio.gather(_parse(auth_client), _parse(auth_client))
+    assert [r.status_code for r in replies] == [503, 503]
+    assert (await _parse(auth_client)).status_code == 200
 
 
 @pytest.mark.asyncio
@@ -370,6 +399,7 @@ async def test_client_returns_the_text_and_uses_no_proxy(
         httpx.Response(307, headers={"location": "http://elsewhere.test"}),
         httpx.Response(200, text="not json"),
         httpx.Response(200, json=[]),
+        httpx.Response(200, text="[" * 100_000),
         httpx.Response(200, json={"choices": []}),
         httpx.Response(200, json={"choices": [{"message": {"content": None}}]}),
     ],

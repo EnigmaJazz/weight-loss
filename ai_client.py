@@ -21,7 +21,10 @@ async def complete(url: str, body: dict[str, Any]) -> str:
         if reply.status_code != 200:
             raise ModelError(f"status {reply.status_code}")
         content = reply.json()["choices"][0]["message"]["content"]
-    except (httpx.HTTPError, httpx.InvalidURL, ValueError, LookupError, TypeError) as exc:
+    except (
+        httpx.HTTPError, httpx.InvalidURL, ValueError, LookupError, TypeError,
+        RecursionError,
+    ) as exc:
         raise ModelError(type(exc).__name__) from exc
     if not isinstance(content, str):
         raise ModelError("no text")
