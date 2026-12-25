@@ -403,3 +403,24 @@ class ImportKey:
 
     created_at: str
     last_used_at: Optional[str] = None
+
+
+# ---- personal records (R4) ----
+
+
+@dataclass
+class PersonalRecord:
+    """One best value (never persisted). ``date`` is the day it was set, the
+    Monday of a week record, or the first day of a streak."""
+
+    key: str
+    value: int
+    date: str
+
+
+@dataclass
+class ActiveWeek:
+    """The number of active days in the week that starts on ``week_start``."""
+
+    week_start: str
+    active_days: int

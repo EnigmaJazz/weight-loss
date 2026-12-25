@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords } = globalThis.WeightFormat;
 const {
   normalizeUsername,
   validateUsername,
@@ -94,6 +94,7 @@ async function showCelebration(ev) {
     achievement: () => { if (!reducedMotion()) fireConfetti(); toast(`Achievement unlocked: ${ev.title}`); },
     weekly_met: () => toast(ev.goal === "quests" ? "Weekly quests met! +40 XP" : "Good days met! +40 XP"),
     collectible_first_earn: () => toast(`Collectible earned: ${(ev.titles ?? []).join(", ")}`),
+    new_record: () => toast(`New record: ${ev.label}, ${ev.value}`),
     quest_delight: () => showQuestDelight(ev.questId),
   }[ev.type];
   if (!show) return;
@@ -725,6 +726,7 @@ async function loadData() {
   }
   prevEarned = rewards.earned_count;
   renderSettings(settings, me);
+  recordsStorageKey = `records:${me.username}`;
   renderExerciseHistory(exercise.entries);
   renderMealHistory(meals.entries);
   renderStreaks(streaks);
@@ -1766,13 +1768,14 @@ async function loadQuestsAndXp() {
  * (spec 'Journey Data Loading'). Weekly joins the same allSettled batch so it
  * refreshes after every relevant UI reload (r2-completion S3). */
 async function loadJourneyCards(questsPayload, xpPayload) {
-  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes] = await Promise.allSettled([
+  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes] = await Promise.allSettled([
     fetchJson("/api/momentum"),
     fetchJson("/api/achievements"),
     fetchJson("/api/weekly"),
     fetchJson("/api/collectibles"),
     fetchJson("/api/mood"),
     fetchJson("/api/habits"),
+    fetchJson("/api/records"),
   ]);
   renderJourneyXp(xpPayload);
   renderQuestHistory(questsPayload);
@@ -1790,6 +1793,7 @@ async function loadJourneyCards(questsPayload, xpPayload) {
   renderWeekly(weeklyRes);
   renderCollectibles(collRes);
   renderCheckinHistory(moodRes, habitRes);
+  renderRecords(recordsRes);
   enqueueCelebrationEvents(drainCelebrationSignals());
   void flushCelebrationQueue();
 }
@@ -2045,6 +2049,88 @@ function renderCheckinHistory(moodRes, habitRes) {
     list.append(li);
   }
   el.append(list);
+}
+
+/* ---- personal records (R4) ---------------------------------------------- */
+
+let recordsStorageKey = null; // set by loadData; one per user of this browser
+
+/* Queue a message for each record that beat the one this browser saw last.
+ * The phone can send data while the app is closed, so the last seen records
+ * are stored. */
+function announceRecords(current) {
+  if (!recordsStorageKey) return;
+  let previous = [];
+  try {
+    previous = JSON.parse(localStorage.getItem(recordsStorageKey)) ?? [];
+  } catch (_) {
+    // Unreadable storage counts as a first visit.
+  }
+  enqueueCelebrationEvents(newRecords(previous, current).map((r) => (
+    { type: "new_record", label: RECORD_LABELS[r.key].toLowerCase(), value: recordValue(r) }
+  )));
+  localStorage.setItem(recordsStorageKey, JSON.stringify(current));
+}
+
+function recordDateLabel(record) {
+  const day = formatDate(record.date);
+  if (record.key === "best_exercise_week") return `Week of ${day}`;
+  return record.key === "longest_streak" ? `From ${day}` : day;
+}
+
+function renderRecords(recordsRes) {
+  const el = $("records-content");
+  el.innerHTML = "";
+  const hint = (text, className) => {
+    const p = document.createElement("p");
+    p.className = className;
+    p.textContent = text;
+    el.append(p);
+  };
+  if (recordsRes.status !== "fulfilled") {
+    hint("Could not load records", "hint error");
+    return;
+  }
+  const { records, weeks } = recordsRes.value;
+  announceRecords(records);
+  if (records.length === 0) hint("Your first workout or step count sets a record.", "hint");
+  const list = document.createElement("ul");
+  list.className = "entry-list";
+  for (const record of records) {
+    const li = document.createElement("li");
+    li.className = "record-row";
+    li.dataset.record = record.key;
+    for (const [className, text] of [
+      ["record-name", RECORD_LABELS[record.key]],
+      ["record-value", recordValue(record)],
+      ["record-date", recordDateLabel(record)],
+    ]) {
+      const span = document.createElement("span");
+      span.className = className;
+      span.textContent = text;
+      li.append(span);
+    }
+    list.append(li);
+  }
+  const title = document.createElement("h3");
+  title.textContent = "Active days";
+  el.append(list, title);
+  weeks.forEach((week, index) => {
+    const row = document.createElement("div");
+    row.className = "active-week";
+    const label = document.createElement("div");
+    label.className = "progress-label";
+    const name = index === 0 ? "This week" : `Week of ${formatDate(week.week_start)}`;
+    label.textContent = `${name}: ${week.active_days} of 7 days`;
+    const track = document.createElement("div");
+    track.className = "progress-track";
+    const fill = document.createElement("div");
+    fill.className = "progress-fill";
+    fill.style.width = `${(week.active_days / 7) * 100}%`;
+    track.append(fill);
+    row.append(label, track);
+    el.append(row);
+  });
 }
 
 /* ---- planned rest days (R3) --------------------------------------------- */

@@ -1383,6 +1383,21 @@ button.link:hover { color: var(--accent); background: none; }
 .quest-history-status { color: var(--muted); }
 .quest-history-xp { margin-left: auto; color: var(--accent-dark); font-weight: 600; }
 
+/* personal records: name and value on one line, the date below. */
+.record-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.record-row:last-child { border-bottom: none; }
+.record-value { color: var(--accent-dark); font-weight: 600; }
+.record-date { color: var(--muted); }
+#records-content h3 { margin: var(--space-3) 0 var(--space-2); font-size: 1rem; }
+.active-week { margin-bottom: var(--space-2); }
+.active-week .progress-label { margin-bottom: var(--space-1); }
+
 /* planned rest days: the date on the left, Remove on the right. */
 .rest-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) 0; }
 .rest-row .rest-remove { margin: 0; min-height: 44px; }

@@ -13,7 +13,7 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R2B | Per-user accent colour | Shipped (#67) |
 | R2A | Island theme polish (Duolingo-style fox, 16 progressive plants, scenery, quest badges) | Shipped (PRs #69–#76) |
 | R3 | Rules-based personalisation (scoring, rerolls, easy/challenge, planned rest, recovery quests) | Shipped (PRs #79–#82) |
-| R4 | Health integrations: phone import of steps, sleep and workouts, auto-completed walk quest | Server part built; phone setup open |
+| R4 | Health integrations: phone import of steps, sleep and workouts, auto-completed walk quest, personal records | Android connected; iPhone open |
 | R5–R11 | NL logging/AI, AI coach, world expansion, analytics, nutrition, social, maintenance | Not started |
 
 ## Now — close R2A
@@ -60,9 +60,9 @@ Requirements and phone setup: `docs/brainstorms/2026-12-25-r4-health-import-requ
 - [x] Steps, sleep and workouts stored once; workouts count for the exercise quest and streak
 - [x] Steps and sleep charts on Journey
 - [x] "Walk 5,000 steps" quest that completes from phone data
-- [ ] Android phone and Pixel Watch connected and checked with real data
+- [x] Android phone and Pixel Watch connected and checked with real data (2026-12-25)
 - [ ] iPhone connected and checked with real data (owner decision: paid app or free Shortcut)
-- [ ] Domain consistency and personal records views
+- [x] Personal records and active days per week on Journey; no sleep or weight record, no XP
 
 ## Future releases (not yet planned)
 

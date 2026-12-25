@@ -80,6 +80,7 @@ import momentum
 import notifications
 import quests
 import recommend
+import records
 import rest
 import xp
 from rewards import (
@@ -1851,6 +1852,29 @@ async def get_health(
     return {
         "steps": [{"date": d.date, "count": d.value} for d in steps],
         "sleep": [{"date": d.date, "minutes": d.value} for d in sleep],
+    }
+
+
+# ---- personal records (R4) -----------------------------------------------
+
+
+@router.get("/api/records")
+async def get_records(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """Best values over all history, and the active days of recent weeks."""
+    today = date.today()
+    steps = await run_db(db.list_health_days, user.id, "steps", date.min.isoformat())
+    exercise = await run_db(db.list_exercise, user.id)
+    rest_days = await run_db(db.list_rest_days, user.id)
+    facts = await run_db(
+        db.momentum_facts, user.id, date.min.isoformat(), today.isoformat()
+    )
+    days = records.active_days(facts, today)
+    best = records.personal_records(steps, exercise, days, rest_days, today)
+    return {
+        "records": [asdict(record) for record in best],
+        "weeks": [asdict(week) for week in records.active_weeks(days, today)],
     }
 
 
