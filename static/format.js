@@ -411,11 +411,33 @@
     const prev = new Set(previous);
     return (current ?? []).filter((key) => !prev.has(key));
   }
-  const CELEBRATION_PRIORITY = { level_up: 1, achievement: 2, weekly_met: 3, collectible_first_earn: 3, quest_delight: 4 };
+  const CELEBRATION_PRIORITY = { level_up: 1, achievement: 2, weekly_met: 3, collectible_first_earn: 3, new_record: 3, quest_delight: 4 };
   function enqueueCelebrations(events) {
     return (events ?? [])
       .filter((ev) => ev && typeof ev.type === "string" && CELEBRATION_PRIORITY[ev.type] !== undefined)
       .sort((a, b) => CELEBRATION_PRIORITY[a.type] - CELEBRATION_PRIORITY[b.type]);
+  }
+
+  /* ---- Personal records (R4) --------------------------------------------- */
+  const RECORD_LABELS = {
+    most_steps: "Most steps in a day",
+    longest_workout: "Longest workout",
+    best_exercise_week: "Most exercise in a week",
+    longest_streak: "Longest streak",
+  };
+  function recordValue(record) {
+    if (record.key === "most_steps") return `${record.value.toLocaleString("en-GB")} steps`;
+    return record.key === "longest_streak" ? `${record.value} days` : `${record.value} min`;
+  }
+  /* The records that beat an earlier one. A record that only grows (today's
+   * steps, this week, the current streak) keeps its date and stays quiet, and
+   * so does a first record. */
+  function newRecords(previous, current) {
+    const prev = Object.fromEntries((previous ?? []).map((r) => [r.key, r]));
+    return (current ?? []).filter((r) => {
+      const old = prev[r.key];
+      return old !== undefined && r.value > old.value && r.date !== old.date;
+    });
   }
 
   /* ---- Check-in helpers (mood scale + habit quick-log) -------------------
@@ -469,7 +491,7 @@
     return rows.slice(0, limit).map(({ kind, entry, label, note }) => ({ kind, date: entry.date, label, note }));
   }
 
-  const api = { fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins };
+  const api = { fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

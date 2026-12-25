@@ -1229,6 +1229,21 @@ playwright-cli click "[data-tab=journey]" >/dev/null 2>&1; sleep 1
 HEALTH_CHARTS="$(playwright-cli --raw eval "['steps','sleep'].map((n) => { const c = document.querySelector('#chart-' + n); return !document.querySelector('#' + n + '-card').hidden && c.width > 0 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v > 0); }).join('|')" 2>&1 | tr -d '"')"
 [ "$HEALTH_CHARTS" = "true|true" ] && step_ok "steps and sleep charts are drawn" || step_fail "steps and sleep charts are drawn (got '$HEALTH_CHARTS')"
 
+# A better day beats the record that this browser saw on the last load.
+RECORD_ROW="$(playwright-cli --raw eval "document.querySelector('[data-record=most_steps] .record-value')?.textContent + '|' + document.querySelectorAll('.active-week').length" 2>&1 | tr -d '"')"
+[ "$RECORD_ROW" = "6,100 steps|4" ] && step_ok "records card shows the best day and four weeks" || step_fail "records card shows the best day and four weeks (got '$RECORD_ROW')"
+curl -s -o /dev/null -X POST "$IMPORT_URL" -H "Authorization: $IMPORT_HEADER" -H 'Content-Type: application/json' \
+  -d "{\"steps\":[{\"date\":\"$ST_DATE\",\"count\":9300}]}"
+playwright-cli reload >/dev/null 2>&1
+RECORD_TOAST=""
+for _ in $(seq 20); do
+  RECORD_TOAST="$(playwright-cli --raw eval "document.querySelector('#toast').textContent" 2>&1 | tr -d '"')"
+  case "$RECORD_TOAST" in "New record"*) break ;; esac
+  sleep 0.5
+done
+[ "$RECORD_TOAST" = "New record: most steps in a day, 9,300 steps" ] && step_ok "a new record shows a message" || step_fail "a new record shows a message (got '$RECORD_TOAST')"
+playwright-cli click "[data-tab=journey]" >/dev/null 2>&1; sleep 1
+
 # ---- 7. logout returns to the gate -----------------------------------------
 
 echo "-- logout"

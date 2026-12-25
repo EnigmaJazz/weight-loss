@@ -1,7 +1,7 @@
 ---
 date: 2026-12-25
 topic: r4-health-import
-status: design approved; server part built; phone setup open
+status: design approved; server part shipped (PR #84); Android connected; iPhone open
 ---
 
 # R4 Health import — Requirements
@@ -44,12 +44,11 @@ A steps record can also be `{"date": "2026-12-25", "count": 5200}`. This is the 
 
 ## Phone setup
 
-**Android (Health Connect, HC Webhook from Google Play).** Add the address from Me as a webhook, with the header `Authorization` and the value from Me. Select only Steps, Sleep and Exercise. Keep the Steps resolution at Daily, which counts a phone and a watch once.
+**Android (Health Connect, HC Webhook from Google Play, or free as `app-foss-release.apk` from its GitHub releases).** Add the address from Me as a webhook, with the header `Authorization` and the value from Me. Select only Steps, Sleep and Exercise. Keep the Steps resolution at Daily, which counts a phone and a watch once.
 
 **iPhone.** The same developer sells "Health Webhook" on the App Store. It needs iOS 26 and a subscription or a purchase. Its payload format is not confirmed against this parser. The free option is a Shortcuts automation that sends the daily steps.
 
 ## Not verified
 
-- The records that the Pixel Watch writes to Health Connect on the owner's phone.
 - The payload of the iPhone app.
 - Whether an iPhone runs the Shortcut while it is locked.

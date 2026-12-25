@@ -2162,3 +2162,14 @@ async def test_page_ships_the_health_import_cards(client):
     # The key must not stay on the page for the next person who logs in.
     assert '$("import-header").value = ""' in _js_fn_body(body, "logout")
     assert "innerHTML" not in _js_fn_body(body, "renderImportKey")
+
+
+@pytest.mark.asyncio
+async def test_page_ships_the_records_card(client):
+    html = (await client.get("/")).text
+    journey = html[html.index('id="tab-journey"') : html.index('id="tab-world"')]
+    assert 'id="records-content"' in journey
+    body = (await client.get("/static/app.js")).text
+    assert "renderRecords(" in _js_fn_body(body, "loadJourneyCards")
+    # The last seen records of one user must not affect the next user.
+    assert "records:${me.username}" in _js_fn_body(body, "loadData")
