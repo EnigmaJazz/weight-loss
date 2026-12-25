@@ -81,12 +81,12 @@ test("the last quest of the day gives a Great Day, but not after a skip", () => 
 test("rewardScreen names the quest, the Great Day and the new level", () => {
   const one = { type: "quest_done", titles: ["Check in"], xp: 10, done: 1, total: 3, greatDay: false };
   assert.deepEqual(rewardScreen(one, 4),
-    { tone: "accent", title: "Quest complete!", text: "Check in", stats: [["XP earned", "+10"], ["Day streak", "4"]] });
+    { tone: "accent", pose: "thumb", title: "Quest complete!", text: "Check in", stats: [["XP earned", "+10"], ["Day streak", "4"]] });
   assert.deepEqual(rewardScreen(one, undefined).stats, [["XP earned", "+10"]]);
   assert.equal(rewardScreen({ ...one, titles: ["A", "B"] }, 1).title, "2 quests complete!");
   const great = rewardScreen({ ...one, done: 3, greatDay: true }, 4);
   assert.equal(great.title, "Great Day!");
   assert.deepEqual(great.stats[1], ["Quests", "3 of 3"]);
   assert.deepEqual(rewardScreen({ type: "level_up", from: 2, to: 3, title: "Trailblazer", totalXp: 1300, nextLevelAt: 1450 }, 4),
-    { tone: "gold", title: "Level 3!", text: "Your title is Trailblazer.", stats: [["Total XP", "1,300"], ["XP to next level", "150"]] });
+    { tone: "gold", pose: "cheer", title: "Level 3!", text: "Your title is Trailblazer.", stats: [["Total XP", "1,300"], ["XP to next level", "150"]] });
 });

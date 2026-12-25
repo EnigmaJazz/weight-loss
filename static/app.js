@@ -116,9 +116,10 @@ function drainCelebrationSignals() {
 
 /* The full-screen reward. The promise resolves when the user closes it with
  * Continue, Escape or the phone's back gesture. */
-function showReward({ tone, title, text, stats }) {
+function showReward({ tone, pose, title, text, stats }) {
   const dialog = $("reward");
   dialog.dataset.tone = tone;
+  dialog.dataset.pose = pose;
   $("reward-title").textContent = title;
   $("reward-text").textContent = text;
   $("reward-stats").replaceChildren(...stats.map(([label, value]) => {
@@ -2777,7 +2778,10 @@ function renderPath(quests) {
   $("path-stops").replaceChildren(...quests.map((q, i) => buildPathStop(q, PATH_STOPS[i], i === state.next)));
   drawChest();
   const [x, y] = state.next === null ? PATH_CHEST : PATH_STOPS[state.next];
-  $("path-fox").style.transform = `translate(${x + (x > 200 ? -84 : 42)}px, ${y - 60}px)`;
+  const foxIsLeft = x > 200;
+  $("path-fox").style.transform = `translate(${x + (foxIsLeft ? -84 : 42)}px, ${y - 60}px)`;
+  // The fox points at the next quest.
+  $("path-fox").dataset.pose = state.pose === "point" ? (foxIsLeft ? "right" : "left") : state.pose;
   $("path-say").textContent = state.say;
   if (focused) pathStop(focused)?.focus({ preventScroll: true });
   selectQuest(selectedQuestId);
