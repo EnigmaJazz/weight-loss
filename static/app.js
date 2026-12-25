@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState, stepValue, stoneAndLb } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange } = globalThis.WeightFormat;
 const {
   normalizeUsername,
   validateUsername,
@@ -749,8 +749,6 @@ async function loadData() {
   await loadRestDays();
   await loadHealth();
   await loadImportKey();
-  // Any reload lands back on Today.
-  switchTab("today");
 }
 
 /* ---- summary ----------------------------------------------------------- */
@@ -1465,14 +1463,89 @@ function switchTab(name) {
   for (const panel of document.querySelectorAll(".tab-panel")) {
     panel.hidden = panel.id !== `tab-${name}`;
   }
-  // The canvases have zero width while their panel is hidden, so the charts
+  closeViews();
+}
+
+/* ---- views: the small cards of Journey and Me ----------------------------- */
+
+/* A card opens one .view in place of its .view-menu. The view is one step in
+ * the browser history, so the phone's back gesture returns to the cards. */
+function openView(name) {
+  const view = $(`view-${name}`);
+  const panel = view.closest(".tab-panel");
+  closeViews();
+  panel.querySelector(".view-menu").hidden = true;
+  panel.querySelector(".view-head").hidden = false;
+  view.hidden = false;
+  const title = panel.querySelector(".view-title");
+  title.textContent = view.dataset.title;
+  if (history.state?.view) history.replaceState({ view: name }, "");
+  else history.pushState({ view: name }, "");
+  // The canvases have zero width while their view is hidden, so the charts
   // are drawn here, on visibility, from the cached data — not only at load.
-  if (name === "journey") {
+  if (panel.id === "tab-journey") {
     drawChart(chartData.weightEntries, chartData.weightSummary);
     drawExerciseChart(chartData.exerciseEntries);
     drawMealChart(chartData.mealEntries);
     drawHealthCharts(chartData.health);
   }
+  window.scrollTo(0, 0);
+  title.focus({ preventScroll: true });
+}
+
+/* Show the cards again. Returns the name of the view that was open, or null. */
+function closeViews() {
+  const open = document.querySelector(".view:not([hidden])");
+  for (const el of document.querySelectorAll(".view, .view-head")) el.hidden = true;
+  for (const menu of document.querySelectorAll(".view-menu")) menu.hidden = false;
+  return open ? open.id.replace("view-", "") : null;
+}
+
+function leaveView() {
+  const name = closeViews();
+  if (name) document.querySelector(`[data-view="${name}"]`).focus();
+}
+
+function setTile(name, value, note, graph = "") {
+  const tile = document.querySelector(`.tile[data-view="${name}"]`);
+  tile.querySelector("strong").textContent = value;
+  tile.querySelector("small").textContent = note;
+  tile.querySelector("svg").innerHTML = graph;
+  tile.hidden = false;
+}
+
+/* Payloads of the last loadJourneyCards; a failed read is undefined. */
+let journeyData = {};
+
+function renderTiles() {
+  const today = todayLocal();
+  const { weightEntries, weightSummary: weight, exerciseEntries, mealEntries, health } = chartData;
+  const { xp, records, achievements, collectibles, moods, habits } = journeyData;
+  const failed = "Could not load";
+  if (weight) {
+    const imperial = weightImperial(weight.current_lb, weight.current_stone, weight.current_stone_lb, displayUnit);
+    const note = [imperial, weightChange(weight.lost_kg)].filter(Boolean).join(", ");
+    setTile("weight", `${fmt1(weight.current_kg)} kg`, note, miniLine(chronological(weightEntries).slice(-30).map((e) => e.weight_kg)));
+  }
+  setTile("exercise", `${minutesThisWeek(exerciseEntries, today)} min`, "this week", miniBars(dailyTotals(exerciseEntries, "duration_min", today, 7)));
+  const calories = dailyTotals(mealEntries, "calories", today, 7);
+  setTile("meals", `${Math.round(calories[6]).toLocaleString("en-GB")} kcal`, "today", miniBars(calories));
+  // The phone sends steps and sleep, so the last day can be before today.
+  const dayName = (date) => (date === today ? "today" : formatDate(date));
+  const steps = health.steps.at(-1);
+  if (steps) setTile("steps", steps.count.toLocaleString("en-GB"), dayName(steps.date), miniBars(dailyTotals(health.steps, "count", today, 7)));
+  const sleep = health.sleep.at(-1);
+  if (sleep) setTile("sleep", `${Math.floor(sleep.minutes / 60)} h ${Math.round(sleep.minutes % 60)} min`, dayName(sleep.date), miniBars(dailyTotals(health.sleep, "minutes", today, 7)));
+  document.querySelector('.tile[data-view="steps"]').hidden = !steps;
+  document.querySelector('.tile[data-view="sleep"]').hidden = !sleep;
+  const streak = records?.current_streak;
+  setTile("streaks", records ? `${streak} ${streak === 1 ? "day" : "days"}` : "—", records ? "active in a row" : failed);
+  setTile("records", records ? String(records.records.length) : "—", records ? "personal bests" : failed);
+  const won = [...(achievements ?? []), ...(collectibles ?? [])];
+  setTile("awards", achievements && collectibles ? `${won.filter((a) => a.earned).length} of ${won.length}` : "—", achievements && collectibles ? "unlocked" : failed);
+  setTile("level", xp ? `Level ${xp.level}` : "—", xp ? xp.title : failed);
+  const last = moods && habits ? recentCheckins(moods, habits, 1)[0] : null;
+  setTile("checkins", last ? last.label.replace(/^Mood \d: /, "Mood: ") : "—", last ? dayName(last.date) : moods && habits ? "none yet" : failed);
 }
 
 /* ---- activity charts ------------------------------------------------------ */
@@ -1769,6 +1842,15 @@ async function loadJourneyCards(questsPayload, xpPayload) {
   renderCollectibles(collRes);
   renderCheckinHistory(moodRes, habitRes);
   renderRecords(recordsRes);
+  journeyData = {
+    xp: xpPayload,
+    records: recordsRes.value,
+    achievements: achRes.value?.achievements,
+    collectibles: collRes.value?.collectibles,
+    moods: moodRes.value?.entries,
+    habits: habitRes.value?.entries,
+  };
+  renderTiles();
   if (recordsRes.status === "fulfilled") {
     $("topbar-streak").textContent = String(recordsRes.value.current_streak);
   }
@@ -2185,6 +2267,7 @@ async function loadHealth() {
     chartData.health = { steps: [], sleep: [] };
   }
   drawHealthCharts(chartData.health);
+  renderTiles();
 }
 
 function showImportError(text) {
@@ -3486,6 +3569,7 @@ function refreshWeightLabels() {
   renderHistory(chartData.weightEntries);
   if (chartData.rewards) renderRewards(chartData.rewards);
   drawChart(chartData.weightEntries, chartData.weightSummary);
+  renderTiles();
 }
 
 async function saveUnitPreference() {
@@ -3570,6 +3654,14 @@ async function init() {
       window.scrollTo(0, 0);
     });
   }
+  for (const btn of document.querySelectorAll("[data-view]")) btn.addEventListener("click", () => openView(btn.dataset.view));
+  for (const btn of document.querySelectorAll(".view-back")) {
+    btn.addEventListener("click", () => {
+      if (history.state?.view) history.back(); // popstate closes the view
+      else leaveView();
+    });
+  }
+  window.addEventListener("popstate", leaveView);
   $("entry-form").addEventListener("submit", addEntry);
   $("exercise-form").addEventListener("submit", addExercise);
   $("meal-form").addEventListener("submit", addMeal);

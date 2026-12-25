@@ -519,7 +519,57 @@
     return { stone: Math.floor(tenths / 140), lb: (tenths % 140) / 10 };
   }
 
-  const api = { stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState };
+  /* ---- Journey cards (interface redesign) --------------------------------- */
+  /** Totals of `field` for the last `count` days, oldest first; `today` is the
+   * last one. A day without an entry is 0. */
+  function dailyTotals(entries, field, today, count) {
+    const totals = new Map();
+    for (const e of entries) {
+      const date = String(e.date).slice(0, 10);
+      totals.set(date, (totals.get(date) || 0) + e[field]);
+    }
+    const [year, month, day] = today.split("-").map(Number);
+    return Array.from({ length: count }, (_, i) => {
+      const date = new Date(Date.UTC(year, month - 1, day - count + 1 + i)).toISOString().slice(0, 10);
+      return totals.get(date) || 0;
+    });
+  }
+
+  /** Minutes of the entries in the ISO week of `today`. */
+  function minutesThisWeek(entries, today) {
+    const week = exerciseMinutesPerWeek(entries).find((w) => w.weekStart === isoWeekStart(today));
+    return week ? week.minutes : 0;
+  }
+
+  /** Bars for a small card, in a 140 x 44 box. A 0 keeps a thin line. */
+  function miniBars(values) {
+    const max = Math.max(...values) || 1;
+    const slot = 140 / values.length;
+    return values.map((v, i) => {
+      const height = Math.max(2, Math.round((v / max) * 44));
+      return `<rect x="${(i * slot + slot * 0.15).toFixed(1)}" y="${44 - height}" width="${(slot * 0.7).toFixed(1)}" height="${height}" rx="3"/>`;
+    }).join("");
+  }
+
+  /** A trend line for a small card, in the same box. One value is a flat line. */
+  function miniLine(values) {
+    if (!values.length) return "";
+    const points = values.length === 1 ? [values[0], values[0]] : values;
+    const min = Math.min(...points);
+    const span = Math.max(...points) - min;
+    const at = (v, i) => `${((i / (points.length - 1)) * 134 + 3).toFixed(1)},${span ? (40 - ((v - min) / span) * 36).toFixed(1) : "22.0"}`;
+    return `<polyline points="${points.map(at).join(" ")}"/>`;
+  }
+
+  /** The line below the current weight: the change since the start. */
+  function weightChange(lostKg) {
+    if (lostKg == null) return "";
+    const kg = fmt1(Math.abs(lostKg));
+    if (kg === "0.0") return "same as at the start";
+    return lostKg > 0 ? `${kg} kg lost` : `${kg} kg above the start`;
+  }
+
+  const api = { dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
