@@ -74,6 +74,7 @@ test("questReward joins the quests of one refresh into one reward", () => {
 test("the last quest of the day gives a Great Day, but not after a skip", () => {
   const before = [quest(1, "done"), quest(2, "done"), quest(3, "open")];
   assert.equal(questReward(before, [quest(1, "done"), quest(2, "done"), quest(3, "done")]).greatDay, true);
+  assert.equal(questReward(before, [quest(1, "done"), quest(2, "done"), quest(3, "done")]).xp, 60);
   assert.equal(questReward(before, [quest(1, "done"), quest(2, "skipped"), quest(3, "done")]).greatDay, false);
 });
 

@@ -78,17 +78,21 @@ async function flushCelebrationQueue() {
   try {
     while (celebrationQueue.length) {
       celebrationQueue = enqueueCelebrations(celebrationQueue);
+      if (celebrationQueue.length && !fillsScreen(celebrationQueue[0])) releaseChest();
       await showCelebration(celebrationQueue.shift());
     }
   } finally {
+    releaseChest();
     celebrationProcessing = false;
   }
 }
 
 const wait = (ms = 3000) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const fillsScreen = (ev) => ev.type === "quest_done" || ev.type === "level_up";
+
 async function showCelebration(ev) {
-  if (ev.type === "quest_done" || ev.type === "level_up") {
+  if (fillsScreen(ev)) {
     return showReward(rewardScreen(ev, journeyData.records?.current_streak));
   }
   const show = {
@@ -227,6 +231,7 @@ function showAuthScreen() {
  * between two accounts. */
 function forgetProgress() {
   celebrationQueue = [];
+  chestWaits = false;
   prevEarned = prevWorldStage = prevLevel = pendingLevelUp = null;
   prevQuestStatus = prevAchievementKeys = prevCollectibleKeys = null;
 }
@@ -2532,9 +2537,10 @@ function renderQuests(data) {
     }
     list.append(row);
   }
-  renderPath(data.quests);
   const reward = questReward(prevQuestStatus, data.quests);
   if (reward) enqueueCelebrationEvents([reward]);
+  if (reward?.greatDay) chestWaits = true;
+  renderPath(data.quests);
   prevQuestStatus = data.quests.map((q) => ({ id: q.id, status: q.status }));
 }
 
@@ -2748,13 +2754,28 @@ const PATH_CHEST = [262, 216];
 const SVG_NS = "http://www.w3.org/2000/svg";
 let selectedQuestId = null;
 
+let pathQuests = [];
+// True from the last quest of the day until its full-screen rewards are
+// closed, so that the user sees the lid lift.
+let chestWaits = false;
+
+function drawChest() {
+  const chest = $("path-chest");
+  chest.dataset.state = pathState(pathQuests).chestOpen && !chestWaits ? "open" : "locked";
+  chest.setAttribute("aria-label", `Great Day chest, ${chest.dataset.state}`);
+}
+
+function releaseChest() {
+  chestWaits = false;
+  drawChest();
+}
+
 function renderPath(quests) {
+  pathQuests = quests;
   const state = pathState(quests);
   const focused = document.activeElement?.closest?.("#path-stops .path-stop")?.dataset.stop;
   $("path-stops").replaceChildren(...quests.map((q, i) => buildPathStop(q, PATH_STOPS[i], i === state.next)));
-  const chest = $("path-chest");
-  chest.dataset.state = state.chestOpen ? "open" : "locked";
-  chest.setAttribute("aria-label", `Great Day chest, ${chest.dataset.state}`);
+  drawChest();
   const [x, y] = state.next === null ? PATH_CHEST : PATH_STOPS[state.next];
   $("path-fox").style.transform = `translate(${x + (x > 200 ? -84 : 42)}px, ${y - 60}px)`;
   $("path-say").textContent = state.say;
@@ -2803,7 +2824,13 @@ function onPathStop(stop) {
   if (!stop) return selectQuest(null);
   if (stop.dataset.stop === "chest") {
     selectQuest(null);
-    $("path-say").textContent = stop.dataset.state === "open" ? "Great Day! See you tomorrow." : "Finish every quest to open the chest.";
+    if (stop.dataset.state !== "open") {
+      $("path-say").textContent = "Finish every quest to open the chest.";
+      return;
+    }
+    // The open chest shows the Great Day again: every quest counts as new.
+    const reward = questReward(pathQuests.map((q) => ({ id: q.id, status: "open" })), pathQuests);
+    void showReward(rewardScreen(reward, journeyData.records?.current_streak));
     return;
   }
   $("quests-error").hidden = true;

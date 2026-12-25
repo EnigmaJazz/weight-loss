@@ -1126,6 +1126,27 @@ printf '%s' "$RM" | grep -Eq '^Level 4! Your title is Trailblazer\.\|0$' && step
 playwright-cli run-code "async page => await page.emulateMedia({ reducedMotion: 'no-preference' })" >/dev/null 2>&1
 playwright-cli unroute "**/api/xp" >/dev/null 2>&1; playwright-cli unroute "**/api/achievements" >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
+
+# ---- 5.21 Great Day chest: the lid lifts after the reward is closed --------
+
+echo "-- Great Day chest (mocked quests)"
+chest_quests() { echo '{"date":"'"$TEST_DATE"'","quests":['"$(for i in 1 2 3; do printf '%s{"id":%s,"key":"log_meal","domain":"nutrition","title":"Quest %s","description":"d","xp_value":20,"status":"%s","difficulty":"small","source":"rules"}' "$([ $i -gt 1 ] && echo ,)" "$i" "$i" "$([ $i -lt 3 ] && echo done || echo "$1")"; done)"'],"history":[],"levels":{}}'; }
+chest_state() { playwright-cli --raw eval "document.querySelector('#path-chest').dataset.state + '|' + document.querySelector('#reward').open" 2>&1 | tr -d '"'; }
+playwright-cli route "**/api/quests" --body="$(chest_quests open)" --content-type=application/json >/dev/null 2>&1
+playwright-cli reload >/dev/null 2>&1; sleep 1
+CHEST="$(chest_state)"
+playwright-cli route "**/api/quests" --body="$(chest_quests done)" --content-type=application/json >/dev/null 2>&1
+playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
+CHEST="$CHEST $(chest_state)"
+close_rewards; sleep 1
+CHEST="$CHEST $REWARDS$(chest_state)"
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/chest-open.png" >/dev/null 2>&1
+playwright-cli --raw eval "onPathStop(document.querySelector('#path-chest'))" >/dev/null 2>&1
+CHEST="$CHEST $(playwright-cli --raw eval "document.querySelector('#reward-stats').textContent" 2>&1 | tr -d '"' | cut -c1-23)"
+close_rewards
+[ "$CHEST|$REWARDS" = "locked|false locked|true Great Day!|open|false Quest XP+60Quests3 of 3|Great Day!|" ] && step_ok "the chest opens after the Great Day reward, and a tap shows it again" || step_fail "the chest opens after the Great Day reward, and a tap shows it again (got '$CHEST|$REWARDS')"
+playwright-cli unroute "**/api/quests" >/dev/null 2>&1
+playwright-cli reload >/dev/null 2>&1; sleep 1
 # ---- 5.25 weight-display radio toggle (auto-save, no Save button) -----------
 
 echo "-- weight-display radio toggle"
