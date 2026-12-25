@@ -197,6 +197,9 @@ function setAuthMode(mode) {
   $("auth-email").hidden = !signup;
   $("auth-email-label").hidden = !signup;
   $("auth-email").required = signup;
+  $("auth-invite").hidden = !signup;
+  $("auth-invite-label").hidden = !signup;
+  $("auth-invite").required = signup;
 }
 
 function showAuthForm() {
@@ -259,6 +262,7 @@ async function submitAuth(ev) {
       return;
     }
     body.email = email;
+    body.invite_code = $("auth-invite").value.trim();
   }
   const endpoint = authMode === "signup" ? "/api/auth/register" : "/api/auth/login";
   try {

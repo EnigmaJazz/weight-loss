@@ -16,6 +16,8 @@ from constants import (
     INDEX_HTML_PATH,
     STATIC_DIR,
     SW_PATH,
+    THROTTLE_FREE_PER_ACCOUNT,
+    THROTTLE_FREE_PER_ADDRESS,
     VAPID_KEYS_PATH,
     get_logger,
 )
@@ -23,6 +25,7 @@ from database import Database
 from notifications import load_or_generate_vapid
 from routes import router
 from scheduler import scheduler_loop
+from throttle import Throttle
 
 logger = get_logger("main")
 
@@ -80,6 +83,8 @@ def init_app_state(
     app.state.vapid = vapid
     app.state.vapid_public_key = public_key
     app.state.scheduler_task = None
+    app.state.account_throttle = Throttle(THROTTLE_FREE_PER_ACCOUNT)
+    app.state.address_throttle = Throttle(THROTTLE_FREE_PER_ADDRESS)
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.
     app.state.index_html = _stamped_index_html()

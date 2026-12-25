@@ -19,6 +19,7 @@ project-specific.
 - `routes.py` — all `/api/*` endpoints, request-body validation, serialization, `require_user` session dependency
 - `auth.py` — pure password (scrypt) + session/reset token helpers, no I/O
 - `database.py` — SQLite schema, `Database` class (single connection + lock), row → dataclass mapping, `run_db` thread helper, `_local_now` wall-clock timestamps, `active_rewards` reconciliation
+- `throttle.py` — attempt limiter for login, registration and password reset (`Throttle`)
 - `units.py` — pure conversions: `kg_to_lb`, `kg_to_stone`, `calculate_bmi`, `weight_display` (returns raw values; rounding for display is the SPA's job)
 - `rewards.py` — checkpoint rewards: `CHECKPOINTS` (10/25/50/75/100), `checkpoint_thresholds`, `active_checkpoints`, `next_checkpoint`, `progress_to_next_checkpoint`, `reward_state`, `compute_baseline`/`compute_current`/`compute_lost`, `remaining_to_target`
 - `quests.py` — daily quest generation/replacement/completion (`generate_quests`, `mark_done`)

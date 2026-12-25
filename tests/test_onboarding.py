@@ -16,7 +16,7 @@ import sqlite3
 from fastapi import FastAPI
 
 import database as database_module
-from tests.conftest import auth_user_id
+from tests.conftest import INVITE_CODE, auth_user_id
 
 
 def _payload(**overrides: Any) -> dict[str, Any]:
@@ -71,6 +71,7 @@ async def test_onboarding_requires_auth(client, app):
             "username": "alice",
             "password": "password123",
             "email": "alice@example.com",
+            "invite_code": INVITE_CODE,
         },
     )
     assert resp.status_code == 201
@@ -330,6 +331,7 @@ async def test_onboarding_mid_tx_failure_rolls_back(app, monkeypatch):
                 "username": "tester",
                 "password": "password123",
                 "email": "tester@example.com",
+                "invite_code": INVITE_CODE,
             },
         )
         assert resp.status_code == 201, resp.text

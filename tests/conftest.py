@@ -10,6 +10,9 @@ from typing import Iterable, Optional
 # .env (dotenv does not override an already-set env var), keeping the harness
 # deterministic.
 os.environ["WEIGHT_LOSS_COOKIE_SECURE"] = ""
+# Registration needs the invite code; the live code in .env must not matter here.
+INVITE_CODE = "test-invite"
+os.environ["WEIGHT_LOSS_INVITE_CODE"] = INVITE_CODE
 
 from datetime import date, timedelta
 
@@ -60,6 +63,7 @@ async def auth_client(app):
                 "username": AUTH_USERNAME,
                 "password": DEFAULT_PASSWORD,
                 "email": f"{AUTH_USERNAME}@example.com",
+                "invite_code": INVITE_CODE,
             },
         )
         assert resp.status_code == 201, resp.text
@@ -80,6 +84,7 @@ async def onboarded_client(app):
                 "username": ONBOARDED_USERNAME,
                 "password": DEFAULT_PASSWORD,
                 "email": f"{ONBOARDED_USERNAME}@example.com",
+                "invite_code": INVITE_CODE,
             },
         )
         assert resp.status_code == 201, resp.text
@@ -133,6 +138,7 @@ async def register_user(
             "username": username,
             "password": password,
             "email": f"{username}@example.com",
+            "invite_code": INVITE_CODE,
         },
     )
     assert resp.status_code == 201, resp.text

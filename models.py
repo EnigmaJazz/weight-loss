@@ -424,3 +424,14 @@ class ActiveWeek:
 
     week_start: str
     active_days: int
+
+
+# ---- public access ----
+
+
+@dataclass
+class Attempts:
+    """The attempts of one limiter key and the time of the last one."""
+
+    count: int
+    last: float
