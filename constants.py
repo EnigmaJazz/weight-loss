@@ -457,6 +457,31 @@ THROTTLE_MAX_WAIT_S = 15 * 60
 THROTTLE_FORGET_S = 24 * 60 * 60
 THROTTLE_MAX_KEYS = 10_000
 
+# ---- natural-language logging (R5, nl_log.py) ----
+
+# The base address of an OpenAI-compatible server, for example
+# http://127.0.0.1:18600/v1. It receives the text of every user, so it must be
+# on this computer. Without an address the feature is off.
+AI_URL = os.environ.get("WEIGHT_LOSS_AI_URL", "").strip().rstrip("/")
+
+NL_MAX_TEXT = 300
+NL_MAX_ENTRIES = 8
+NL_MAX_TOKENS = 1200  # enough for NL_MAX_ENTRIES entries
+NL_TIMEOUT_S = 20.0  # includes the wait for the requests of other users
+NL_REQUESTS_PER_HOUR = 30  # per user
+NL_MAX_MINUTES = 24 * 60
+NL_MAX_KCAL = 10_000
+NL_MIN_WEIGHT_KG = 20.0
+NL_MAX_WEIGHT_KG = 400.0
+# A proposed habit needs one of these in the text: the model adds habits.
+NL_HABIT_WORDS: dict[str, str] = {
+    "water": r"water|hydrat",
+    "fruit_veg": r"fruit|veg|salad|apple|banana|berr(y|ies)|five a day|5 a day",
+    "home_cooked": r"cook|home[- ]?made|made",
+    "sleep_routine": r"sleep|slept|\bbed",
+}
+MEAL_DESCRIPTION_MAX = NL_MAX_TEXT
+
 # ---- email password reset (password-reset) ----
 
 # One-time reset token: random urlsafe secret; only its SHA-256 hash is stored.

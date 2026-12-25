@@ -1,4 +1,7 @@
-"""Pure attempt limiter for the login page — no I/O; the caller passes the time.
+"""Pure request limiters — no I/O; the caller passes the time.
+
+``RateLimit`` allows a number of requests in a moving window. ``Throttle`` is
+the attempt limiter for the login page.
 
 After ``free`` attempts a key must wait, and each further attempt doubles the
 wait up to THROTTLE_MAX_WAIT_S. An attempt counts before its result is known,
@@ -8,6 +11,7 @@ The state is in memory: a restart clears it.
 
 from hashlib import sha256
 from ipaddress import IPv6Address, ip_address
+from math import ceil
 
 from constants import (
     THROTTLE_FIRST_WAIT_S,
@@ -34,6 +38,26 @@ def account_key(kind: str, name: str) -> str:
     """The limiter key of an account name. The digest keeps every key short,
     because a stranger can send a name of any length."""
     return f"{kind}:{sha256(name.encode()).hexdigest()}"
+
+
+class RateLimit:
+    """At most ``most`` requests per user in any ``window_s`` seconds. The state
+    is in memory and holds one short list for each user."""
+
+    def __init__(self, most: int, window_s: float) -> None:
+        self._most = most
+        self._window_s = window_s
+        self._times: dict[int, list[float]] = {}
+
+    def take(self, user_id: int, now: float) -> int:
+        """Count one request and return 0, or return the seconds left to wait.
+        A refused request does not count."""
+        times = [t for t in self._times.get(user_id, []) if now - t < self._window_s]
+        self._times[user_id] = times
+        if len(times) >= self._most:
+            return ceil(times[0] + self._window_s - now)
+        times.append(now)
+        return 0
 
 
 class Throttle:

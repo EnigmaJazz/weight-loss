@@ -1,7 +1,7 @@
 ---
 date: 2026-12-25
 topic: r5-natural-language-logging
-status: waits for owner approval (D1-D4)
+status: approved 2026-12-25 (all recommendations, D1-D4)
 ---
 
 # R5 Natural-language logging: plan

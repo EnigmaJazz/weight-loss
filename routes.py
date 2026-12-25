@@ -1,6 +1,7 @@
 """HTTP API routes for the weight-loss tracker."""
 
 import asyncio
+import asyncio
 import hmac
 import json
 import re
@@ -16,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from py_vapid import Vapid
 
+import ai_client
 import mailer
 from auth import (
     generate_import_key,
@@ -39,6 +41,9 @@ from constants import (
     IMPORT_CHART_DAYS,
     IMPORT_MAX_BODY_BYTES,
     INVITE_CODE,
+    MEAL_DESCRIPTION_MAX,
+    NL_MAX_TEXT,
+    NL_TIMEOUT_S,
     NOTIFICATION_TYPES,
     PRIMARY_GOALS,
     PUBLIC_URL,
@@ -80,6 +85,7 @@ import achievements
 import collectibles
 import health_import
 import momentum
+import nl_log
 import notifications
 import quests
 import recommend
@@ -373,6 +379,7 @@ class MealIn(BaseModel):
     date: str
     time: Optional[str] = None
     calories: float = Field(gt=0)
+    description: Optional[str] = None
 
     @field_validator("date")
     @classmethod
@@ -383,6 +390,25 @@ class MealIn(BaseModel):
     @classmethod
     def validate_time(cls, value: Optional[str]) -> Optional[str]:
         return _valid_activity_time(value)
+
+
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        if len(value) > MEAL_DESCRIPTION_MAX:
+            raise ValueError(
+                f"description must be at most {MEAL_DESCRIPTION_MAX} characters"
+            )
+        return value or None
+
+
+class ParseIn(BaseModel):
+    """One sentence for natural-language logging."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    text: str = Field(min_length=1, max_length=NL_MAX_TEXT)
 
 
 class MoodIn(BaseModel):
@@ -723,6 +749,7 @@ def _meal_dict(entry: MealEntry) -> dict[str, Any]:
         "date": entry.date,
         "time": entry.time,
         "calories": entry.calories,
+        "description": entry.description,
         "created_at": entry.created_at,
     }
 
@@ -1237,7 +1264,12 @@ async def add_meal(
     db: Database = Depends(get_db),
 ) -> dict[str, Any]:
     entry = await run_db(
-        db.insert_meal, user.id, payload.date, payload.calories, payload.time
+        db.insert_meal,
+        user.id,
+        payload.date,
+        payload.calories,
+        payload.time,
+        payload.description,
     )
     logger.info("logged meal for user %s", user.username)
     return _meal_dict(entry)
@@ -1259,6 +1291,9 @@ async def edit_meal(
         payload.date,
         payload.time,
         payload.calories,
+        payload.description,
+        # A client that does not send the field does not erase it.
+        "description" not in payload.model_fields_set,
     )
     if entry is None:
         raise HTTPException(status_code=404, detail="entry not found")
@@ -1278,6 +1313,42 @@ async def delete_meal(
     if not deleted:
         raise HTTPException(status_code=404, detail="entry not found")
     return {"deleted": True}
+
+
+# ---- natural-language logging (R5) ------------------------------------------
+
+
+@router.get("/api/log/parse")
+async def get_parse_state(
+    request: Request, _user: User = Depends(require_user)
+) -> dict[str, bool]:
+    """Whether the server has a model, so the app can hide the feature."""
+    return {"enabled": bool(request.app.state.ai_url)}
+
+
+@router.post("/api/log/parse")
+async def parse_log(
+    payload: ParseIn, request: Request, user: User = Depends(require_user)
+) -> dict[str, Any]:
+    """Propose entries for one sentence. This stores nothing, and the sentence
+    must never reach the log."""
+    state = request.app.state
+    if not state.ai_url:
+        raise HTTPException(status_code=503, detail="not available")
+    _refuse_wait(state.parse_limit.take(user.id, time.monotonic()))
+    try:
+        # One request at a time: other programs share the model. The time limit
+        # includes the wait for the lock.
+        async with asyncio.timeout(NL_TIMEOUT_S), state.ai_lock:
+            answer = await ai_client.complete(
+                state.ai_url, nl_log.build_request(payload.text)
+            )
+        entries = nl_log.read_answer(answer, payload.text, date.today())
+    except (ai_client.ModelError, TimeoutError, ValueError) as exc:
+        reason = str(exc) if isinstance(exc, ai_client.ModelError) else type(exc).__name__
+        logger.warning("the language model gave no entries: %s", reason)
+        raise HTTPException(status_code=503, detail="not available") from exc
+    return {"entries": [asdict(entry) for entry in entries]}
 
 
 # ---- mood and habit logging (r1-quests-xp S3a) -------------------------------
