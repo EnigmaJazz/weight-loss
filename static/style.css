@@ -641,14 +641,19 @@ main {
 .path-tick circle { fill: var(--accent); stroke: white; stroke-width: 3; }
 .path-tick path { fill: none; stroke: white; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 
+/* The lid hides the gold until it lifts. */
+.chest-inside { fill: color-mix(in srgb, var(--island-trunk-shade) 45%, black); }
+.chest-gold { fill: var(--gold); stroke: var(--gold-deep); stroke-width: 2; }
+.chest-top { transition: transform 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+[data-state="open"] > .chest-top { transform: translate(0, -25px) rotate(-7deg); }
 .chest-body { fill: var(--island-rock); }
 .chest-lid,
 .chest-lock { fill: var(--island-rock-light); }
 .chest-band { fill: var(--muted); }
 [data-state="open"] > .chest-body { fill: var(--island-trunk-shade); }
-[data-state="open"] > .chest-lid { fill: var(--island-trunk); }
-[data-state="open"] > .chest-band,
-[data-state="open"] > .chest-lock { fill: var(--gold); }
+[data-state="open"] .chest-lid { fill: var(--island-trunk); }
+[data-state="open"] .chest-band,
+[data-state="open"] .chest-lock { fill: var(--gold); }
 
 #path-fox { pointer-events: none; transition: transform 0.9s cubic-bezier(0.45, 0, 0.4, 1); }
 .path-fox-body { transform-box: fill-box; transform-origin: 50% 100%; animation: path-bob 1.6s ease-in-out infinite; }
@@ -1924,6 +1929,7 @@ a:focus-visible,
   [data-streak-active="true"] .flame {
     animation: none !important;
   }
+  .chest-top { transition: none !important; }
   /* S6: the reward screen stays static (reduced motion) */
   #reward[open],
   .reward-fox { animation: none !important; }

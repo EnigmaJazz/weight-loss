@@ -412,18 +412,20 @@
     return (current ?? []).filter((key) => !prev.has(key));
   }
   /** One reward for every quest that one refresh completed, or null when there
-   * is none. The last quest of the day makes it the Great Day reward. */
+   * is none. The last quest of the day makes it the Great Day reward, which
+   * counts the XP of every quest of the day. */
   function questReward(previous, current) {
     const done = new Set(questStatusChanged(previous, current).map((d) => d.questId));
     if (done.size === 0) return null;
-    const quests = current.filter((q) => done.has(q.id));
+    const greatDay = pathState(current).chestOpen;
+    const quests = greatDay ? current : current.filter((q) => done.has(q.id));
     return {
       type: "quest_done",
       titles: quests.map((q) => q.title),
       xp: quests.reduce((sum, q) => sum + q.xp_value, 0),
       done: current.filter((q) => q.status === "done").length,
       total: current.length,
-      greatDay: pathState(current).chestOpen,
+      greatDay,
     };
   }
   /** What the full-screen reward shows for a finished quest or a new level.
@@ -437,7 +439,7 @@
         stats: [["Total XP", ev.totalXp.toLocaleString("en-GB")], ["XP to next level", (ev.nextLevelAt - ev.totalXp).toLocaleString("en-GB")]],
       };
     }
-    const stats = [["XP earned", `+${ev.xp}`]];
+    const stats = [[ev.greatDay ? "Quest XP" : "XP earned", `+${ev.xp}`]];
     if (ev.greatDay) stats.push(["Quests", `${ev.done} of ${ev.total}`]);
     if (streak != null) stats.push(["Day streak", String(streak)]);
     if (ev.greatDay) return { tone: "gold", title: "Great Day!", text: "You completed every quest today.", stats };
