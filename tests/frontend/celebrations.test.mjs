@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import format from "../../static/format.js";
 
-const { questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations } = format;
+const { questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations } = format;
 const qs = (prev, cur) => questStatusChanged(prev, cur);
 
 test("questStatusChanged suppresses first render, unknown ids, non-done, failed reads", () => {
@@ -38,25 +38,54 @@ test("collectibleKeysetDiff emits newly earned keys only, in current order", () 
   assert.deepEqual(collectibleKeysetDiff(["consistency"], ["consistency", "getting_started", "explorer"]), ["getting_started", "explorer"]);
 });
 
-test("enqueueCelebrations orders level > achievement > weekly/collectible > quest", () => {
+test("enqueueCelebrations orders quest > level > achievement > weekly/collectible", () => {
   assert.deepEqual(enqueueCelebrations([
-    { type: "quest_delight", questId: 1 }, { type: "weekly_met", goal: "quests" }, { type: "achievement", key: "moving_forward", title: "Moving Forward" }, { type: "level_up", from: 1, to: 2, title: "Sprout" }, { type: "collectible_first_earn", keys: ["consistency"] },
-  ]).map((ev) => ev.type), ["level_up", "achievement", "weekly_met", "collectible_first_earn", "quest_delight"]);
+    { type: "quest_done", questId: 1 }, { type: "weekly_met", goal: "quests" }, { type: "achievement", key: "moving_forward", title: "Moving Forward" }, { type: "level_up", from: 1, to: 2, title: "Sprout" }, { type: "collectible_first_earn", keys: ["consistency"] },
+  ]).map((ev) => ev.type), ["quest_done", "level_up", "achievement", "weekly_met", "collectible_first_earn"]);
 });
 
 test("enqueueCelebrations stays stable within a tier, suppresses unknown/null, pure", () => {
-  const input = [{ type: "collectible_first_earn", keys: ["a"] }, { type: "weekly_met", goal: "quests" }, { type: "quest_delight", questId: 2 }, { type: "mystery", payload: 1 }, { type: "quest_delight", questId: 1 }, { type: null }];
+  const input = [{ type: "collectible_first_earn", keys: ["a"] }, { type: "weekly_met", goal: "quests" }, { type: "quest_done", questId: 2 }, { type: "mystery", payload: 1 }, { type: "quest_done", questId: 1 }, { type: null }];
   const ordered = enqueueCelebrations(input);
-  assert.deepEqual(ordered.map((ev) => ev.type), ["collectible_first_earn", "weekly_met", "quest_delight", "quest_delight"]);
-  assert.deepEqual(ordered.slice(2).map((ev) => ev.questId), [2, 1]);
-  assert.deepEqual(input.map((ev) => ev.type), ["collectible_first_earn", "weekly_met", "quest_delight", "mystery", "quest_delight", null]);
+  assert.deepEqual(ordered.map((ev) => ev.type), ["quest_done", "quest_done", "collectible_first_earn", "weekly_met"]);
+  assert.deepEqual(ordered.slice(0, 2).map((ev) => ev.questId), [2, 1]);
+  assert.deepEqual(input.map((ev) => ev.type), ["collectible_first_earn", "weekly_met", "quest_done", "mystery", "quest_done", null]);
 });
 
 test("celebration events are plain serializable data (R17 static outcomes)", () => {
   for (const ev of enqueueCelebrations([
-    { type: "level_up", from: 1, to: 2, title: "Sprout" }, { type: "achievement", key: "moving_forward", title: "Moving Forward" }, { type: "weekly_met", goal: "quests" }, { type: "collectible_first_earn", keys: ["consistency"], titles: ["Consistency"] }, { type: "quest_delight", questId: 1 },
+    { type: "level_up", from: 1, to: 2, title: "Sprout" }, { type: "achievement", key: "moving_forward", title: "Moving Forward" }, { type: "weekly_met", goal: "quests" }, { type: "collectible_first_earn", keys: ["consistency"], titles: ["Consistency"] }, { type: "quest_done", questId: 1 },
   ])) {
     assert.deepEqual(ev, JSON.parse(JSON.stringify(ev)));
     assert.equal(Object.prototype.hasOwnProperty.call(ev, "animation"), false);
   }
+});
+
+const quest = (id, status, title = `Quest ${id}`) => ({ id, status, title, xp_value: id * 10 });
+
+test("questReward joins the quests of one refresh into one reward", () => {
+  const before = [quest(1, "open"), quest(2, "open"), quest(3, "open")];
+  assert.equal(questReward(null, before), null);
+  assert.equal(questReward(before, before), null);
+  assert.deepEqual(questReward(before, [quest(1, "done"), quest(2, "done"), quest(3, "open")]),
+    { type: "quest_done", titles: ["Quest 1", "Quest 2"], xp: 30, done: 2, total: 3, greatDay: false });
+});
+
+test("the last quest of the day gives a Great Day, but not after a skip", () => {
+  const before = [quest(1, "done"), quest(2, "done"), quest(3, "open")];
+  assert.equal(questReward(before, [quest(1, "done"), quest(2, "done"), quest(3, "done")]).greatDay, true);
+  assert.equal(questReward(before, [quest(1, "done"), quest(2, "skipped"), quest(3, "done")]).greatDay, false);
+});
+
+test("rewardScreen names the quest, the Great Day and the new level", () => {
+  const one = { type: "quest_done", titles: ["Check in"], xp: 10, done: 1, total: 3, greatDay: false };
+  assert.deepEqual(rewardScreen(one, 4),
+    { tone: "accent", title: "Quest complete!", text: "Check in", stats: [["XP earned", "+10"], ["Day streak", "4"]] });
+  assert.deepEqual(rewardScreen(one, undefined).stats, [["XP earned", "+10"]]);
+  assert.equal(rewardScreen({ ...one, titles: ["A", "B"] }, 1).title, "2 quests complete!");
+  const great = rewardScreen({ ...one, done: 3, greatDay: true }, 4);
+  assert.equal(great.title, "Great Day!");
+  assert.deepEqual(great.stats[1], ["Quests", "3 of 3"]);
+  assert.deepEqual(rewardScreen({ type: "level_up", from: 2, to: 3, title: "Trailblazer", totalXp: 1300, nextLevelAt: 1450 }, 4),
+    { tone: "gold", title: "Level 3!", text: "Your title is Trailblazer.", stats: [["Total XP", "1,300"], ["XP to next level", "150"]] });
 });

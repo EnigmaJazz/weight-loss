@@ -196,7 +196,19 @@ TODAY_FIT="$(playwright-cli --raw eval "(() => { const map = document.querySelec
 assert_find "add button visible" "Add an entry"
 
 # The "+" sheet opens the full-screen steps for one kind of entry.
+# Close every full-screen reward. Sets REWARDS to the titles, in order.
+close_rewards() {
+  REWARDS=""
+  local title
+  for _ in 1 2 3 4; do
+    title="$(playwright-cli --raw eval "document.querySelector('#reward').open ? document.querySelector('#reward-title').textContent : ''" 2>&1 | tr -d '"')"
+    [ -z "$title" ] && break
+    REWARDS="$REWARDS$title|"
+    playwright-cli click "#reward-next" >/dev/null 2>&1
+  done
+}
 open_log() {
+  close_rewards
   playwright-cli click "#add-btn" >/dev/null 2>&1
   playwright-cli click "[data-add=$1]" >/dev/null 2>&1
   sleep 1
@@ -352,6 +364,7 @@ playwright-cli fill "#entry-date" "$TEST_DATE" >/dev/null 2>&1
 playwright-cli fill "#entry-weight" "$TEST_WEIGHT" >/dev/null 2>&1
 playwright-cli click "#entry-form button[type=submit]" >/dev/null 2>&1
 sleep 1
+close_rewards
 
 # The weight history list lives on the Journey tab (the longitudinal view);
 # switch to it before asserting, then back to Today for the summary assertion.
@@ -374,6 +387,7 @@ playwright-cli fill "#entry-stone" "12" >/dev/null 2>&1
 playwright-cli fill "#entry-lb" "4" >/dev/null 2>&1
 playwright-cli click "#entry-form button[type=submit]" >/dev/null 2>&1
 sleep 1
+close_rewards
 
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
 playwright-cli click "[data-view=weight]" >/dev/null 2>&1
@@ -607,6 +621,12 @@ if [ "$MOOD_QUEST_ID" != "none" ]; then
   else
     step_fail "mood check-in auto-completes mood_checkin (status '$MOOD_ROW_STATUS', chip $CHIP_PRE_MOOD + $MOOD_XP = $((CHIP_PRE_MOOD + MOOD_XP)), got $CHIP_POST_MOOD)"
   fi
+  REWARD_SCREEN="$(playwright-cli --raw eval "(() => { const r = document.querySelector('#reward').getBoundingClientRect(); return [r.width === innerWidth && r.height === innerHeight, document.activeElement.id, document.querySelector('#reward-stats').textContent].join('|'); })()" 2>&1 | tr -d '"')"
+  close_rewards
+  case "$REWARD_SCREEN|$REWARDS" in
+    "true|reward-next|XP earned+$MOOD_XP"*"|Quest complete!|"|"true|reward-next|XP earned+$MOOD_XP"*"|Great Day!|") step_ok "a finished quest fills the screen with its reward ($REWARD_SCREEN)" ;;
+    *) step_fail "a finished quest fills the screen with its reward (got '$REWARD_SCREEN|$REWARDS')" ;;
+  esac
 else
   step_fail "mood_checkin quest is assigned today (rotation invariant)"
 fi
@@ -626,6 +646,7 @@ if [ "$HABIT_QUEST_ID" != "none" ]; then
   else
     step_fail "habit quick-log auto-completes habit_checkin (status '$HABIT_ROW_STATUS', chip $CHIP_PRE_HABIT + $HABIT_XP = $((CHIP_PRE_HABIT + HABIT_XP)), got $CHIP_POST_HABIT)"
   fi
+  close_rewards
 else
   step_ok "habit_checkin not assigned today — habit quick-log pin skipped (rotation)"
 fi
@@ -751,6 +772,7 @@ if [ "$OPEN_AFTER_COMPLETE" = "$((OPEN_BEFORE_COMPLETE - 1))" ] && [ "$CHIP_AFTE
 else
   step_fail "complete refreshes the row to done and adds XP to the chip (open $OPEN_BEFORE_COMPLETE -> $OPEN_AFTER_COMPLETE, chip $CHIP_BEFORE + $ROW_XP = $EXPECTED_CHIP, got $CHIP_AFTER)"
 fi
+close_rewards
 fi
 
 # ---- 5.17 journey progress cards: XP / momentum / quest history (S4b) ----
@@ -1056,13 +1078,13 @@ WORLD_TOP="$(playwright-cli --raw eval "(() => { const plants = [...document.que
 [ "$WORLD_TOP" = "5|16|2|true" ] && step_ok "top island stage shows all 16 plants, 2 earned, with the fox" || step_fail "top island stage shows all 16 plants, 2 earned, with the fox (got '$WORLD_TOP')"
 playwright-cli unroute "**/api/xp" >/dev/null 2>&1
 playwright-cli unroute "**/api/collectibles" >/dev/null 2>&1
-# Drop the mocked level 50 from page state: the level-up banner below compares
+# Drop the mocked level 50 from page state: the level reward below compares
 # against the last level the page saw.
 playwright-cli reload >/dev/null 2>&1
 sleep 1
 
-# ---- 5.20 celebration queue (S6): level-up banner -> achievement toast in
-# R18 order, once each, no reload replay; reduced-motion shows the banner
+# ---- 5.20 celebration queue (S6): level-up reward -> achievement toast in
+# R18 order, once each, no reload replay; reduced-motion shows the reward
 # statically with zero confetti (R17). One poll loop proves the handoff.
 echo "-- celebration queue (mocked level crossing)"; mkdir -p artifacts/r2-completion-s6
 XP_MOCK='{"level":3,"title":"Trailblazer","total_xp":300,"xp_into_next":50,"next_level_at":450,"recent_completions":[]}'
@@ -1075,30 +1097,32 @@ playwright-cli click "[data-tab=today]" >/dev/null 2>&1; sleep 1
 # an open quest) when one exists; fall back to a plain loadData refresh when
 # the check-in/quest sections already completed every row (rotation-dependent
 # — streak_alive auto-completes from the wizard entry, mood/habit from the
-# check-in card) — the banner fires from the mocked level diff either way.
+# check-in card) — the reward shows from the mocked level diff either way.
 playwright-cli --raw eval "(async () => { const row = document.querySelector('#quests-card .quest-row[data-status=\"open\"]'); if (row) { await mutateQuest(Number(row.dataset.questId), 'complete'); } else { await loadData(); } })()" >/dev/null 2>&1
-S6_BANNER=""; S6_TOAST=""
-for i in 1 2 3 4 5 6 7 8 9 10; do
+sleep 1
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/reward-light.png" >/dev/null 2>&1
+S6_WAIT="$(playwright-cli --raw eval "document.querySelector('.toast.is-visible')?.textContent.trim() ?? ''" 2>&1 | tr -d '"')"
+close_rewards; S6_TOAST=""
+for i in 1 2 3 4 5; do
+  S6_TOAST="$(playwright-cli --raw eval "document.querySelector('.toast.is-visible')?.textContent.trim() ?? ''" 2>&1 | tr -d '"')"
+  printf '%s' "$S6_TOAST" | grep -q 'Moving Forward' && break
   sleep 1
-  S6="$(playwright-cli --raw eval "(() => { const b = document.querySelector('#celebration-banner'); const t = document.querySelector('.toast'); return (b.hidden ? 'H' : 'V:' + b.textContent.trim()) + '|' + (t?.textContent.trim() ?? ''); })()" 2>&1 | tr -d '"')"
-  printf '%s' "$S6" | grep -q '^V:Level 3 · Trailblazer' && [ -z "$S6_BANNER" ] && { S6_BANNER="seen"; playwright-cli screenshot --filename="artifacts/r2-completion-s6/banner-today-light.png" --full-page >/dev/null 2>&1; }
-  [ -n "$S6_BANNER" ] && printf '%s' "$S6" | grep -Eq '^H\|.*Moving Forward' && { S6_TOAST="seen"; break; }
 done
-[ -n "$S6_BANNER" ] && [ -n "$S6_TOAST" ] && step_ok "banner (Level 3 · Trailblazer) then achievement toast, R18 order" || step_fail "banner then achievement toast in R18 order (last='$S6')"
+printf '%s' "$REWARDS" | grep -Eq '^((Quest complete|Great Day)!\|)?Level 3!\|$' && ! printf '%s' "$S6_WAIT" | grep -q 'Moving Forward' && printf '%s' "$S6_TOAST" | grep -q 'Moving Forward' && step_ok "quest and level rewards, then the achievement toast ($REWARDS)" || step_fail "quest and level rewards, then the achievement toast (rewards '$REWARDS', early '$S6_WAIT', toast '$S6_TOAST')"
 playwright-cli reload >/dev/null 2>&1; sleep 1
-S6_NO="$(playwright-cli --raw eval "document.querySelector('#celebration-banner').hidden + '|' + document.querySelectorAll('.toast.is-visible').length" 2>&1 | tr -d '"')"
-[ "$S6_NO" = "true|0" ] && step_ok "reload does not replay the level-up banner or achievement toast" || step_fail "reload does not replay the level-up banner or achievement toast (got '$S6_NO')"
-# Reduced motion: level-3 read (prevLevel 2 still live) -> static banner, zero confetti.
+S6_NO="$(playwright-cli --raw eval "!document.querySelector('#reward').open + '|' + document.querySelectorAll('.toast.is-visible').length" 2>&1 | tr -d '"')"
+[ "$S6_NO" = "true|0" ] && step_ok "reload does not replay the level reward or achievement toast" || step_fail "reload does not replay the level reward or achievement toast (got '$S6_NO')"
+# Reduced motion: level-3 read (prevLevel 2 still live) -> static reward, zero confetti.
 XP_MOCK3='{"level":4,"title":"Trailblazer","total_xp":500,"xp_into_next":50,"next_level_at":700,"recent_completions":[]}'
 playwright-cli run-code "async page => await page.emulateMedia({ reducedMotion: 'reduce' })" >/dev/null 2>&1
 playwright-cli route "**/api/xp" --body="$XP_MOCK3" --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "(async () => { await loadData(); })()" >/dev/null 2>&1
 for i in 1 2 3 4 5 6 7 8; do
   sleep 1
-  RM="$(playwright-cli --raw eval "(() => { const b = document.querySelector('#celebration-banner'); return (b.hidden ? '' : b.textContent.trim()) + '|' + document.querySelectorAll('.confetti-piece').length; })()" 2>&1 | tr -d '"')"
+  RM="$(playwright-cli --raw eval "(() => { const d = document.querySelector('#reward'); return (d.open ? document.querySelector('#reward-title').textContent + ' ' + document.querySelector('#reward-text').textContent : '') + '|' + document.querySelectorAll('.confetti-piece').length; })()" 2>&1 | tr -d '"')"
   [ -n "${RM%%|*}" ] && break
 done
-printf '%s' "$RM" | grep -Eq '^Level 4 · Trailblazer\|0$' && step_ok "reduced-motion banner static, zero confetti" || step_fail "reduced-motion banner static, zero confetti (got '$RM')"
+printf '%s' "$RM" | grep -Eq '^Level 4! Your title is Trailblazer\.\|0$' && step_ok "reduced-motion reward static, zero confetti" || step_fail "reduced-motion reward static, zero confetti (got '$RM')"
 playwright-cli run-code "async page => await page.emulateMedia({ reducedMotion: 'no-preference' })" >/dev/null 2>&1
 playwright-cli unroute "**/api/xp" >/dev/null 2>&1; playwright-cli unroute "**/api/achievements" >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
@@ -1365,6 +1389,8 @@ playwright-cli click "[data-view=account]" >/dev/null 2>&1
 playwright-cli click "#logout-btn" >/dev/null 2>&1
 sleep 1
 
+FORGOTTEN="$(playwright-cli --raw eval "[prevEarned, prevLevel, prevQuestStatus, prevAchievementKeys, prevCollectibleKeys, prevWorldStage].every(v => v === null)" 2>&1 | tr -d '"')"
+[ "$FORGOTTEN" = "true" ] && step_ok "logout forgets the progress of the user" || step_fail "logout forgets the progress of the user (got '$FORGOTTEN')"
 assert_visibility "tracker hidden after logout" "#tracker" "hidden"
 assert_visibility "auth screen shown after logout" "#auth-screen" "visible"
 assert_find "auth screen shows login again" "Log in"

@@ -411,7 +411,40 @@
     const prev = new Set(previous);
     return (current ?? []).filter((key) => !prev.has(key));
   }
-  const CELEBRATION_PRIORITY = { level_up: 1, achievement: 2, weekly_met: 3, collectible_first_earn: 3, new_record: 3, quest_delight: 4 };
+  /** One reward for every quest that one refresh completed, or null when there
+   * is none. The last quest of the day makes it the Great Day reward. */
+  function questReward(previous, current) {
+    const done = new Set(questStatusChanged(previous, current).map((d) => d.questId));
+    if (done.size === 0) return null;
+    const quests = current.filter((q) => done.has(q.id));
+    return {
+      type: "quest_done",
+      titles: quests.map((q) => q.title),
+      xp: quests.reduce((sum, q) => sum + q.xp_value, 0),
+      done: current.filter((q) => q.status === "done").length,
+      total: current.length,
+      greatDay: pathState(current).chestOpen,
+    };
+  }
+  /** What the full-screen reward shows for a finished quest or a new level.
+   * A streak of null (failed read) is left out. */
+  function rewardScreen(ev, streak) {
+    if (ev.type === "level_up") {
+      return {
+        tone: "gold",
+        title: `Level ${ev.to}!`,
+        text: `Your title is ${ev.title}.`,
+        stats: [["Total XP", ev.totalXp.toLocaleString("en-GB")], ["XP to next level", (ev.nextLevelAt - ev.totalXp).toLocaleString("en-GB")]],
+      };
+    }
+    const stats = [["XP earned", `+${ev.xp}`]];
+    if (ev.greatDay) stats.push(["Quests", `${ev.done} of ${ev.total}`]);
+    if (streak != null) stats.push(["Day streak", String(streak)]);
+    if (ev.greatDay) return { tone: "gold", title: "Great Day!", text: "You completed every quest today.", stats };
+    const several = ev.titles.length > 1;
+    return { tone: "accent", title: several ? `${ev.titles.length} quests complete!` : "Quest complete!", text: ev.titles.join(" · "), stats };
+  }
+  const CELEBRATION_PRIORITY = { quest_done: 1, level_up: 2, achievement: 3, weekly_met: 4, collectible_first_earn: 4, new_record: 4 };
   function enqueueCelebrations(events) {
     return (events ?? [])
       .filter((ev) => ev && typeof ev.type === "string" && CELEBRATION_PRIORITY[ev.type] !== undefined)
@@ -569,7 +602,7 @@
     return lostKg > 0 ? `${kg} kg lost` : `${kg} kg above the start`;
   }
 
-  const api = { dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState };
+  const api = { dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -64,7 +64,7 @@ Requirements and phone setup: `docs/brainstorms/2026-12-25-r4-health-import-requ
 - [ ] iPhone connected and checked with real data (owner decision: paid app or free Shortcut)
 - [x] Personal records and active days per week on Journey; no sleep or weight record, no XP
 
-## Interface redesign (in progress)
+## Interface redesign (done)
 
 Approved mock-up: a quest path on the island, one large task per screen, bright look with a dark theme. Each step is one release.
 
@@ -72,7 +72,7 @@ Approved mock-up: a quest path on the island, one large task per screen, bright 
 - [x] Step 2, Today: the quest path with the fox replaces the long page; the progress cards moved to Journey
 - [x] Step 3, logging: full-screen steps for each kind of entry, with large buttons and amounts
 - [x] Step 4, Journey and Me: small cards that open the full view
-- [ ] Step 5, rewards: full-screen quest and level celebrations
+- [x] Step 5, rewards: full-screen quest and level celebrations
 
 Public access without Tailscale is live (`docs/public-access.md`).
 
