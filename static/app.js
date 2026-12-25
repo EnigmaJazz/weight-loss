@@ -7,8 +7,8 @@ const $ = (id) => document.getElementById(id);
 const toastEl = $("toast");
 
 /* Exercise-type allowlist mirroring constants.EXERCISE_TYPES (the drift guard
- * test pins this literal to the server constant). Drives the exercise <select>
- * in the log form; the server validates against the same allowlist. */
+ * test pins this literal to the server constant). Drives the exercise buttons
+ * in the logging steps; the server validates against the same allowlist. */
 const EXERCISE_TYPES = ["walk", "run", "gym", "cycling", "swim", "other"];
 
 /* Habit-type allowlist mirroring constants.HABIT_TYPES (the drift guard test
@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState, stepValue, stoneAndLb } = globalThis.WeightFormat;
 const {
   normalizeUsername,
   validateUsername,
@@ -1197,62 +1197,23 @@ async function deleteMeal(id) {
   }
 }
 
-function populateExerciseTypes() {
-  const select = $("exercise-type");
-  select.innerHTML = "";
-  for (const t of EXERCISE_TYPES) {
-    const opt = document.createElement("option");
-    opt.value = t;
-    opt.textContent = t;
-    select.append(opt);
-  }
+function addExercise(ev) {
+  ev.preventDefault();
+  return saveLog(ev.target, "/api/exercise", {
+    date: $("exercise-date").value || todayLocal(),
+    exercise_type: document.querySelector('#exercise-types [aria-pressed="true"]').dataset.exerciseType,
+    duration_min: Number($("exercise-duration").value),
+    time: $("exercise-time").value || null,
+  }, "Exercise saved");
 }
 
-async function addExercise(ev) {
+function addMeal(ev) {
   ev.preventDefault();
-  const date = $("exercise-date").value || todayLocal();
-  const durationMin = Number($("exercise-duration").value);
-  const time = $("exercise-time").value || null;
-  try {
-    await fetchJson("/api/exercise", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date,
-        exercise_type: $("exercise-type").value,
-        duration_min: durationMin,
-        time,
-      }),
-    });
-    $("exercise-duration").value = "";
-    $("exercise-time").value = "";
-    toast("Exercise saved");
-    showPath();
-    await loadData();
-  } catch (err) {
-    toast(`Save failed: ${err.message}`);
-  }
-}
-
-async function addMeal(ev) {
-  ev.preventDefault();
-  const date = $("meal-date").value || todayLocal();
-  const calories = Number($("meal-calories").value);
-  const time = $("meal-time").value || null;
-  try {
-    await fetchJson("/api/meals", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, calories, time }),
-    });
-    $("meal-calories").value = "";
-    $("meal-time").value = "";
-    toast("Meal saved");
-    showPath();
-    await loadData();
-  } catch (err) {
-    toast(`Save failed: ${err.message}`);
-  }
+  return saveLog(ev.target, "/api/meals", {
+    date: $("meal-date").value || todayLocal(),
+    calories: Number($("meal-calories").value),
+    time: $("meal-time").value || null,
+  }, "Meal saved");
 }
 
 /* ---- streaks ------------------------------------------------------------ */
@@ -1504,7 +1465,6 @@ function switchTab(name) {
   for (const panel of document.querySelectorAll(".tab-panel")) {
     panel.hidden = panel.id !== `tab-${name}`;
   }
-  if (name === "today") showPath();
   // The canvases have zero width while their panel is hidden, so the charts
   // are drawn here, on visibility, from the cached data — not only at load.
   if (name === "journey") {
@@ -2519,42 +2479,186 @@ function buildQuestLevels(quest, levels) {
   return group;
 }
 
-/* Where "Start" goes for each quest: the form that completes it, or the "+"
+/* Where "Start" goes for each quest: the logging steps that complete it, or the "+"
  * sheet when any entry does. Steps come from the phone, so walk_5000 has none. */
 const QUEST_TARGETS = {
-  exercise_10: "log-exercise-card",
-  log_meal: "log-meal-card",
+  exercise_10: "log-exercise",
+  log_meal: "log-meal",
   streak_alive: "add-sheet",
   recovery_log: "add-sheet",
   habit_checkin: "habit-quicklog",
   mood_checkin: "mood-checkin",
-  log_weight: "log-weight-card",
+  log_weight: "log-weight",
 };
 
 function startQuest(questKey) {
   const target = QUEST_TARGETS[questKey];
+  closeQuest();
   if (target === "add-sheet") $(target).showModal();
-  else goToSection(target);
+  else openLog(target);
 }
 
-/* Today shows the path or one form, never both. */
-function showPath() {
-  $("quest-path").hidden = false;
-  $("log-back").hidden = true;
-  for (const card of document.querySelectorAll(".log-card")) card.hidden = true;
+/* ---- logging steps ------------------------------------------------------ */
+
+/* #log-flow fills the screen with one .log-kind, one .log-step at a time. */
+let logSteps = [];
+let logStep = 0;
+
+const PICK_ICONS = {
+  walk: '<circle cx="13" cy="4" r="1.8"/><path d="M12 8.5 9.5 14l3.5 2.5V21M9.5 14 7 21M12 8.5l4 3.5M12 8.5 8 11"/>',
+  run: '<circle cx="15" cy="4" r="1.8"/><path d="m13.5 8-3.5 5 4 2.5-1.5 5.5M10 13l-2 3.5H4M13.5 8 9 7.5 6.5 10M13.5 8l2.5 3.5 3.5-.5"/>',
+  gym: '<path d="M3 10v4M6.5 7v10M17.5 7v10M21 10v4M6.5 12h11"/>',
+  cycling: '<circle cx="5.5" cy="16" r="3.8"/><circle cx="18.5" cy="16" r="3.8"/><path d="m5.5 16 4-7h6l3 7M9.5 9l3 7M14 6h2"/>',
+  swim: '<path d="M3 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 20.5c2-2 4-2 6 0s4 2 6 0 4-2 6 0M6 12l5-5 6 5"/><circle cx="18" cy="6.5" r="1.8"/>',
+  other: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  water: '<path d="M12 3s6.5 6.8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 9.8 12 3 12 3Z"/>',
+  fruit_veg: '<path d="M12 8c-3-2-8-.5-8 5 0 4.5 3 8 5.5 8 1 0 1.5-.6 2.5-.6s1.5.6 2.5.6C17 21 20 17.5 20 13c0-5.5-5-7-8-5Zm0 0c0-2.5 1-4.5 3.5-5"/>',
+  home_cooked: '<path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"/>',
+  sleep_routine: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z"/>',
+};
+
+function buildPick(type, label) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.innerHTML = `<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">${PICK_ICONS[type]}</svg>`;
+  btn.append(label);
+  return btn;
+}
+
+function renderExerciseTypes() {
+  $("exercise-types").replaceChildren(...EXERCISE_TYPES.map((type) => {
+    const btn = buildPick(type, `${type[0].toUpperCase()}${type.slice(1)}`);
+    btn.className = "log-pick";
+    btn.dataset.exerciseType = type;
+    btn.setAttribute("aria-pressed", "false");
+    return btn;
+  }));
+}
+
+function showLogError(text) {
+  $("log-error").textContent = text;
+  $("log-error").hidden = !text;
+}
+
+/* Every kind starts fresh: today, no time, and a number that is easy to change. */
+function resetLogFields() {
+  for (const kind of ["entry", "exercise", "meal"]) {
+    $(`${kind}-date`).value = todayLocal();
+    $(`${kind}-time`).value = "";
+    showLogWhen(kind);
+  }
+  $("exercise-duration").value = 20;
+  $("meal-calories").value = 500;
+  fillWeight(chartData.weightEntries[0]?.weight_kg);
+  $("mood-note").value = "";
+  $("mood-submit").disabled = true;
+  for (const btn of document.querySelectorAll("#exercise-types button, .checkin-mood")) btn.setAttribute("aria-pressed", "false");
+  for (const details of document.querySelectorAll(".log-when")) details.open = false;
+  for (const id of ["log-error", "mood-error", "habit-error"]) $(id).hidden = true;
+}
+
+/* The closed "When" line always names a date or time that is not the default. */
+function showLogWhen(kind) {
+  const date = $(`${kind}-date`);
+  const day = !date.value || date.value === todayLocal() ? "today" : formatDate(date.value);
+  const time = $(`${kind}-time`).value;
+  date.closest(".log-when").querySelector("summary").textContent = `When: ${day}${time ? ` at ${time}` : ""}`;
+}
+
+function openLog(id) {
+  resetLogFields();
+  for (const kind of document.querySelectorAll(".log-kind")) kind.hidden = kind.id !== id;
+  logSteps = [...$(id).querySelectorAll(".log-step")];
+  $("log-flow").showModal();
+  showLogStep(0);
+}
+
+function showLogStep(index) {
+  logStep = index;
+  logSteps.forEach((step, i) => { step.hidden = i !== index; });
+  $("log-question").textContent = logSteps[index].dataset.ask;
+  $("log-fill").style.width = `${((index + 0.5) / logSteps.length) * 100}%`;
+  $("log-close").setAttribute("aria-label", index > 0 ? "Back" : "Close");
+  showLogError("");
+  $("log-flow").scrollTop = 0;
+  // The question gets the focus: screen readers read it, and no keyboard covers the step.
+  $("log-question").focus();
+}
+
+/* After a save, Today shows what the entry changed on the path. */
+function closeLog() {
+  $("log-flow").close();
+  switchTab("today");
   window.scrollTo(0, 0);
 }
 
-/* Open the form that holds this section and focus its first control, so
- * keyboard and screen-reader users land there too. */
-function goToSection(id) {
-  const section = $(id);
-  selectQuest(null);
-  $("quest-path").hidden = true;
-  $("log-back").hidden = false;
-  for (const card of document.querySelectorAll(".log-card")) card.hidden = !card.contains(section);
-  section.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
-  section.querySelector("input, select, button").focus({ preventScroll: true });
+/* Send one entry. An error stays in the steps, with the entry still there. */
+async function saveLog(form, url, payload, message) {
+  const submit = form.querySelector('[type="submit"]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  showLogError("");
+  try {
+    await fetchJson(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    showLogError(`Save failed: ${err.message}`);
+    return;
+  } finally {
+    submit.disabled = false;
+  }
+  closeLog();
+  toast(message);
+  try {
+    await loadData();
+  } catch (err) {
+    toast(`${message}, but the page could not refresh: ${err.message}`);
+  }
+}
+
+function logPounds() {
+  return Number($("entry-stone").value) * 14 + Number($("entry-lb").value);
+}
+
+function fillPounds(totalLb) {
+  const { stone, lb } = stoneAndLb(totalLb);
+  $("entry-stone").value = stone;
+  $("entry-lb").value = lb;
+}
+
+/* Show one weight in the kg field and in the stone and pounds fields. */
+function fillWeight(kg) {
+  for (const id of ["entry-weight", "entry-stone", "entry-lb"]) $(id).value = "";
+  if (!kg) return;
+  $("entry-weight").value = fmt1(kg);
+  fillPounds(kgToImperial(kg).lb);
+}
+
+/* A new unit shows the same weight, not an old one. */
+function onWeightUnitChange() {
+  const toStLb = checkedRadio("weight-unit") === "st-lb";
+  fillWeight(toStLb ? Number($("entry-weight").value) : stoneLbToKg(0, logPounds()));
+  syncWeightUnitUi();
+  saveUnitPreference();
+}
+
+/* The − and + buttons, the quick amounts and the exercise types. */
+function onLogClick(ev) {
+  const btn = ev.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.set) {
+    $(btn.dataset.set).value = btn.dataset.value;
+  } else if (btn.dataset.step === "entry-weight" && checkedRadio("weight-unit") === "st-lb") {
+    fillPounds(stepValue(logPounds(), 2 * Number(btn.dataset.by)));
+  } else if (btn.dataset.step) {
+    $(btn.dataset.step).value = stepValue($(btn.dataset.step).value, Number(btn.dataset.by));
+  } else if (btn.dataset.exerciseType) {
+    for (const b of document.querySelectorAll("#exercise-types button")) b.setAttribute("aria-pressed", String(b === btn));
+    showLogStep(1);
+  }
 }
 
 /* ---- quest path --------------------------------------------------------- */
@@ -2635,13 +2739,12 @@ function closeQuest() {
   stop?.focus({ preventScroll: true });
 }
 
-/* The "+" sheet: each tile opens the form for one kind of entry. */
+/* The "+" sheet: each tile opens the steps for one kind of entry. */
 function onAddTile(ev) {
   const tile = ev.target.closest(".add-tile");
   if (!tile) return;
   $("add-sheet").close();
-  switchTab("today");
-  goToSection(tile.dataset.target);
+  openLog(tile.dataset.target);
 }
 
 function buildQuestActions(quest) {
@@ -2724,11 +2827,9 @@ function renderHabitChips() {
   const row = $("habit-chips");
   row.innerHTML = "";
   for (const type of HABIT_TYPES) {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "checkin-habit";
+    const chip = buildPick(type, habitLabel(type));
+    chip.className = "log-pick checkin-habit";
     chip.dataset.habitType = type;
-    chip.textContent = habitLabel(type);
     row.append(chip);
   }
 }
@@ -2779,7 +2880,7 @@ async function submitMood(ev) {
     for (const btn of document.querySelectorAll(".checkin-mood")) btn.setAttribute("aria-pressed", "false");
     $("mood-note").value = "";
     $("mood-submit").disabled = true;
-    showPath();
+    closeLog();
     toast("Mood logged.");
     const r1 = await loadQuestsAndXp();
     await loadJourneyCards(r1.quests, r1.xp);
@@ -2806,7 +2907,7 @@ async function logHabit(habitType) {
     });
     // Success: quick-log needs no form state; refresh quests + XP + Journey
     // cards so an assigned habit_checkin flips to Auto-completed everywhere.
-    showPath();
+    closeLog();
     toast("Habit logged.");
     const r1 = await loadQuestsAndXp();
     await loadJourneyCards(r1.quests, r1.xp);
@@ -3209,7 +3310,7 @@ function todayLocal() {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-async function addEntry(ev) {
+function addEntry(ev) {
   ev.preventDefault();
   const date = $("entry-date").value || todayLocal();
   let weightKg;
@@ -3217,41 +3318,28 @@ async function addEntry(ev) {
     const stoneRaw = $("entry-stone").value.trim();
     const lbRaw = $("entry-lb").value.trim();
     if (stoneRaw === "" || lbRaw === "") {
-      toast("Enter both stone and pounds");
+      showLogError("Enter both stone and pounds");
       return;
     }
     const stone = Number(stoneRaw);
     const lb = Number(lbRaw);
     if (!Number.isInteger(stone) || stone < 0) {
-      toast("Stone must be a whole number, 0 or more");
+      showLogError("Stone must be a whole number, 0 or more");
       return;
     }
     if (!(lb >= 0) || lb >= 14) {
-      toast("Pounds must be at least 0 and less than 14");
+      showLogError("Pounds must be at least 0 and less than 14");
       return;
     }
     if (stone === 0 && lb === 0) {
-      toast("Weight must be greater than 0");
+      showLogError("Weight must be greater than 0");
       return;
     }
     weightKg = stoneLbToKg(stone, lb);
   } else {
     weightKg = Number($("entry-weight").value);
   }
-  try {
-    await fetchJson("/api/weight", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, weight_kg: weightKg, time: $("entry-time").value || null }),
-    });
-    $("entry-weight").value = "";
-    $("entry-time").value = "";
-    toast("Entry saved");
-    showPath();
-    await loadData();
-  } catch (err) {
-    toast(`Save failed: ${err.message}`);
-  }
+  return saveLog(ev.target, "/api/weight", { date, weight_kg: weightKg, time: $("entry-time").value || null }, "Entry saved");
 }
 
 /* ---- push notifications ------------------------------------------------ */
@@ -3510,7 +3598,19 @@ async function init() {
   $("import-remove").addEventListener("click", () => {
     if (window.confirm("Remove the key? The phone can then send no more data.")) void changeImportKey("DELETE");
   });
-  $("log-back").addEventListener("click", showPath);
+  $("log-close").addEventListener("click", () => {
+    if (logStep > 0) showLogStep(logStep - 1);
+    else $("log-flow").close();
+  });
+  $("log-flow").addEventListener("click", onLogClick);
+  // The browser can only show a field error when the field is visible.
+  $("log-flow").addEventListener("invalid", (ev) => {
+    const details = ev.target.closest("details");
+    if (details) details.open = true;
+  }, true);
+  for (const kind of ["entry", "exercise", "meal"]) {
+    for (const part of ["date", "time"]) $(`${kind}-${part}`).addEventListener("input", () => showLogWhen(kind));
+  }
   $("path-map").addEventListener("click", (ev) => onPathStop(ev.target.closest(".path-stop")));
   $("path-map").addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" && ev.key !== " ") return;
@@ -3521,7 +3621,7 @@ async function init() {
     if (ev.key === "Escape" && selectedQuestId !== null) closeQuest();
   });
   window.addEventListener("resize", () => {
-    if (!$("quest-path").hidden) selectQuest(selectedQuestId);
+    selectQuest(selectedQuestId);
   });
   $("quests-list").addEventListener("click", (ev) => {
     const goto = ev.target.closest(".quest-goto");
@@ -3557,15 +3657,9 @@ async function init() {
   $("enable-push").addEventListener("click", enablePush);
   $("disable-push").addEventListener("click", disablePush);
   $("test-push").addEventListener("click", testPush);
-  $("entry-date").value = todayLocal();
-  $("exercise-date").value = todayLocal();
-  $("meal-date").value = todayLocal();
-  populateExerciseTypes();
+  renderExerciseTypes();
   for (const r of document.querySelectorAll('input[name="weight-unit"]')) {
-    r.addEventListener("change", () => {
-      syncWeightUnitUi();
-      saveUnitPreference();
-    });
+    r.addEventListener("change", onWeightUnitChange);
   }
   for (const r of document.querySelectorAll('input[name="height-unit"]')) {
     r.addEventListener("change", () => {

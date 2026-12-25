@@ -195,15 +195,30 @@ TODAY_FIT="$(playwright-cli --raw eval "(() => { const map = document.querySelec
 [ "$TODAY_FIT" = "3|1|true|true|true" ] && step_ok "Today is one screen with three stops and one next stop" || step_fail "Today is one screen with three stops and one next stop (got '$TODAY_FIT')"
 assert_find "add button visible" "Add an entry"
 
-# The "+" sheet opens the form for one kind of entry, clear of both bars.
+# The "+" sheet opens the full-screen steps for one kind of entry.
 open_log() {
   playwright-cli click "#add-btn" >/dev/null 2>&1
   playwright-cli click "[data-add=$1]" >/dev/null 2>&1
   sleep 1
 }
 open_log meal
-ADD_JUMP="$(playwright-cli --raw eval "(() => { const r = document.activeElement.getBoundingClientRect(); return document.activeElement.id + '|' + document.querySelector('#add-sheet').open + '|' + (r.top >= document.querySelector('#topbar').getBoundingClientRect().bottom && r.bottom <= document.querySelector('.tabbar').getBoundingClientRect().top); })()" 2>&1 | tr -d '"')"
-[ "$ADD_JUMP" = "meal-date|false|true" ] && step_ok "the add sheet opens the meal form" || step_fail "the add sheet opens the meal form (got '$ADD_JUMP')"
+log_state() {
+  playwright-cli --raw eval "(() => { const flow = document.querySelector('#log-flow'); const r = flow.getBoundingClientRect(); const save = [...flow.querySelectorAll('.log-save')].find(b => b.checkVisibility()); return [flow.open, r.width === innerWidth && r.height === innerHeight, document.activeElement.textContent, document.querySelector('#log-close').getAttribute('aria-label'), save ? save.getBoundingClientRect().bottom <= innerHeight : 'none'].join('|'); })()" 2>&1 | tr -d '"'
+}
+ADD_JUMP="$(log_state)"
+[ "$ADD_JUMP" = "true|true|About how many calories?|Close|true" ] && step_ok "the add sheet opens the meal steps on the full screen" || step_fail "the add sheet opens the meal steps on the full screen (got '$ADD_JUMP')"
+playwright-cli click '[data-set="meal-calories"][data-value="700"]' >/dev/null 2>&1
+playwright-cli click '[data-step="meal-calories"][data-by="-50"]' >/dev/null 2>&1
+MEAL_KCAL="$(playwright-cli --raw eval "document.querySelector('#meal-calories').value" 2>&1 | tr -d '"')"
+playwright-cli press Escape >/dev/null 2>&1
+[ "$MEAL_KCAL|$(log_state | cut -d'|' -f1)" = "650|false" ] && step_ok "amount buttons change the calories and Escape closes the steps" || step_fail "amount buttons change the calories and Escape closes the steps (got '$MEAL_KCAL')"
+open_log exercise
+playwright-cli click '[data-exercise-type="run"]' >/dev/null 2>&1
+EX_STEPS="$(log_state)"
+playwright-cli click "#log-close" >/dev/null 2>&1
+EX_STEPS="$EX_STEPS $(log_state)"
+playwright-cli click "#log-close" >/dev/null 2>&1
+[ "$EX_STEPS" = "true|true|For how long?|Back|true true|true|What did you do?|Close|none" ] && step_ok "exercise has two steps and Back returns to the first" || step_fail "exercise has two steps and Back returns to the first (got '$EX_STEPS')"
 TOPBAR="$(playwright-cli --raw eval "[...document.querySelectorAll('#topbar-streak, #topbar-level, #topbar-xp')].map(e => e.textContent).join('|') + '|' + document.querySelector('.xp-chip-total').textContent" 2>&1 | tr -d '"')"
 printf '%s' "$TOPBAR" | grep -Eq '^1\|Level 1\|([0-9]+)\|\1 XP$' && step_ok "top bar shows streak, level and XP ($TOPBAR)" || step_fail "top bar shows streak, level and XP (got '$TOPBAR')"
 
@@ -330,6 +345,7 @@ sleep 1
 
 echo "-- weight entry"
 open_log weight
+playwright-cli click "#log-weight summary" >/dev/null 2>&1
 playwright-cli fill "#entry-date" "$TEST_DATE" >/dev/null 2>&1
 playwright-cli fill "#entry-weight" "$TEST_WEIGHT" >/dev/null 2>&1
 playwright-cli click "#entry-form button[type=submit]" >/dev/null 2>&1
@@ -345,7 +361,11 @@ assert_find "summary shows a current value (not —)" "Current"
 
 echo "-- unit-input toggle (st + lb)"
 open_log weight
+KG_SHOWN="$(playwright-cli --raw eval "Number(document.querySelector('#entry-weight').value)" 2>&1 | tr -d '"')"
 playwright-cli click 'input[name="weight-unit"][value="st-lb"]' >/dev/null 2>&1
+LB_SHOWN="$(playwright-cli --raw eval "Math.round((document.querySelector('#entry-stone').value * 14 + Number(document.querySelector('#entry-lb').value)) * 4.5359237) / 10" 2>&1 | tr -d '"')"
+[ "$KG_SHOWN" != "0" ] && [ "$KG_SHOWN" = "$LB_SHOWN" ] && step_ok "a unit change keeps the weight ($KG_SHOWN kg)" || step_fail "a unit change keeps the weight ('$KG_SHOWN' kg, then '$LB_SHOWN' kg)"
+playwright-cli click "#log-weight summary" >/dev/null 2>&1
 playwright-cli fill "#entry-date" "$ST_DATE" >/dev/null 2>&1
 playwright-cli fill "#entry-stone" "12" >/dev/null 2>&1
 playwright-cli fill "#entry-lb" "4" >/dev/null 2>&1
@@ -531,16 +551,16 @@ echo "-- check-in card (mood + habit quick-log)"
 playwright-cli click "[data-tab=today]" >/dev/null 2>&1
 sleep 1
 
-# Card presence: five mood buttons 1-5 in order + the four HABIT_TYPES chips.
-CHECKIN_CARD="$(playwright-cli --raw eval "(() => { const card = document.querySelector('#checkin-card'); if (!card) return 'missing'; const moods = [...card.querySelectorAll('.checkin-mood')].map(b => b.dataset.mood).join(','); const chips = [...card.querySelectorAll('.checkin-habit')].map(c => c.dataset.habitType).sort().join(','); return moods + '|' + chips; })()" 2>&1 | tr -d '"')"
-if [ "$CHECKIN_CARD" = "1,2,3,4,5|fruit_veg,home_cooked,sleep_routine,water" ]; then
+# Presence: five mood buttons 1-5 in order + the four HABIT_TYPES chips.
+CHECKIN_CARD="$(playwright-cli --raw eval "(() => { const card = document.querySelector('#log-flow'); if (!card) return 'missing'; const moods = [...card.querySelectorAll('.checkin-mood')].map(b => b.dataset.mood).join(','); const chips = [...card.querySelectorAll('.checkin-habit')].map(c => c.dataset.habitType).sort().join(','); return moods + '|' + chips; })()" 2>&1 | tr -d '"')"
+if [ "$CHECKIN_CARD" = "5,4,3,2,1|fruit_veg,home_cooked,sleep_routine,water" ]; then
   step_ok "check-in card ships 5 mood buttons and the four HABIT_TYPES chips"
 else
   step_fail "check-in card ships 5 mood buttons and the four HABIT_TYPES chips (got '$CHECKIN_CARD')"
 fi
 
 # The mood stop on the path opens the pop-up; Escape closes it and gives the
-# focus back; "Start" moves focus to the mood buttons and does not change the quest.
+# focus back; "Start" opens the mood steps and does not change the quest.
 MOOD_STOP="$(playwright-cli --raw eval "document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]').closest('.quest-row').dataset.questId" 2>&1 | tr -d '"')"
 pop_state() { playwright-cli --raw eval "[document.querySelector('#quests-card').hidden, document.querySelectorAll('.quest-row:not([hidden])').length, document.activeElement.className.baseVal ?? document.activeElement.className].join('|')" 2>&1 | tr -d '"'; }
 # A mouse press at the centre of the stop: "click" waits for the animated map to hold still.
@@ -556,11 +576,12 @@ POP="$POP $(pop_state)"
 [ "$POP" = "false|1|quest-goto true|path-stop false|1|quest-goto" ] && step_ok "a stop opens its quest, Escape closes it, Enter opens it again" || step_fail "a stop opens its quest, Escape closes it, Enter opens it again (got '$POP')"
 playwright-cli click '.quest-goto[data-quest-key="mood_checkin"]' >/dev/null 2>&1
 sleep 1
-GOTO_STATE="$(playwright-cli --raw eval "(() => { const row = document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]')?.closest('.quest-row'); const box = document.querySelector('#mood-checkin').getBoundingClientRect(); return document.activeElement?.dataset.mood + '|' + row?.dataset.status + '|' + (box.top >= 0 && box.bottom <= innerHeight); })()" 2>&1 | tr -d '"')"
-if [ "$GOTO_STATE" = "1|open|true" ]; then
-  step_ok "quest row Check in focuses the mood check-in and leaves the quest open"
+GOTO_STATE="$(playwright-cli --raw eval "(() => { const row = document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]')?.closest('.quest-row'); return row?.dataset.status + '|' + document.querySelectorAll('.log-kind:not([hidden])').length; })()" 2>&1 | tr -d '"')"
+GOTO_STATE="$GOTO_STATE|$(log_state)"
+if [ "$GOTO_STATE" = "open|1|true|true|How do you feel today?|Close|true" ]; then
+  step_ok "Start opens the mood steps and leaves the quest open"
 else
-  step_fail "quest row Check in focuses the mood check-in and leaves the quest open (got '$GOTO_STATE')"
+  step_fail "Start opens the mood steps and leaves the quest open (got '$GOTO_STATE')"
 fi
 
 # Mood check-in -> the always-assigned mood_checkin flips to Auto-completed
@@ -620,6 +641,17 @@ if [ "$MOOD_ERROR_VISIBLE" = "true" ] && [ "$MOOD_SELECTION_KEPT" = "true" ] && 
 else
   step_fail "422 shows the mood error hint and preserves selection + note (error='$MOOD_ERROR_VISIBLE', pressed='$MOOD_SELECTION_KEPT', note='$MOOD_NOTE_KEPT')"
 fi
+playwright-cli press Escape >/dev/null 2>&1
+
+# A refused entry keeps the steps open, with the error inside them.
+playwright-cli route "**/api/meals" --status=422 --body='{"detail":"bad meal"}' --content-type=application/json >/dev/null 2>&1
+open_log meal
+playwright-cli click '#meal-form [type=submit]' >/dev/null 2>&1
+sleep 1
+MEAL_ERROR="$(log_state | cut -d'|' -f1)|$(playwright-cli --raw eval "document.querySelector('#log-error').checkVisibility() + '|' + document.querySelector('#meal-form [type=submit]').disabled + '|' + document.querySelector('#meal-calories').value" 2>&1 | tr -d '"')"
+playwright-cli unroute "**/api/meals" >/dev/null 2>&1
+playwright-cli press Escape >/dev/null 2>&1
+[ "$MEAL_ERROR" = "true|true|false|500" ] && step_ok "a refused meal keeps the steps open with an error" || step_fail "a refused meal keeps the steps open with an error (got '$MEAL_ERROR')"
 
 # Journey check-in history: the mood and habit logged above, newest first.
 CHECKIN_HISTORY="$(playwright-cli --raw eval "[...document.querySelectorAll('#checkin-history-card .checkin-history-label')].map(e => e.textContent).join('|')" 2>&1 | tr -d '"')"
@@ -651,6 +683,7 @@ if [ "$REST_FLOW" = "true|0| true|1| true|1|error false|0|" ]; then
 else
   step_fail "rest days: mark today, plan a day, limit error, undo (got '$REST_FLOW')"
 fi
+playwright-cli press Escape >/dev/null 2>&1
 
 # ---- 5.16 quest actions: replace -> 409 -> complete (r1-quests-xp S4a) -----
 # Replace an open quest (one replacement per day): the replaced row disappears

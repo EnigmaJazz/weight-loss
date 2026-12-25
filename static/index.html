@@ -312,105 +312,6 @@
               <p class="hint error" id="quests-error" role="alert" hidden></p>
             </div>
           </section>
-
-          <button type="button" class="secondary" id="log-back" hidden>Back to the path</button>
-
-          <!-- check-in card (r1-mood-habit): mood scale + habit quick-log.
-               Mood first, habit second, separated by a full-width token
-               border; the habit chips are rendered by app.js from the pinned
-               HABIT_TYPES literal (never hardcoded here). -->
-          <section class="card log-card checkin-card" id="checkin-card" aria-label="Check in" hidden>
-            <h2>Check in</h2>
-
-            <div class="checkin-section" id="mood-checkin">
-              <h3>Mood check-in</h3>
-              <form id="mood-form" autocomplete="off">
-                <div class="checkin-mood-row" role="group" aria-label="Mood scale">
-                  <button type="button" class="checkin-mood" data-mood="1" aria-pressed="false" aria-label="Mood 1: not great">1</button>
-                  <button type="button" class="checkin-mood" data-mood="2" aria-pressed="false" aria-label="Mood 2: a bit low">2</button>
-                  <button type="button" class="checkin-mood" data-mood="3" aria-pressed="false" aria-label="Mood 3: okay">3</button>
-                  <button type="button" class="checkin-mood" data-mood="4" aria-pressed="false" aria-label="Mood 4: good">4</button>
-                  <button type="button" class="checkin-mood" data-mood="5" aria-pressed="false" aria-label="Mood 5: great">5</button>
-                </div>
-                <label for="mood-note">Note (optional)</label>
-                <input type="text" id="mood-note" maxlength="500" autocomplete="off">
-                <button type="submit" id="mood-submit" class="checkin-submit" disabled>Log mood</button>
-                <p class="hint error" id="mood-error" role="alert" hidden></p>
-              </form>
-            </div>
-
-            <div class="checkin-section" id="habit-quicklog">
-              <h3>Habit quick-log</h3>
-              <div class="checkin-habit-row" id="habit-chips" role="group" aria-label="Habits"></div>
-              <p class="hint error" id="habit-error" role="alert" hidden></p>
-            </div>
-          </section>
-
-          <!-- planned rest days (R3): app.js fills the list. -->
-          <section class="card log-card" id="rest-card" aria-labelledby="rest-heading" hidden>
-            <h2 id="rest-heading">Rest days</h2>
-            <p class="hint">A rest day keeps your meal streak and momentum. You can take 2 in any 7 days.</p>
-            <button type="button" id="rest-today">Rest today</button>
-            <form id="rest-form" autocomplete="off">
-              <label for="rest-date">Plan a rest day</label>
-              <input type="date" id="rest-date" required>
-              <button type="submit" class="secondary">Add rest day</button>
-            </form>
-            <ul class="entry-list" id="rest-list"></ul>
-            <p class="hint error" id="rest-error" role="alert" hidden></p>
-          </section>
-
-          <section class="card log-card" id="log-weight-card" hidden>
-            <h2>Log weight</h2>
-            <form id="entry-form" autocomplete="off">
-              <label for="entry-date">Date</label>
-              <input type="date" id="entry-date" required>
-              <fieldset class="unit-group">
-                <legend>Weight unit</legend>
-                <label class="radio-option"><input type="radio" name="weight-unit" value="kg"> kg</label>
-                <label class="radio-option"><input type="radio" name="weight-unit" value="st-lb"> st + lb</label>
-              </fieldset>
-              <label for="entry-weight">Weight (kg)</label>
-              <input type="number" id="entry-weight" step="any" min="1" max="700" placeholder="e.g. 82.5">
-              <div id="entry-st-lb" hidden>
-                <label for="entry-stone">Stone</label>
-                <input type="number" id="entry-stone" step="1" min="0" placeholder="e.g. 13">
-                <label for="entry-lb">Pounds</label>
-                <input type="number" id="entry-lb" step="any" min="0" max="14" placeholder="e.g. 4">
-              </div>
-              <label for="entry-time">Time (optional)</label>
-              <input type="time" id="entry-time">
-              <button type="submit">Save</button>
-            </form>
-          </section>
-
-          <section class="card log-card" id="log-exercise-card" hidden>
-            <h2>Log exercise</h2>
-            <form id="exercise-form" autocomplete="off">
-              <label for="exercise-date">Date</label>
-              <input type="date" id="exercise-date" required>
-              <label for="exercise-type">Type</label>
-              <select id="exercise-type" required></select>
-              <label for="exercise-duration">Duration (minutes)</label>
-              <input type="number" id="exercise-duration" min="1" step="1" placeholder="e.g. 30" required>
-              <label for="exercise-time">Time (optional)</label>
-              <input type="time" id="exercise-time">
-              <button type="submit">Save</button>
-            </form>
-          </section>
-
-          <section class="card log-card" id="log-meal-card" hidden>
-            <h2>Log meal</h2>
-            <form id="meal-form" autocomplete="off">
-              <label for="meal-date">Date</label>
-              <input type="date" id="meal-date" required>
-              <label for="meal-calories">Calories</label>
-              <input type="number" id="meal-calories" min="1" step="any" placeholder="e.g. 650" required>
-              <label for="meal-time">Time (optional)</label>
-              <input type="time" id="meal-time">
-              <button type="submit">Save</button>
-            </form>
-          </section>
         </div>
 
         <div class="tab-panel" id="tab-journey" hidden>
@@ -1140,14 +1041,154 @@
   <dialog id="add-sheet" aria-labelledby="add-title">
     <h2 id="add-title">What do you want to add?</h2>
     <div class="add-grid">
-      <button type="button" class="add-tile" data-add="weight" data-target="log-weight-card"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 11a4.5 4.5 0 0 1 8 0ZM12 11l1.5-3"/></svg>Weight</button>
-      <button type="button" class="add-tile" data-add="exercise" data-target="log-exercise-card"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6Z"/></svg>Exercise</button>
-      <button type="button" class="add-tile" data-add="meal" data-target="log-meal-card"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 12v9M17 21v-7h-2.5V8c0-3 1-5 2.5-5Z"/></svg>Meal</button>
+      <button type="button" class="add-tile" data-add="weight" data-target="log-weight"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 11a4.5 4.5 0 0 1 8 0ZM12 11l1.5-3"/></svg>Weight</button>
+      <button type="button" class="add-tile" data-add="exercise" data-target="log-exercise"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6Z"/></svg>Exercise</button>
+      <button type="button" class="add-tile" data-add="meal" data-target="log-meal"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 12v9M17 21v-7h-2.5V8c0-3 1-5 2.5-5Z"/></svg>Meal</button>
       <button type="button" class="add-tile" data-add="mood" data-target="mood-checkin"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.3 3.5 9.3A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.3c0 6-8.5 11.2-8.5 11.2Z"/></svg>Mood</button>
       <button type="button" class="add-tile" data-add="habit" data-target="habit-quicklog"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6.5 6.8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 9.8 12 3 12 3Z"/></svg>Habit</button>
       <button type="button" class="add-tile" data-add="rest" data-target="rest-card"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z"/></svg>Rest day</button>
     </div>
     <button type="button" class="secondary" id="add-close">Close</button>
+  </dialog>
+
+  <!-- logging steps (interface redesign step 3): one full screen for each kind
+       of entry. app.js shows one .log-kind and one .log-step at a time; data-ask
+       is the question that the fox asks. -->
+  <dialog id="log-flow" aria-labelledby="log-question">
+    <div class="log-head">
+      <button type="button" class="log-nav" id="log-close" aria-label="Close"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="log-x" d="M6 6l12 12M18 6 6 18"/><path class="log-arrow" d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+      <div class="log-track" aria-hidden="true"><span id="log-fill"></span></div>
+    </div>
+    <div class="log-ask">
+      <svg viewBox="0 0 64 82" aria-hidden="true"><use href="#island-fox-full-symbol"/></svg>
+      <h2 id="log-question" tabindex="-1"></h2>
+    </div>
+    <p class="hint error" id="log-error" role="alert" hidden></p>
+
+    <section class="log-kind" id="log-weight" hidden>
+      <form id="entry-form" autocomplete="off">
+        <div class="log-step" data-ask="What do you weigh?">
+          <div class="log-number">
+            <input type="number" id="entry-weight" aria-label="Weight in kilograms" step="any" min="1" max="700" inputmode="decimal">
+            <div id="entry-st-lb" hidden>
+              <input type="number" id="entry-stone" aria-label="Stone" step="1" min="0" inputmode="numeric"><span aria-hidden="true">st</span>
+              <input type="number" id="entry-lb" aria-label="Pounds" step="any" min="0" max="14" inputmode="decimal"><span aria-hidden="true">lb</span>
+            </div>
+              <div class="log-stepper">
+                <button type="button" data-step="entry-weight" data-by="-0.1" aria-label="Less weight">−</button>
+                <button type="button" data-step="entry-weight" data-by="0.1" aria-label="More weight">+</button>
+              </div>
+            <fieldset class="log-units">
+              <legend class="sr-only">Weight unit</legend>
+              <label class="radio-option"><input type="radio" name="weight-unit" value="kg"> kg</label>
+              <label class="radio-option"><input type="radio" name="weight-unit" value="st-lb"> st + lb</label>
+            </fieldset>
+          </div>
+            <details class="log-when">
+              <summary>When: today</summary>
+              <label for="entry-date">Date</label>
+              <input type="date" id="entry-date" required>
+              <label for="entry-time">Time (optional)</label>
+              <input type="time" id="entry-time">
+            </details>
+          <button type="submit" class="log-save">Save</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="log-kind" id="log-exercise" hidden>
+      <form id="exercise-form" autocomplete="off">
+        <div class="log-step" data-ask="What did you do?">
+          <div class="log-picks" id="exercise-types" role="group" aria-label="Exercise type"></div>
+        </div>
+        <div class="log-step" data-ask="For how long?" hidden>
+          <div class="log-number">
+            <input type="number" id="exercise-duration" aria-label="Duration in minutes" min="1" step="1" inputmode="numeric" required>
+            <span aria-hidden="true">minutes</span>
+              <div class="log-stepper">
+                <button type="button" data-step="exercise-duration" data-by="-5" aria-label="Less time">−</button>
+                <button type="button" data-step="exercise-duration" data-by="5" aria-label="More time">+</button>
+              </div>
+              <div class="log-chips"><button type="button" class="secondary" data-set="exercise-duration" data-value="10" aria-label="10 minutes">10</button><button type="button" class="secondary" data-set="exercise-duration" data-value="20" aria-label="20 minutes">20</button><button type="button" class="secondary" data-set="exercise-duration" data-value="30" aria-label="30 minutes">30</button><button type="button" class="secondary" data-set="exercise-duration" data-value="45" aria-label="45 minutes">45</button></div>
+          </div>
+            <details class="log-when">
+              <summary>When: today</summary>
+              <label for="exercise-date">Date</label>
+              <input type="date" id="exercise-date" required>
+              <label for="exercise-time">Time (optional)</label>
+              <input type="time" id="exercise-time">
+            </details>
+          <button type="submit" class="log-save">Save</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="log-kind" id="log-meal" hidden>
+      <form id="meal-form" autocomplete="off">
+        <div class="log-step" data-ask="About how many calories?">
+          <div class="log-number">
+            <input type="number" id="meal-calories" aria-label="Calories" min="1" step="any" inputmode="numeric" required>
+            <span aria-hidden="true">calories</span>
+              <div class="log-stepper">
+                <button type="button" data-step="meal-calories" data-by="-50" aria-label="Less calories">−</button>
+                <button type="button" data-step="meal-calories" data-by="50" aria-label="More calories">+</button>
+              </div>
+              <div class="log-chips"><button type="button" class="secondary" data-set="meal-calories" data-value="300" aria-label="300 calories">300</button><button type="button" class="secondary" data-set="meal-calories" data-value="500" aria-label="500 calories">500</button><button type="button" class="secondary" data-set="meal-calories" data-value="700" aria-label="700 calories">700</button><button type="button" class="secondary" data-set="meal-calories" data-value="900" aria-label="900 calories">900</button></div>
+          </div>
+            <details class="log-when">
+              <summary>When: today</summary>
+              <label for="meal-date">Date</label>
+              <input type="date" id="meal-date" required>
+              <label for="meal-time">Time (optional)</label>
+              <input type="time" id="meal-time">
+            </details>
+          <button type="submit" class="log-save">Save</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="log-kind" id="mood-checkin" hidden>
+      <form id="mood-form" autocomplete="off">
+        <div class="log-step" data-ask="How do you feel today?">
+          <div class="checkin-moods" role="group" aria-label="Mood scale">
+                <button type="button" class="checkin-mood" data-mood="5" aria-pressed="false" aria-label="Mood 5: great"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M14 16v2M26 16v2M12 24Q20 36 28 24"/></svg>Great</button>
+                <button type="button" class="checkin-mood" data-mood="4" aria-pressed="false" aria-label="Mood 4: good"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M14 16v2M26 16v2M12 25Q20 31 28 25"/></svg>Good</button>
+                <button type="button" class="checkin-mood" data-mood="3" aria-pressed="false" aria-label="Mood 3: okay"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M14 16v2M26 16v2M12 27H28"/></svg>Okay</button>
+                <button type="button" class="checkin-mood" data-mood="2" aria-pressed="false" aria-label="Mood 2: a bit low"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M14 16v2M26 16v2M12 28Q20 25 28 28"/></svg>A bit low</button>
+                <button type="button" class="checkin-mood" data-mood="1" aria-pressed="false" aria-label="Mood 1: not great"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M14 16v2M26 16v2M12 30Q20 22 28 30"/></svg>Not great</button>
+          </div>
+          <label for="mood-note">Note (optional)</label>
+          <input type="text" id="mood-note" maxlength="500" autocomplete="off">
+          <p class="hint error" id="mood-error" role="alert" hidden></p>
+          <button type="submit" id="mood-submit" class="checkin-submit log-save" disabled>Save</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="log-kind" id="habit-quicklog" hidden>
+      <div class="log-step" data-ask="Which habit did you do?">
+        <div class="log-picks" id="habit-chips" role="group" aria-label="Habits"></div>
+        <p class="hint error" id="habit-error" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <!-- planned rest days (R3): app.js fills the list. -->
+    <section class="log-kind" id="rest-card" hidden>
+      <div class="log-step" data-ask="Do you want to rest today?">
+        <p>A rest day keeps your meal streak and momentum. You can take 2 in any 7 days.</p>
+        <details class="log-when">
+          <summary>Plan a different day</summary>
+          <form id="rest-form" autocomplete="off">
+            <label for="rest-date">Rest day</label>
+            <input type="date" id="rest-date" required>
+            <button type="submit" class="secondary">Add rest day</button>
+          </form>
+        </details>
+        <ul class="entry-list" id="rest-list"></ul>
+        <p class="hint error" id="rest-error" role="alert" hidden></p>
+        <button type="button" id="rest-today" class="log-save">Rest today</button>
+      </div>
+    </section>
   </dialog>
 
   <div id="celebration-banner" class="celebration-banner" hidden></div>

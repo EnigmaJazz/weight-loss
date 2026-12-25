@@ -669,13 +669,13 @@ async def test_index_html_ships_theme_toggle_and_logout(client):
 
 
 @pytest.mark.asyncio
-async def test_every_add_tile_opens_a_section_of_today(client):
+async def test_every_add_tile_opens_a_kind_of_entry(client):
     html = (await client.get("/")).text
-    today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
+    flow = _log_flow(html)
     targets = re.findall(r'class="add-tile" data-add="[a-z]+" data-target="([^"]+)"', html)
     assert len(targets) == 6
     for target in targets:
-        assert f'id="{target}"' in today, target
+        assert f'<section class="log-kind" id="{target}"' in flow, target
 
 
 @pytest.mark.asyncio
@@ -1895,8 +1895,14 @@ async def test_celebration_queue_surfaces(client):
     assert re.search(r"\.quest-delight[^}]*animation\s*:\s*none", block)
 
 
+def _log_flow(html: str) -> str:
+    """The logging steps: the dialog that holds every entry form."""
+    start = html.index('<dialog id="log-flow"')
+    return html[start : html.index("</dialog>", start)]
+
+
 # ---- check-in card (mood + habit quick-log) ------------------------------
-# The Today tab ships #checkin-card after #quests-card:
+# The logging steps (#log-flow) hold
 # a mood scale (five 1-5 buttons, optional note <= 500, submit disabled until
 # a valid mood is selected) and a habit quick-log whose chips are rendered by
 # app.js FROM the pinned HABIT_TYPES literal (no hardcoded chip HTML). Logging
@@ -1906,17 +1912,15 @@ async def test_celebration_queue_surfaces(client):
 
 
 @pytest.mark.asyncio
-async def test_index_html_ships_checkin_card_after_the_quests(client):
-    resp = await client.get("/")
-    assert resp.status_code == 200
-    html = resp.text
-    today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
-    # One card, mood first, habit second — never nested cards.
-    assert today.index('id="quests-card"') < today.index('id="checkin-card"')
-    card = today[today.index('id="checkin-card"') : today.index('id="rest-card"')]
-    assert "<h2>Check in</h2>" in card
-    # Mood section first, habit section second.
-    assert card.index('id="mood-checkin"') < card.index('id="habit-quicklog"')
+async def test_log_flow_ships_one_section_per_kind(client):
+    flow = _log_flow((await client.get("/")).text)
+    kinds = re.findall(r'<section class="log-kind" id="([^"]+)"( hidden)?>', flow)
+    assert [kind for kind, _ in kinds] == [
+        "log-weight", "log-exercise", "log-meal", "mood-checkin", "habit-quicklog", "rest-card",
+    ]
+    assert all(hidden for _, hidden in kinds)
+    # The fox asks one question in each step.
+    assert len(re.findall(r'class="log-step" data-ask="[^"]+"', flow)) == flow.count('class="log-step"') == 7
 
 
 @pytest.mark.asyncio
@@ -1924,11 +1928,11 @@ async def test_index_html_ships_mood_scale_1_to_5_and_optional_note(client):
     resp = await client.get("/")
     assert resp.status_code == 200
     html = resp.text
-    card = html[html.index('id="checkin-card"') : html.index('id="weekly-card"')]
-    # Five mood buttons, values exactly 1..5 in order, aria-pressed selection
+    card = _log_flow(html)
+    # Five mood buttons, best mood first, aria-pressed selection
     # semantics inside an accessible group; meaningful per-button labels.
     buttons = re.findall(r'class="checkin-mood"[^>]*data-mood="(\d)"', card)
-    assert buttons == ["1", "2", "3", "4", "5"]
+    assert buttons == ["5", "4", "3", "2", "1"]
     assert len(re.findall(r'aria-pressed="false"', card)) == 5
     assert 'role="group"' in card
     assert 'aria-label="Mood' in card
@@ -1938,7 +1942,7 @@ async def test_index_html_ships_mood_scale_1_to_5_and_optional_note(client):
     # Submit starts disabled; only a selected mood enables it. The class that
     # carries the disabled visual lives with the other .checkin-* rules.
     assert 'id="mood-submit"' in card
-    assert re.search(r'id="mood-submit"[^>]*class="checkin-submit"[^>]*disabled', card) is not None
+    assert re.search(r'id="mood-submit"[^>]*class="checkin-submit log-save"[^>]*disabled', card) is not None
 
 
 @pytest.mark.asyncio
@@ -1946,7 +1950,7 @@ async def test_index_html_habit_chips_are_not_hardcoded(client):
     resp = await client.get("/")
     assert resp.status_code == 200
     html = resp.text
-    card = html[html.index('id="checkin-card"') : html.index('id="weekly-card"')]
+    card = _log_flow(html)
     # The habit section ships an EMPTY container; app.js renders the chips
     # from HABIT_TYPES. No hardcoded chip HTML or raw values in the markup.
     assert 'id="habit-chips"' in card
@@ -2027,7 +2031,7 @@ async def test_index_html_checkin_hints_are_accessible(client):
     resp = await client.get("/")
     assert resp.status_code == 200
     html = resp.text
-    card = html[html.index('id="checkin-card"') : html.index('id="weekly-card"')]
+    card = _log_flow(html)
     # Error regions are role=alert; the success toast is role=status (aria-live).
     assert 'id="mood-error"' in card and 'role="alert"' in card
     assert 'id="habit-error"' in card and 'role="alert"' in card
@@ -2039,7 +2043,7 @@ async def test_style_css_checkin_rules_token_only(client):
     resp = await client.get("/static/style.css")
     assert resp.status_code == 200
     sheet = resp.text
-    for selector in (".checkin-card", ".checkin-section", ".checkin-mood", ".checkin-habit", ".checkin-submit"):
+    for selector in (".checkin-moods", ".checkin-mood", ".checkin-habit", ".checkin-submit"):
         assert selector in sheet, f"style.css must declare {selector}"
     # Token-only: every .checkin-* rule must use semantic tokens, never hex.
     rules = list(re.finditer(r"\.checkin-[a-z-]+\s*\{[^}]*}", sheet))
@@ -2048,16 +2052,12 @@ async def test_style_css_checkin_rules_token_only(client):
         assert re.search(r"#[0-9a-fA-F]{3,8}\b", rule.group(0)) is None, (
             "checkin CSS must be token-only (no hex literals)"
         )
-    # Sections separated by a full-width token border (never a side stripe).
-    assert re.search(r"\.checkin-section\s*\+\s*\.checkin-section\s*\{[^}]*border-top", sheet) is not None
-    # Disabled submit mirrors the controls: reduced opacity + default cursor,
-    # accent fill preserved on hover (base button:hover must not re-enable).
-    assert re.search(r"\.checkin-submit:disabled\s*\{[^}]*opacity", sheet) is not None
-    assert re.search(r"\.checkin-submit:disabled\s*\{[^}]*cursor:\s*default", sheet) is not None
-    assert re.search(r"\.checkin-submit:disabled:hover\s*\{[^}]*var\(--accent\)", sheet) is not None
-    # Mood row stays usable on narrow mobile: the base rule already wraps
-    # (.checkin-mood-row,.checkin-habit-row carries flex-wrap unconditionally).
-    assert re.search(r"\.checkin-mood-row\s*,\s*\.checkin-habit-row\s*\{[^}]*flex-wrap", sheet) is not None
+    # The disabled submit can cover a mood row, so its pale fill is opaque and
+    # stays on hover (base button:hover must not re-enable the look).
+    disabled = re.search(r"\.checkin-submit:disabled,\s*\.checkin-submit:disabled:hover\s*\{([^}]*)}", sheet)
+    assert disabled is not None
+    assert "color-mix(" in disabled.group(1) and "cursor: default" in disabled.group(1)
+    assert "opacity" not in disabled.group(1)
 
 
 # ---- check-in follow-ups: row affordance, history card, theme-color --------
@@ -2076,27 +2076,30 @@ async def test_start_opens_a_form_for_every_quest_that_an_entry_completes(client
         assert f'id="{section_id}"' in html
     # A navigation control, so it stays outside the mutation controls.
     assert 'className = "quest-goto"' in _js_fn_body(body, "buildQuestActions")
-    assert "goToSection(target)" in _js_fn_body(body, "startQuest")
-    goto = _js_fn_body(body, "goToSection")
-    assert "scrollIntoView" in goto and "reducedMotion()" in goto
-    assert ".focus(" in goto
+    assert "openLog(target)" in _js_fn_body(body, "startQuest")
+    assert ".showModal()" in _js_fn_body(body, "openLog")
+    # The question gets the focus, so no keyboard opens over the step.
+    assert '$("log-question").focus()' in _js_fn_body(body, "showLogStep")
 
 
 @pytest.mark.asyncio
-async def test_today_is_the_path_or_one_form(client):
+async def test_today_is_only_the_path(client):
     html = (await client.get("/")).text
     today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
-    cards = re.findall(r'<section class="card ([^"]*)" id="([^"]+)"[^>]*?( hidden)?>', today)
-    assert len(cards) == 5
-    assert all("log-card" in classes and hidden for classes, _, hidden in cards), cards
+    assert today.count("<section") == 1 and "<form" not in today
     path = today[today.index('id="quest-path"') : today.index("</section>")]
     assert 'id="quests-card"' in path and 'id="path-say" role="status"' in path
     assert 'id="path-chest"' in path and 'role="button" tabindex="0"' in path
     body = (await client.get("/static/app.js")).text
     # Quest titles are text, never markup.
     assert "quest.title" not in re.sub(r'setAttribute\("aria-label"[^\n]*', "", _js_fn_body(body, "buildPathStop"))
-    for save in ("addEntry", "addExercise", "addMeal", "submitMood", "logHabit"):
-        assert "showPath()" in _js_fn_body(body, save), save
+    # Each save closes the steps and goes back to the path, only after the server accepts it.
+    for save in ("addEntry", "addExercise", "addMeal"):
+        assert "return saveLog(" in _js_fn_body(body, save), save
+    for save in ("saveLog", "submitMood", "logHabit"):
+        fn = _js_fn_body(body, save)
+        assert fn.index("await fetchJson(") < fn.index("closeLog()"), save
+    assert 'switchTab("today")' in _js_fn_body(body, "closeLog")
 
 
 @pytest.mark.asyncio
@@ -2123,7 +2126,7 @@ async def test_mood_labels_match_the_checkin_buttons(client):
     buttons = re.findall(r'data-mood="\d"[^>]*aria-label="Mood \d: ([^"]+)"', html)
     declared = re.search(r"const MOOD_LABELS = (\[[^\]]*\]);", script)
     assert declared is not None, "format.js must declare MOOD_LABELS"
-    assert ast.literal_eval(declared.group(1)) == buttons
+    assert ast.literal_eval(declared.group(1)) == buttons[::-1]
     assert len(buttons) == 5
 
 
@@ -2146,12 +2149,9 @@ async def test_open_quests_offer_their_levels(client):
 
 
 @pytest.mark.asyncio
-async def test_today_ships_the_rest_day_card(client):
-    html = (await client.get("/")).text
-    today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
-    assert 'id="rest-card"' in today
-    limit = f"You can take {REST_DAYS_PER_SPAN} in any {REST_SPAN_DAYS} days."
-    assert limit in today
+async def test_log_flow_ships_the_rest_day_step(client):
+    flow = _log_flow((await client.get("/")).text)
+    assert f"You can take {REST_DAYS_PER_SPAN} in any {REST_SPAN_DAYS} days." in flow
     body = (await client.get("/static/app.js")).text
     assert "loadRestDays()" in _js_fn_body(body, "loadData")
     change = _js_fn_body(body, "changeRestDay")
