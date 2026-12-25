@@ -470,7 +470,91 @@ main {
 }
 
 .tab-panel > .card + .card { margin-top: 1.25rem; }
-#log-back { margin: 0 0 1.25rem; }
+
+/* Logging steps (interface redesign step 3): a dialog that fills the screen. */
+#log-flow {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: calc(12px + env(safe-area-inset-top)) max(16px, calc(50% - 15rem)) calc(16px + env(safe-area-inset-bottom));
+  border: none;
+  overscroll-behavior: contain;
+  background: var(--card);
+  color: var(--text);
+}
+#log-flow[open],
+.log-kind,
+.log-kind > form,
+.log-step { display: flex; flex-direction: column; }
+#log-flow[open] { animation: sheet-up 0.22s ease-out; }
+.log-kind,
+.log-kind > form,
+.log-step { flex: 1 0 auto; }
+
+.log-head { display: flex; align-items: center; gap: 12px; }
+.log-nav,
+.log-nav:hover { display: grid; place-content: center; width: 48px; margin: 0; padding: 0; background: none; box-shadow: none; color: var(--muted); }
+.log-nav[aria-label="Close"] .log-arrow,
+.log-nav[aria-label="Back"] .log-x { display: none; }
+.log-track { flex: 1; height: 16px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+#log-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.3s ease; }
+
+.log-ask { display: flex; align-items: center; gap: 12px; margin: 10px 0 16px; }
+.log-ask svg { flex: none; width: 72px; height: 92px; }
+.log-ask h2 { margin: 0; padding: 10px 16px; border: 2px solid var(--border); border-radius: var(--radius-lg); font-size: 1.3rem; line-height: 1.25; }
+.log-ask h2:focus { outline: none; }
+
+/* The main button stays in view when a step is longer than the screen. The
+ * second shadow hides the step below the button. */
+.log-save { box-shadow: 0 4px 0 var(--edge), 0 24px 0 var(--card); position: sticky; bottom: 0; width: 100%; margin-top: auto; min-height: 56px; font-size: 1.15rem; }
+
+.log-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.log-pick {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 16px 8px;
+  border: 2px solid var(--border);
+  border-bottom-width: 5px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  background: var(--card);
+  color: var(--text);
+  font-size: 1.05rem;
+}
+.log-pick:hover { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.log-pick[aria-pressed="true"] { border-color: var(--accent); }
+.log-pick .line-icon { width: 46px; height: 46px; color: var(--qi-movement); }
+.checkin-habit .line-icon { color: var(--qi-nutrition); }
+
+.log-number { display: grid; justify-items: center; font-size: 1.1rem; font-weight: 600; }
+.log-number input[type="number"] {
+  width: 100%;
+  margin: 0;
+  border: none;
+  background: none;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 4.25rem;
+  font-weight: 600;
+  line-height: 1;
+  appearance: textfield;
+}
+.log-number input::-webkit-inner-spin-button { appearance: none; }
+#entry-st-lb { display: flex; align-items: baseline; justify-content: center; }
+#entry-st-lb input { width: 2.2ch; padding: 0; text-align: right; margin-right: 6px; }
+#entry-st-lb #entry-lb { width: 3.4ch; }
+.log-stepper { display: flex; gap: 22px; margin: 18px 0; }
+.log-stepper button { width: 76px; height: 64px; margin: 0; padding: 0; border-radius: 20px; font-size: 2.2rem; line-height: 1; touch-action: manipulation; }
+.log-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.log-chips button { margin: 0; }
+.log-units { margin: 0; padding: 0; border: none; }
+.log-units .radio-option { margin: 0 8px; min-height: 44px; }
+.log-when { margin: 20px 0; }
+.log-when summary { min-height: 44px; line-height: 44px; text-align: center; color: var(--muted); cursor: pointer; }
 
 /* Quest path (interface redesign step 2): Today fills the screen between the
  * two bars. The scene uses the island tokens, so it follows the theme. */
@@ -1472,49 +1556,30 @@ button.link:hover { color: var(--accent); background: none; }
   font-size: 0.9rem;
 }
 
-/* check-in card (r1-mood-habit): mood scale + habit quick-log on Today.
- * Token-only (no palette hex); the two sections are separated by a full-width
- * token border (never a side stripe or nested cards). Controls are static —
- * no animation — so no reduced-motion additions are needed. */
-.checkin-card {
-  /* card layout comes from the shared .card rule; this scope hook keeps the
-   * .checkin-* family discoverable and token-only. */
-}
-
-.checkin-section + .checkin-section {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
-}
-
-.checkin-section h3 {
-  margin: 0 0 var(--space-2);
-  font-size: 0.95rem;
-  color: var(--accent-dark);
-}
-
-.checkin-mood-row,
-.checkin-habit-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
+/* Mood faces and habit buttons in the logging steps (token-only). */
+.checkin-moods { display: grid; gap: 10px; }
 .checkin-mood {
-  flex: 1 1 3rem;
-  min-height: 48px;
-  padding: 0.35rem 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
   margin: 0;
+  padding: 6px 16px;
   border: 2px solid var(--border);
-  box-shadow: 0 3px 0 var(--border);
-  border-radius: var(--radius-md);
+  border-bottom-width: 5px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
   background: var(--card);
-  color: var(--accent-dark);
-  font-family: var(--font-body);
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
+  color: var(--text);
+  font-size: 1.1rem;
 }
+.checkin-mood svg { width: 44px; height: 44px; fill: var(--face); }
+.checkin-mood path { fill: none; stroke: var(--fox-outline); stroke-width: 3; stroke-linecap: round; }
+.checkin-mood[data-mood="1"] { --face: var(--qi-sleep); }
+.checkin-mood[data-mood="2"] { --face: var(--qi-movement); }
+.checkin-mood[data-mood="3"] { --face: var(--island-sun); }
+.checkin-mood[data-mood="4"] { --face: var(--qi-weight); }
+.checkin-mood[data-mood="5"] { --face: var(--qi-exercise); }
 
 .checkin-mood:hover {
   background: color-mix(in srgb, var(--accent) 10%, var(--card));
@@ -1537,35 +1602,16 @@ button.link:hover { color: var(--accent); background: none; }
  * unselected card background must never mask the active state. */
 .checkin-mood[aria-pressed="true"]:disabled:hover { background: var(--accent); }
 
-.checkin-habit {
-  min-height: 48px;
-  padding: 0.35rem 0.8rem;
-  margin: 0;
-  border: 2px solid var(--border);
-  box-shadow: 0 3px 0 var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--accent-dark);
-  font-family: var(--font-body);
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.checkin-habit:hover {
-  background: color-mix(in srgb, var(--accent) 10%, var(--card));
-}
-
 .checkin-habit:disabled:hover { background: var(--card); }
 
 /* Disabled (no selection / pending) submit mirrors the check-in controls:
- * reduced opacity + default cursor, accent fill preserved on hover so the
- * base button:hover never re-enables the look. No animation on this card. */
-.checkin-submit:disabled {
-  opacity: 0.55;
+ * a pale fill + default cursor, kept on hover so the base button:hover never
+ * re-enables the look. The fill is opaque: the button can cover a mood row. */
+.checkin-submit:disabled,
+.checkin-submit:disabled:hover {
+  background: color-mix(in srgb, var(--accent) 55%, var(--card));
   cursor: default;
 }
-
-.checkin-submit:disabled:hover { background: var(--accent); }
 .weekly-status-row:last-child,
 .weekly-history-row:last-child { border-bottom: none; }
 .weekly-status-row[data-met="true"] { color: var(--accent-dark); font-weight: 600; }

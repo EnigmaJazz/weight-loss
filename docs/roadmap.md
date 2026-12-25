@@ -70,7 +70,7 @@ Approved mock-up: a quest path on the island, one large task per screen, bright 
 
 - [x] Step 1, frame: bottom bar, progress bar at the top, "+" sheet, raised cards and buttons
 - [x] Step 2, Today: the quest path with the fox replaces the long page; the progress cards moved to Journey
-- [ ] Step 3, logging: full-screen steps for each kind of entry
+- [x] Step 3, logging: full-screen steps for each kind of entry, with large buttons and amounts
 - [ ] Step 4, Journey and Me: small cards that open the full view
 - [ ] Step 5, rewards: full-screen quest and level celebrations
 
