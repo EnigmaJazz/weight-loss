@@ -14,6 +14,7 @@ import routes as routes_module
 from auth import generate_session_token, hash_session_token
 from constants import SESSION_COOKIE_NAME, SESSION_EXPIRY_SECONDS
 from database import run_db
+from tests.conftest import INVITE_CODE
 
 
 def _session_token(resp: httpx.Response) -> str:
@@ -34,6 +35,7 @@ async def _register(
             "username": username,
             "password": password,
             "email": f"{username}@example.com",
+            "invite_code": INVITE_CODE,
         },
     )
 

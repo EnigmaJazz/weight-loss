@@ -12,6 +12,7 @@ import pytest
 
 from database import Database
 from main import create_app, init_app_state
+from tests.conftest import INVITE_CODE
 
 # The five pre-auth table definitions, exactly as they existed before
 # user-accounts-auth (single-user, no user_id, global UNIQUE/PK constraints).
@@ -266,6 +267,7 @@ async def test_registered_users_start_empty_after_migration(tmp_path):
                 "username": "alice",
                 "password": "password123",
                 "email": "alice@example.com",
+                "invite_code": INVITE_CODE,
             },
         )
         assert resp.status_code == 201
@@ -285,6 +287,7 @@ async def test_registered_users_start_empty_after_migration(tmp_path):
                 "username": "bob",
                 "password": "password123",
                 "email": "bob@example.com",
+                "invite_code": INVITE_CODE,
             },
         )
         assert resp.status_code == 201

@@ -1,8 +1,10 @@
 """HTTP API routes for the weight-loss tracker."""
 
 import asyncio
+import hmac
 import json
 import re
+import time
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal, Optional
@@ -36,6 +38,7 @@ from constants import (
     HABIT_TYPES,
     IMPORT_CHART_DAYS,
     IMPORT_MAX_BODY_BYTES,
+    INVITE_CODE,
     NOTIFICATION_TYPES,
     PRIMARY_GOALS,
     PUBLIC_URL,
@@ -92,6 +95,7 @@ from rewards import (
     reward_state,
 )
 from streaks import streak_state
+from throttle import address_key
 from units import (
     calculate_bmi,
     classify_bmi,
@@ -196,6 +200,7 @@ class RegisterIn(BaseModel):
     username: str
     password: str
     email: str
+    invite_code: str = ""
 
     @field_validator("username")
     @classmethod
@@ -831,15 +836,46 @@ async def _establish_session(
     _set_session_cookie(response, token, expires_at)
 
 
+def _refuse_wait(seconds: int) -> None:
+    """429 when the limiter asks the client to wait."""
+    if seconds > 0:
+        minutes = -(-seconds // 60)
+        unit = "minute" if minutes == 1 else "minutes"
+        raise HTTPException(
+            status_code=429,
+            detail=f"too many attempts, try again in {minutes} {unit}",
+            headers={"Retry-After": str(seconds)},
+        )
+
+
+def _count_address(request: Request) -> str:
+    """Count one attempt from the client's address and return its key. The
+    address comes from the local Tailscale proxy, which uvicorn trusts."""
+    key = address_key(request.client.host if request.client else "unknown")
+    _refuse_wait(request.app.state.address_throttle.take(key, time.monotonic()))
+    return key
+
+
 # ---- authentication routes ----------------------------------------------
 
 
 @router.post("/api/auth/register", status_code=201)
 async def register(
     payload: RegisterIn,
+    request: Request,
     response: Response,
     db: Database = Depends(get_db),
 ) -> dict[str, Any]:
+    """Create an account for a person who has the invite code. The code is
+    checked first, so nobody else learns which usernames exist."""
+    address = _count_address(request)
+    if not INVITE_CODE:
+        raise HTTPException(status_code=403, detail="registration is closed")
+    if not hmac.compare_digest(
+        payload.invite_code.strip().encode(), INVITE_CODE.encode()
+    ):
+        raise HTTPException(status_code=403, detail="wrong invite code")
+    request.app.state.address_throttle.give_back(address)
     salt = generate_password_salt()
     password_hash = await asyncio.to_thread(hash_password, payload.password, salt)
     try:
@@ -858,14 +894,21 @@ async def register(
 @router.post("/api/auth/login")
 async def login(
     payload: LoginIn,
+    request: Request,
     response: Response,
     db: Database = Depends(get_db),
 ) -> dict[str, Any]:
+    address = _count_address(request)
+    accounts = request.app.state.account_throttle
+    account = f"login:{payload.username}"
+    _refuse_wait(accounts.take(account, time.monotonic()))
     user = await run_db(db.get_user_by_username, payload.username)
     if user is None or not await asyncio.to_thread(
         verify_password, payload.password, user.salt, user.password_hash
     ):
         raise HTTPException(status_code=401, detail="invalid username or password")
+    accounts.clear(account)
+    request.app.state.address_throttle.give_back(address)
     await _establish_session(response, db, user)
     logger.info("logged in user %s", user.username)
     return _user_view(user)
@@ -920,6 +963,7 @@ async def logout(
 @router.post("/api/auth/forgot-password")
 async def forgot_password(
     payload: ForgotPasswordIn,
+    request: Request,
     db: Database = Depends(get_db),
 ) -> dict[str, str]:
     """Issue a one-time reset token and email its link.
@@ -929,6 +973,9 @@ async def forgot_password(
     enumeration). When SMTP is unconfigured or delivery fails, the raw token
     is logged as a dev fallback instead of the request failing.
     """
+    _count_address(request)
+    accounts = request.app.state.account_throttle
+    _refuse_wait(accounts.take(f"reset:{payload.email}", time.monotonic()))
     user = await run_db(db.get_user_by_email, payload.email)
     if user is not None:
         token = generate_reset_token()
@@ -959,6 +1006,7 @@ async def forgot_password(
 @router.post("/api/auth/reset-password")
 async def reset_password(
     payload: ResetPasswordIn,
+    request: Request,
     db: Database = Depends(get_db),
 ) -> dict[str, str]:
     """Set a new password with a one-time reset token.
@@ -976,6 +1024,7 @@ async def reset_password(
     await run_db(
         db.reset_user_password, user.id, password_hash, salt, token_hash
     )
+    request.app.state.account_throttle.clear(f"login:{user.username}")
     logger.info("password reset for user %s", user.username)
     return {"message": "password reset — you can log in now"}
 

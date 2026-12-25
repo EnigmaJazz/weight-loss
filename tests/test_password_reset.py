@@ -16,7 +16,7 @@ import pytest
 import routes as routes_module
 from auth import generate_reset_token, hash_reset_token, hash_session_token
 from database import DuplicateEmailError, run_db
-from tests.conftest import DEFAULT_PASSWORD
+from tests.conftest import INVITE_CODE, DEFAULT_PASSWORD
 from urllib.parse import parse_qs, urlparse
 
 import mailer as mailer_module
@@ -64,6 +64,7 @@ async def _register(
             "username": username,
             "password": password,
             "email": email if email is not None else f"{username}@example.com",
+            "invite_code": INVITE_CODE,
         },
     )
 

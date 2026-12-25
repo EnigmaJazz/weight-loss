@@ -444,6 +444,19 @@ SESSION_COOKIE_SECURE = (
     os.environ.get("WEIGHT_LOSS_COOKIE_SECURE", "").lower() in ("1", "true", "yes")
 )
 
+# ---- public access ----
+
+# A new account needs this code. Without a code nobody can register.
+INVITE_CODE = os.environ.get("WEIGHT_LOSS_INVITE_CODE", "").strip()
+
+# Attempts at login, registration and password reset before a client must wait.
+THROTTLE_FREE_PER_ACCOUNT = 5
+THROTTLE_FREE_PER_ADDRESS = 20  # a household can share one address
+THROTTLE_FIRST_WAIT_S = 30
+THROTTLE_MAX_WAIT_S = 15 * 60
+THROTTLE_FORGET_S = 24 * 60 * 60
+THROTTLE_MAX_KEYS = 10_000
+
 # ---- email password reset (password-reset) ----
 
 # One-time reset token: random urlsafe secret; only its SHA-256 hash is stored.
