@@ -1864,9 +1864,10 @@ async def test_journey_collectibles_surface(client):
 @pytest.mark.asyncio
 async def test_celebration_queue_surfaces(client):
     html = (await client.get("/")).text
-    assert re.search(r'id="celebration-banner"[^>]*\shidden', html)
+    reward = html[html.index('<dialog id="reward"'):]
+    assert 'id="reward-next"' in reward[: reward.index("</dialog>")]
     fmt = (await client.get("/static/format.js")).text
-    for fn in ("questStatusChanged", "weeklyMetDiff", "collectibleKeysetDiff", "enqueueCelebrations"):
+    for fn in ("questStatusChanged", "questReward", "rewardScreen", "weeklyMetDiff", "collectibleKeysetDiff", "enqueueCelebrations"):
         assert f"function {fn}" in fmt
     assert "enqueueCelebrations" in fmt.split("const api =")[1]
     body = (await client.get("/static/app.js")).text
@@ -1885,15 +1886,13 @@ async def test_celebration_queue_surfaces(client):
     assert "fireConfetti(" not in ra and "enqueueCelebrationEvents(" in ra
     sc = _js_fn_body(body, "showCelebration")
     assert "reducedMotion()" in sc
-    assert "show();" in sc  # non-level celebrations must render before their delay
+    assert "return showReward(" in sc  # quests and levels hold the queue until closed
+    assert "show();" in sc  # toasts must render before their delay
     assert 'matchMedia("(prefers-reduced-motion: reduce)")' in body
     sheet = (await client.get("/static/style.css")).text
-    for rule in re.finditer(r"\.celebration-banner[a-z-]*\s*\{[^}]*}", sheet):
-        assert not re.search(r"#[0-9a-fA-F]{3,8}\b", rule.group(0))
-    assert re.search(r"\.quest-delight\s*\{", sheet)
+    assert re.search(r"#reward\s*\{", sheet)
     block = sheet[sheet.index("@media (prefers-reduced-motion: reduce)"):]
-    assert re.search(r"\.celebration-banner[^}]*transition\s*:\s*none", block)
-    assert re.search(r"\.quest-delight[^}]*animation\s*:\s*none", block)
+    assert re.search(r"\.reward-fox[^}]*animation\s*:\s*none", block)
 
 
 def _log_flow(html: str) -> str:

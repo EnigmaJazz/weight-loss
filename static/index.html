@@ -1245,7 +1245,14 @@
     </section>
   </dialog>
 
-  <div id="celebration-banner" class="celebration-banner" hidden></div>
+  <dialog id="reward" aria-labelledby="reward-title" aria-describedby="reward-text">
+    <svg class="reward-fox" viewBox="0 0 64 82" aria-hidden="true"><use href="#island-fox-full-symbol"/></svg>
+    <h2 id="reward-title"></h2>
+    <p id="reward-text"></p>
+    <dl id="reward-stats"></dl>
+    <button type="button" id="reward-next" autofocus>Continue</button>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="/static/format.js"></script>
   <script src="/static/auth.js"></script>

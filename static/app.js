@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questStatusChanged, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange } = globalThis.WeightFormat;
 const {
   normalizeUsername,
   validateUsername,
@@ -61,13 +61,12 @@ function toast(msg) {
   }, 3000);
 }
 
-/* Celebration queue (S6): producers stage, one flush per load plays level >
- * achievement > weekly/collectible > quest (R18); reduced motion in show layer. */
+/* Celebration queue (S6): producers stage, one flush per load plays finished
+ * quests > level > achievement > the rest. Quests and levels fill the screen;
+ * the others are toasts, so they wait until the screen is closed. */
 
 let celebrationQueue = [];
 let celebrationProcessing = false;
-let bannerResolve = null;
-let bannerTimer = null;
 
 function enqueueCelebrationEvents(events) {
   celebrationQueue.push(...(events ?? []));
@@ -89,19 +88,18 @@ async function flushCelebrationQueue() {
 const wait = (ms = 3000) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function showCelebration(ev) {
+  if (ev.type === "quest_done" || ev.type === "level_up") {
+    return showReward(rewardScreen(ev, journeyData.records?.current_streak));
+  }
   const show = {
-    level_up: () => showCelebrationBanner(`Level ${ev.to} · ${ev.title}`),
     achievement: () => { if (!reducedMotion()) fireConfetti(); toast(`Achievement unlocked: ${ev.title}`); },
     weekly_met: () => toast(ev.goal === "quests" ? "Weekly quests met! +40 XP" : "Good days met! +40 XP"),
     collectible_first_earn: () => toast(`Collectible earned: ${(ev.titles ?? []).join(", ")}`),
     new_record: () => toast(`New record: ${ev.label}, ${ev.value}`),
-    quest_delight: () => showQuestDelight(ev.questId),
   }[ev.type];
   if (!show) return;
-  // level_up holds the queue until the banner dismisses (auto ~3s or tap).
-  if (ev.type === "level_up") return show();
   show();
-  return wait(ev.type === "quest_delight" ? 1000 : 3000);
+  return wait();
 }
 
 function drainCelebrationSignals() {
@@ -112,47 +110,33 @@ function drainCelebrationSignals() {
   return events;
 }
 
-function hideCelebrationBanner() {
-  const banner = $("celebration-banner");
-  banner.classList.remove("is-visible");
-  banner.hidden = true;
-  const done = bannerResolve;
-  bannerResolve = null;
-  if (done) done();
-}
-
-function showCelebrationBanner(text) {
-  const banner = $("celebration-banner");
-  banner.textContent = text;
-  banner.hidden = false;
-  if (reducedMotion()) banner.classList.add("is-visible");
-  else requestAnimationFrame(() => banner.classList.add("is-visible"));
+/* The full-screen reward. The promise resolves when the user closes it with
+ * Continue, Escape or the phone's back gesture. */
+function showReward({ tone, title, text, stats }) {
+  const dialog = $("reward");
+  dialog.dataset.tone = tone;
+  $("reward-title").textContent = title;
+  $("reward-text").textContent = text;
+  $("reward-stats").replaceChildren(...stats.map(([label, value]) => {
+    const stat = document.createElement("div");
+    const name = document.createElement("dt");
+    name.textContent = label;
+    const number = document.createElement("dd");
+    number.textContent = value;
+    stat.append(name, number);
+    return stat;
+  }));
+  dialog.showModal();
+  fireConfetti(dialog);
   return new Promise((resolve) => {
-    bannerResolve = resolve;
-    clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(hideCelebrationBanner, 3000);
+    dialog.addEventListener("close", () => {
+      for (const piece of dialog.querySelectorAll(".confetti-piece")) piece.remove();
+      resolve();
+    }, { once: true });
   });
 }
 
-$("celebration-banner").addEventListener("click", () => {
-  clearTimeout(bannerTimer);
-  hideCelebrationBanner();
-});
-
-/* Quest-completion delight (R15): one brief checkmark; reduced-motion users
- * get the same checkmark statically. */
-function showQuestDelight(questId) {
-  const row = document.querySelector(`#quests-card .quest-row[data-quest-id="${questId}"]`);
-  if (!row) return;
-  const mark = document.createElement("span");
-  mark.className = "quest-delight";
-  mark.setAttribute("aria-hidden", "true");
-  mark.textContent = "✓";
-  if (reducedMotion()) return row.append(mark);
-  mark.classList.add("is-animating");
-  mark.addEventListener("animationend", () => mark.remove());
-  row.append(mark);
-}
+$("reward-next").addEventListener("click", () => $("reward").close());
 
 async function fetchJson(url, options) {
   const res = await fetch(url, options);
@@ -235,7 +219,16 @@ function showAuthScreen() {
   onboardingScreen.hidden = true;
   trackerEl.hidden = true;
   setSignedInFrame(false);
+  forgetProgress();
   showAuthForm();
+}
+
+/* The next user of this browser must not get rewards for the difference
+ * between two accounts. */
+function forgetProgress() {
+  celebrationQueue = [];
+  prevEarned = prevWorldStage = prevLevel = pendingLevelUp = null;
+  prevQuestStatus = prevAchievementKeys = prevCollectibleKeys = null;
 }
 
 function showTracker() {
@@ -1649,7 +1642,8 @@ function drawBars(canvas, ctx, values, labels) {
 const CONFETTI_COLORS = ["var(--fox)", "var(--gold)", "var(--accent)", "var(--danger)"];
 const CONFETTI_COUNT = 24;
 
-function fireConfetti() {
+/* A modal dialog covers the page, so its burst goes inside the dialog. */
+function fireConfetti(host = document.body) {
   // Reduced-motion gate: never spawn pieces for users who opt out (the CSS
   // reduced-motion block hides any strays as well).
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1664,7 +1658,7 @@ function fireConfetti() {
     piece.style.setProperty("--color", CONFETTI_COLORS[i % CONFETTI_COLORS.length]);
     piece.style.left = `${20 + Math.random() * 60}%`;
     piece.addEventListener("animationend", () => piece.remove());
-    document.body.append(piece);
+    host.append(piece);
   }
 }
 
@@ -1789,9 +1783,9 @@ async function loadQuestsAndXp() {
     prevWorldStage = currentStage;
     const level = xpRes.value.level;
     if (prevLevel !== null && level > prevLevel) {
-      // Level-up banner (R14): stage on fulfilled read; the mutateQuest
+      // Level-up reward (R14): stage on fulfilled read; the mutateQuest
       // marker supplies the precise pre-transition level.
-      enqueueCelebrationEvents([{ type: "level_up", from: pendingLevelUp?.to === level ? pendingLevelUp.from : prevLevel, to: level, title: xpRes.value.title }]);
+      enqueueCelebrationEvents([{ type: "level_up", from: pendingLevelUp?.to === level ? pendingLevelUp.from : prevLevel, to: level, title: xpRes.value.title, totalXp: xpRes.value.total_xp, nextLevelAt: xpRes.value.next_level_at }]);
     }
     pendingLevelUp = null;
     prevLevel = level;
@@ -2539,7 +2533,8 @@ function renderQuests(data) {
     list.append(row);
   }
   renderPath(data.quests);
-  enqueueCelebrationEvents(questStatusChanged(prevQuestStatus, data.quests).map((d) => ({ type: "quest_delight", questId: d.questId })));
+  const reward = questReward(prevQuestStatus, data.quests);
+  if (reward) enqueueCelebrationEvents([reward]);
   prevQuestStatus = data.quests.map((q) => ({ id: q.id, status: q.status }));
 }
 
