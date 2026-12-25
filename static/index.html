@@ -40,15 +40,20 @@
 </head>
 <body>
   <div class="container">
-    <header>
+    <header id="brand-header">
       <div class="header-row">
         <span class="mascot" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect class="mascot-tile" width="64" height="64" rx="12"/><use href="#island-fox-symbol"/></svg></span>
         <h1>Weight Loss Tracker</h1>
         <button id="theme-toggle" type="button" class="secondary" aria-label="Toggle theme">🌙</button>
-        <button id="logout-btn" type="button" class="secondary" hidden>Log out</button>
       </div>
       <p class="tagline">Log your weight, earn checkpoints, and get daily reminders.</p>
     </header>
+
+    <div id="topbar" class="topbar" role="group" aria-label="Your progress" hidden>
+      <span class="topbar-stat"><span aria-hidden="true">🔥</span><strong id="topbar-streak">0</strong><span class="sr-only">day streak</span></span>
+      <span class="topbar-level"><span id="topbar-level">Level 1</span><span class="topbar-track" aria-hidden="true"><span id="topbar-fill"></span></span></span>
+      <span class="topbar-stat"><span aria-hidden="true">⭐</span><strong id="topbar-xp">0</strong><span class="sr-only">XP</span></span>
+    </div>
 
     <main>
       <section class="card" id="auth-screen">
@@ -271,12 +276,6 @@
       </section>
 
       <div id="tracker" hidden>
-        <nav class="tabs" role="tablist">
-          <button type="button" class="tab-btn active" data-tab="today" role="tab" aria-selected="true">Today</button>
-          <button type="button" class="tab-btn" data-tab="journey" role="tab" aria-selected="false">Journey</button>
-          <button type="button" class="tab-btn" data-tab="world" role="tab" aria-selected="false">World</button>
-          <button type="button" class="tab-btn" data-tab="me" role="tab" aria-selected="false">Me</button>
-        </nav>
 
         <div class="tab-panel" id="tab-today">
           <section class="card" id="summary-card">
@@ -375,7 +374,7 @@
             <p class="hint" id="weekly-exempt" hidden></p>
           </section>
 
-          <section class="card">
+          <section class="card" id="log-weight-card">
             <h2>Log weight</h2>
             <form id="entry-form" autocomplete="off">
               <label for="entry-date">Date</label>
@@ -409,7 +408,7 @@
             <div id="rewards-content"></div>
           </section>
 
-          <section class="card">
+          <section class="card" id="log-exercise-card">
             <h2>Log exercise</h2>
             <form id="exercise-form" autocomplete="off">
               <label for="exercise-date">Date</label>
@@ -424,7 +423,7 @@
             </form>
           </section>
 
-          <section class="card">
+          <section class="card" id="log-meal-card">
             <h2>Log meal</h2>
             <form id="meal-form" autocomplete="off">
               <label for="meal-date">Date</label>
@@ -932,6 +931,7 @@
               <input type="email" id="account-email" placeholder="you@example.com">
               <button type="submit">Save email</button>
             </form>
+            <button id="logout-btn" type="button" class="secondary">Log out</button>
           </section>
 
           <section class="card">
@@ -1090,6 +1090,16 @@
             <button id="test-push" type="button" class="secondary" hidden>Send test notification</button>
           </section>
         </div>
+
+        <div class="tabbar">
+          <nav class="tabs" role="tablist" aria-label="Pages">
+            <button type="button" class="tab-btn active" data-tab="today" role="tab" aria-selected="true"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.3"/></svg>Today</button>
+            <button type="button" class="tab-btn" data-tab="journey" role="tab" aria-selected="false"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg>Journey</button>
+            <button type="button" class="tab-btn" data-tab="world" role="tab" aria-selected="false"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-9M12 11C7 11 5 8 5 4c5 0 7 3 7 7Zm0 3c0-4 2-6 7-6 0 4-2 6-7 6ZM5 20h14"/></svg>Island</button>
+            <button type="button" class="tab-btn" data-tab="me" role="tab" aria-selected="false"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg>Me</button>
+          </nav>
+          <button type="button" id="add-btn" aria-label="Add an entry" aria-haspopup="dialog"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
       </div>
     </main>
 
@@ -1097,6 +1107,19 @@
       <p>Weights shown in kg with the imperial form chosen in Me.</p>
     </footer>
   </div>
+
+  <dialog id="add-sheet" aria-labelledby="add-title">
+    <h2 id="add-title">What do you want to add?</h2>
+    <div class="add-grid">
+      <button type="button" class="add-tile" data-add="weight" data-target="log-weight-card"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 11a4.5 4.5 0 0 1 8 0ZM12 11l1.5-3"/></svg>Weight</button>
+      <button type="button" class="add-tile" data-add="exercise" data-target="log-exercise-card"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6Z"/></svg>Exercise</button>
+      <button type="button" class="add-tile" data-add="meal" data-target="log-meal-card"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 12v9M17 21v-7h-2.5V8c0-3 1-5 2.5-5Z"/></svg>Meal</button>
+      <button type="button" class="add-tile" data-add="mood" data-target="mood-checkin"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.3 3.5 9.3A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.3c0 6-8.5 11.2-8.5 11.2Z"/></svg>Mood</button>
+      <button type="button" class="add-tile" data-add="habit" data-target="habit-quicklog"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6.5 6.8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 9.8 12 3 12 3Z"/></svg>Habit</button>
+      <button type="button" class="add-tile" data-add="rest" data-target="rest-card"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z"/></svg>Rest day</button>
+    </div>
+    <button type="button" class="secondary" id="add-close">Close</button>
+  </dialog>
 
   <div id="celebration-banner" class="celebration-banner" hidden></div>
   <div id="toast" class="toast" hidden></div>

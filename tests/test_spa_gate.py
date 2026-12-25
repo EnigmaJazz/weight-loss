@@ -653,23 +653,29 @@ async def test_index_html_ships_fouc_head_script(client):
 
 
 @pytest.mark.asyncio
-async def test_index_html_ships_theme_toggle_beside_logout(client):
-    """The header must ship #theme-toggle (always visible, beside
-    #logout-btn) with an aria-label (design D3: visible pre-auth; D4:
-    grouped with logout at flex-end)."""
+async def test_index_html_ships_theme_toggle_and_logout(client):
+    """The login header must ship #theme-toggle with an aria-label, visible
+    before login; #logout-btn is in the Me panel, which only the tracker shows."""
     resp = await client.get("/")
     assert resp.status_code == 200
     html = resp.text
     header_row = html[html.index('<div class="header-row">') : html.index("</header>")]
     assert 'id="theme-toggle"' in header_row
     assert "aria-label=" in header_row, "theme toggle must carry an aria-label"
-    toggle_at = header_row.index('id="theme-toggle"')
-    logout_at = header_row.index('id="logout-btn"')
-    assert toggle_at < logout_at, "theme-toggle must sit before #logout-btn"
-    # D3: the toggle is always visible — no hidden attribute (unlike logout).
-    assert "hidden" not in header_row[header_row.index('id="theme-toggle"') : logout_at], (
+    assert "hidden" not in header_row[header_row.index('id="theme-toggle"') :], (
         "theme toggle must be visible pre-auth (no hidden attribute)"
     )
+    assert 'id="logout-btn"' in html[html.index('id="tab-me"') :]
+
+
+@pytest.mark.asyncio
+async def test_every_add_tile_opens_a_section_of_today(client):
+    html = (await client.get("/")).text
+    today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
+    targets = re.findall(r'class="add-tile" data-add="[a-z]+" data-target="([^"]+)"', html)
+    assert len(targets) == 6
+    for target in targets:
+        assert f'id="{target}"' in today, target
 
 
 @pytest.mark.asyncio
@@ -2081,7 +2087,8 @@ async def test_open_checkin_quests_link_to_the_checkin_card(client):
         assert f'id="{section_id}"' in html
     # A navigation control, so it stays outside the mutation controls.
     assert 'className = "quest-goto"' in _js_fn_body(body, "buildQuestActions")
-    goto = _js_fn_body(body, "goToCheckin")
+    assert "goToSection(CHECKIN_TARGETS[questKey])" in body
+    goto = _js_fn_body(body, "goToSection")
     assert "scrollIntoView" in goto and "reducedMotion()" in goto
     assert ".focus(" in goto
 

@@ -1923,7 +1923,8 @@ async def get_health(
 async def get_records(
     user: User = Depends(require_user), db: Database = Depends(get_db)
 ) -> dict[str, Any]:
-    """Best values over all history, and the active days of recent weeks."""
+    """Best values over all history, the active days of recent weeks and the
+    current run of active days."""
     today = date.today()
     steps = await run_db(db.list_health_days, user.id, "steps", date.min.isoformat())
     exercise = await run_db(db.list_exercise, user.id)
@@ -1936,6 +1937,7 @@ async def get_records(
     return {
         "records": [asdict(record) for record in best],
         "weeks": [asdict(week) for week in records.active_weeks(days, today)],
+        "current_streak": records.current_streak(days, rest_days, today),
     }
 
 

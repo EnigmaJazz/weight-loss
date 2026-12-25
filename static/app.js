@@ -222,11 +222,18 @@ function showResetForm() {
   $("reset-form").hidden = false;
 }
 
+/* The brand header is for the login and set-up screens; the tracker shows the
+ * progress bar in its place. */
+function setSignedInFrame(signedIn) {
+  $("brand-header").hidden = signedIn;
+  $("topbar").hidden = !signedIn;
+}
+
 function showAuthScreen() {
   authScreen.hidden = false;
   onboardingScreen.hidden = true;
   trackerEl.hidden = true;
-  $("logout-btn").hidden = true;
+  setSignedInFrame(false);
   showAuthForm();
 }
 
@@ -234,7 +241,7 @@ function showTracker() {
   authScreen.hidden = true;
   onboardingScreen.hidden = true;
   trackerEl.hidden = false;
-  $("logout-btn").hidden = false;
+  setSignedInFrame(true);
   // A fresh login always lands on the Today tab.
   switchTab("today");
 }
@@ -354,7 +361,7 @@ function showOnboarding() {
   authScreen.hidden = true;
   trackerEl.hidden = true;
   onboardingScreen.hidden = false;
-  $("logout-btn").hidden = true;
+  setSignedInFrame(false);
   showWizardStep("height");
 }
 
@@ -1798,6 +1805,9 @@ async function loadJourneyCards(questsPayload, xpPayload) {
   renderCollectibles(collRes);
   renderCheckinHistory(moodRes, habitRes);
   renderRecords(recordsRes);
+  if (recordsRes.status === "fulfilled") {
+    $("topbar-streak").textContent = String(recordsRes.value.current_streak);
+  }
   enqueueCelebrationEvents(drainCelebrationSignals());
   void flushCelebrationQueue();
 }
@@ -2501,12 +2511,25 @@ const CHECKIN_TARGETS = {
   habit_checkin: "habit-quicklog",
 };
 
-/* Bring the quest's check-in section into view and focus its first control,
- * so keyboard and screen-reader users land there too. */
 function goToCheckin(questKey) {
-  const section = $(CHECKIN_TARGETS[questKey]);
+  goToSection(CHECKIN_TARGETS[questKey]);
+}
+
+/* Bring a section into view and focus its first control, so keyboard and
+ * screen-reader users land there too. */
+function goToSection(id) {
+  const section = $(id);
   section.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
-  section.querySelector("button").focus({ preventScroll: true });
+  section.querySelector("input, select, button").focus({ preventScroll: true });
+}
+
+/* The "+" sheet: each tile opens the form for one kind of entry. */
+function onAddTile(ev) {
+  const tile = ev.target.closest(".add-tile");
+  if (!tile) return;
+  $("add-sheet").close();
+  switchTab("today");
+  goToSection(tile.dataset.target);
 }
 
 function buildQuestActions(questId, questKey) {
@@ -2729,6 +2752,9 @@ function renderXpChip(xp) {
     span > 0 ? Math.min(100, Math.round((xp.xp_into_next / span) * 100)) : 100;
   const progress = document.createElement("div");
   progress.className = "xp-chip-progress";
+  $("topbar-level").textContent = `Level ${xp.level}`;
+  $("topbar-fill").style.width = `${pct}%`;
+  $("topbar-xp").textContent = String(xp.total_xp);
   const track = document.createElement("div");
   track.className = "progress-track";
   const fill = document.createElement("div");
@@ -3355,9 +3381,18 @@ async function init() {
   $("forgot-form").addEventListener("submit", submitForgot);
   $("reset-form").addEventListener("submit", submitReset);
   $("logout-btn").addEventListener("click", logout);
+  $("add-btn").addEventListener("click", () => $("add-sheet").showModal());
+  $("add-close").addEventListener("click", () => $("add-sheet").close());
+  $("add-sheet").addEventListener("click", (ev) => {
+    if (ev.target === ev.currentTarget) ev.currentTarget.close(); // the backdrop
+    else onAddTile(ev);
+  });
   $("theme-toggle").addEventListener("click", onThemeToggle);
   for (const btn of document.querySelectorAll(".tab-btn")) {
-    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    btn.addEventListener("click", () => {
+      switchTab(btn.dataset.tab);
+      window.scrollTo(0, 0);
+    });
   }
   $("entry-form").addEventListener("submit", addEntry);
   $("exercise-form").addEventListener("submit", addExercise);

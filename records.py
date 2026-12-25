@@ -60,6 +60,23 @@ def longest_streak(
     return best if best and best.value >= MIN_STREAK_DAYS else None
 
 
+def current_streak(
+    days: AbstractSet[date], rest_days: AbstractSet[str], today: date
+) -> int:
+    """The active days in the run that reaches today. A day in progress does
+    not end the run, and a rest day follows the same rule as above."""
+    count = 0
+    day = today
+    first = min(days, default=today)
+    while day >= first:
+        if day in days:
+            count += 1
+        elif day != today and day.isoformat() not in rest_days:
+            break
+        day -= timedelta(days=1)
+    return count
+
+
 def _best(key: str, values: Iterable[tuple[str, int]]) -> Optional[PersonalRecord]:
     """The highest value; the earliest date keeps a tie."""
     ordered = sorted(values, key=lambda item: (-item[1], item[0]))

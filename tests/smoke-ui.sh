@@ -193,7 +193,22 @@ else
 fi
 assert_find "summary section visible" "Summary"
 assert_find "log-weight form visible" "Log weight"
-assert_find "logout button visible" "Log out"
+assert_find "add button visible" "Add an entry"
+
+# The "+" sheet opens the form for one kind of entry, clear of both bars.
+playwright-cli click "#add-btn" >/dev/null 2>&1
+playwright-cli click "[data-add=meal]" >/dev/null 2>&1
+sleep 1
+ADD_JUMP="$(playwright-cli --raw eval "(() => { const r = document.activeElement.getBoundingClientRect(); return document.activeElement.id + '|' + document.querySelector('#add-sheet').open + '|' + (r.top >= document.querySelector('#topbar').getBoundingClientRect().bottom && r.bottom <= document.querySelector('.tabbar').getBoundingClientRect().top); })()" 2>&1 | tr -d '"')"
+[ "$ADD_JUMP" = "meal-date|false|true" ] && step_ok "the add sheet opens the meal form" || step_fail "the add sheet opens the meal form (got '$ADD_JUMP')"
+TOPBAR="$(playwright-cli --raw eval "[...document.querySelectorAll('#topbar-streak, #topbar-level, #topbar-xp')].map(e => e.textContent).join('|') + '|' + document.querySelector('.xp-chip-total').textContent" 2>&1 | tr -d '"')"
+printf '%s' "$TOPBAR" | grep -Eq '^1\|Level 1\|([0-9]+)\|\1 XP$' && step_ok "top bar shows streak, level and XP ($TOPBAR)" || step_fail "top bar shows streak, level and XP (got '$TOPBAR')"
+
+# Choose a theme on the Me tab. The caller goes back to the tab that it needs.
+set_theme() {
+  playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+  playwright-cli click "input[name=appearance][value=$1]" >/dev/null 2>&1
+}
 
 # ---- 2.75 fresh-account World island (r2-world-xp-island S3) --------------
 # A brand-new account (scratch DB, first user id=1) finishes onboarding with
@@ -263,9 +278,10 @@ else
   step_fail "world placeholder copy absent (got '$PLACEHOLDER_GONE')"
 fi
 
-# Dark theme: from the light pref the header toggle deterministically flips to
+# Dark theme: from the light pref, choose
 # dark; re-run the same island assertions.
-playwright-cli click "#theme-toggle" >/dev/null 2>&1
+set_theme dark
+playwright-cli click "[data-tab=world]" >/dev/null 2>&1
 sleep 1
 DARK_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
 if [ "$DARK_THEME" = "dark" ]; then
@@ -302,7 +318,7 @@ fi
 # Restore: a second toggle returns the pref to system (resolves to the OS
 # scheme — light in the headless browser) and back to the Today tab, so the
 # rest of the smoke (section 3 entry form) runs unchanged.
-playwright-cli click "#theme-toggle" >/dev/null 2>&1
+set_theme system
 sleep 1
 playwright-cli click "[data-tab=today]" >/dev/null 2>&1
 sleep 1
@@ -810,7 +826,7 @@ printf '%s' "$WEEKLY_HISTORY" | grep -Eq '^"?Quests: Met · Good days: Met\|Exem
 WEEKLY_JOURNEY_COPY="$(playwright-cli --raw eval "document.querySelector('#weekly-journey-card')?.textContent" 2>&1 | tr -d '"')"
 printf '%s' "$WEEKLY_JOURNEY_COPY" | grep -Eq 'XP' && step_fail "weekly Journey scope has no XP award copy" || step_ok "weekly Journey scope has no XP award copy"
 playwright-cli screenshot --filename="artifacts/r2-completion-s3/weekly-journey-light.png" --full-page >/dev/null 2>&1
-playwright-cli click "#theme-toggle" >/dev/null 2>&1
+set_theme dark
 sleep 1
 DARK_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
 [ "$DARK_THEME" = "dark" ] && step_ok "dark theme applied for weekly assertions" || step_fail "dark theme applied for weekly assertions (got '$DARK_THEME')"
@@ -947,7 +963,7 @@ COLLECTIBLE_LOCKED_ALL="$(playwright-cli --raw eval "document.querySelectorAll('
 playwright-cli route "**/api/collectibles" --body="$COLLECTIBLE_MOCK" --content-type=application/json >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1
 sleep 1
-playwright-cli click "#theme-toggle" >/dev/null 2>&1
+set_theme dark
 sleep 1
 DARK_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
 [ "$DARK_THEME" = "dark" ] && step_ok "dark theme applied for collectibles assertions" || step_fail "dark theme applied for collectibles assertions (got '$DARK_THEME')"
@@ -1083,7 +1099,7 @@ fi
 # ---- 5.75 theme toggle + Appearance radio (selector-only, no text pins) ----
 
 echo "-- theme toggle"
-# The header toggle is always visible (design D3). The theme pref defaults to
+# The Appearance radios are the control after login. The theme pref defaults to
 # "system", which in the headless browser resolves to light — so first pin the
 # pref to Light via the Settings Appearance radio (deterministic), then the
 # toggle cycle system->light->dark->system gives exactly: dark, then back to
@@ -1097,24 +1113,24 @@ if [ "$RADIO_THEME" = "light" ]; then
 else
   step_fail "Appearance radio (light) applies data-theme=light (got '$RADIO_THEME')"
 fi
-playwright-cli click "#theme-toggle" >/dev/null 2>&1
+set_theme dark
 sleep 1
 TOGGLE_THEME="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
 if [ "$TOGGLE_THEME" = "dark" ]; then
-  step_ok "theme toggle flips data-theme to dark"
+  step_ok "Appearance radio (dark) flips data-theme to dark"
 else
-  step_fail "theme toggle flips data-theme to dark (got '$TOGGLE_THEME')"
+  step_fail "Appearance radio (dark) flips data-theme to dark (got '$TOGGLE_THEME')"
 fi
 # Second click: dark -> system, which must resolve to the OS scheme the
 # browser reports (live system-follow without reload, design D5).
-playwright-cli click "#theme-toggle" >/dev/null 2>&1
+set_theme system
 sleep 1
 SYSTEM_RESOLVED="$(playwright-cli --raw eval "matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'" 2>&1 | tr -d '"')"
 TOGGLE_BACK="$(playwright-cli --raw eval 'document.documentElement.dataset.theme' 2>&1 | tr -d '"')"
 if [ "$TOGGLE_BACK" = "$SYSTEM_RESOLVED" ]; then
-  step_ok "theme toggle returns to system-resolved theme ($SYSTEM_RESOLVED)"
+  step_ok "Appearance radio (system) returns to system-resolved theme ($SYSTEM_RESOLVED)"
 else
-  step_fail "theme toggle returns to system-resolved theme (got '$TOGGLE_BACK', system '$SYSTEM_RESOLVED')"
+  step_fail "Appearance radio (system) returns to system-resolved theme (got '$TOGGLE_BACK', system '$SYSTEM_RESOLVED')"
 fi
 
 # Accent selection is immediate, stays active across every tab, and remains
@@ -1250,12 +1266,16 @@ playwright-cli click "[data-tab=journey]" >/dev/null 2>&1; sleep 1
 # ---- 7. logout returns to the gate -----------------------------------------
 
 echo "-- logout"
+playwright-cli click "[data-tab=me]" >/dev/null 2>&1
 playwright-cli click "#logout-btn" >/dev/null 2>&1
 sleep 1
 
 assert_visibility "tracker hidden after logout" "#tracker" "hidden"
 assert_visibility "auth screen shown after logout" "#auth-screen" "visible"
 assert_find "auth screen shows login again" "Log in"
+playwright-cli click "#theme-toggle" >/dev/null 2>&1
+LOGIN_FRAME="$(playwright-cli --raw eval "String(document.querySelector('#theme-toggle').offsetParent !== null) + '|' + document.querySelector('#topbar').hidden" 2>&1 | tr -d '"')"
+[ "$LOGIN_FRAME" = "true|true" ] && step_ok "login screen shows the theme toggle and no progress bar" || step_fail "login screen shows the theme toggle and no progress bar (got '$LOGIN_FRAME')"
 
 echo ""
 echo "== Result: $PASS passed, $FAIL failed"

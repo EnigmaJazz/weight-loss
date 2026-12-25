@@ -66,6 +66,18 @@ def test_no_data_gives_no_records() -> None:
     assert records.personal_records([], [], set(), set(), TODAY) == []
 
 
+def test_current_streak_reaches_today() -> None:
+    def streak(rest_days: set[str], *days: str) -> int:
+        return records.current_streak(_days(*days), rest_days, TODAY)
+
+    assert streak(set()) == 0
+    assert streak(set(), "2026-12-24", "2026-12-25") == 2
+    assert streak(set(), "2026-12-23", "2026-12-24") == 2, "today is not over"
+    assert streak(set(), "2026-12-22", "2026-12-23") == 0, "yesterday was missed"
+    assert streak({"2026-12-24"}, "2026-12-22", "2026-12-23") == 2
+    assert streak({"2026-12-24", "2026-12-25"}) == 0
+
+
 def test_streak_ends_at_a_missed_day_but_not_at_a_rest_day() -> None:
     days = ("2026-12-01", "2026-12-02", "2026-12-04", "2026-12-05")
     assert _streak(set(), *days) == (2, "2026-12-01")
