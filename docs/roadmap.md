@@ -69,7 +69,7 @@ Requirements and phone setup: `docs/brainstorms/2026-12-25-r4-health-import-requ
 Approved mock-up: a quest path on the island, one large task per screen, bright look with a dark theme. Each step is one release.
 
 - [x] Step 1, frame: bottom bar, progress bar at the top, "+" sheet, raised cards and buttons
-- [ ] Step 2, Today: the quest path with the fox replaces the long page
+- [x] Step 2, Today: the quest path with the fox replaces the long page; the progress cards moved to Journey
 - [ ] Step 3, logging: full-screen steps for each kind of entry
 - [ ] Step 4, Journey and Me: small cards that open the full view
 - [ ] Step 5, rewards: full-screen quest and level celebrations

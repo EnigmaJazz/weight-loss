@@ -278,28 +278,48 @@
       <div id="tracker" hidden>
 
         <div class="tab-panel" id="tab-today">
-          <section class="card" id="summary-card">
-            <h2>Summary</h2>
-            <div class="goal-ring" id="goal-ring" aria-hidden="true"></div>
-            <div class="stats-grid" id="summary-stats"></div>
+          <!-- quest path (interface redesign step 2): the page is one screen. app.js
+               draws one stop for each quest, moves the fox to the next open one
+               and opens #quests-card as a pop-up on the chosen stop. -->
+          <section class="quest-path" id="quest-path" aria-label="Today's quests">
+            <svg id="path-map" viewBox="0 0 400 620" preserveAspectRatio="xMidYMax slice">
+              <defs>
+                <linearGradient id="path-sky" x2="0" y2="1"><stop class="path-sky-top"/><stop class="path-sky-low" offset="1"/></linearGradient>
+                <symbol id="path-tree" viewBox="0 0 60 80"><ellipse class="path-shadow" cx="30" cy="75" rx="20" ry="5"/><path class="path-trunk" d="M26 44h8l2 31H24Z"/><circle class="path-leaf-dark" cx="30" cy="28" r="24"/><circle class="path-leaf" cx="24" cy="22" r="16"/></symbol>
+                <symbol id="path-flower" viewBox="0 0 40 60"><path class="path-stem" d="M20 58V28"/><g class="path-petal"><circle cx="20" cy="8" r="7"/><circle cx="30" cy="16" r="7"/><circle cx="26" cy="27" r="7"/><circle cx="14" cy="27" r="7"/><circle cx="10" cy="16" r="7"/></g><circle class="path-sun" cx="20" cy="18.5" r="6.5"/></symbol>
+              </defs>
+              <g aria-hidden="true">
+                <rect width="400" height="200" fill="url(#path-sky)"/>
+                <circle class="path-sun" cx="318" cy="78" r="40" opacity="0.3"/><circle class="path-sun" cx="318" cy="78" r="28"/>
+                <path class="path-cloud" d="M60 100a16 16 0 0 1 4-31 23 23 0 0 1 43-4 18 18 0 0 1 16 35Z"/><path class="path-cloud" opacity="0.7" d="M196 126a10 10 0 0 1 2-20 15 15 0 0 1 28-2 11 11 0 0 1 9 22Z"/>
+                <rect class="path-sea" y="150" width="400" height="470"/><path class="path-sea-deep" d="M0 172q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v300H0Z"/>
+                <path class="path-sand" d="M-40 640V330C-10 230 90 168 210 164s230 60 250 180v300Z"/><path class="path-ground-shade" d="M-40 640V350C-6 250 96 186 210 182s210 62 230 178v290Z"/><path class="path-ground" d="M-40 640V368C0 268 100 202 208 198s196 64 226 180v270Z"/>
+                <path class="path-ground-light" d="M20 400c40-20 70 10 40 30s-70 0-40-30ZM318 300c30-14 60 8 36 24s-60 0-36-24ZM300 540c40-16 74 8 44 28s-74-4-44-28Z"/>
+                <path class="path-road-edge" transform="translate(0 6)" d="M190 640C190 570 128 560 128 500S268 465 268 408 136 370 136 313 262 280 262 224"/>
+                <path class="path-road" d="M190 640C190 570 128 560 128 500S268 465 268 408 136 370 136 313 262 280 262 224"/>
+                <use href="#path-tree" x="26" y="292" width="62" height="82"/><use href="#path-tree" x="318" y="306" width="54" height="72"/><use href="#path-tree" x="310" y="452" width="76" height="102"/><use href="#path-tree" x="172" y="178" width="40" height="54"/>
+                <use href="#path-flower" x="38" y="430" width="32" height="48"/><use href="#path-flower" x="222" y="520" width="34" height="50"/><use href="#path-flower" x="66" y="560" width="30" height="44"/><use href="#path-flower" x="196" y="334" width="26" height="40"/>
+              </g>
+              <g id="path-chest" class="path-stop" data-stop="chest" data-state="locked" role="button" tabindex="0" aria-label="Great Day chest, locked" transform="translate(262 216)">
+                <ellipse class="path-shadow" cy="26" rx="40" ry="10"/><rect class="chest-body" x="-32" y="-8" width="64" height="34" rx="6"/><path class="chest-lid" d="M-34-6c0-18 12-24 34-24S34-24 34-6Z"/><path class="chest-band" d="M-34-8h68v7h-68Z"/><rect class="chest-lock" x="-8" y="-12" width="16" height="18" rx="4"/>
+              </g>
+              <g id="path-stops"></g>
+              <g id="path-fox" aria-hidden="true"><g class="path-fox-body"><ellipse class="path-shadow" cx="25" cy="62" rx="20" ry="5"/><use href="#island-fox-full-symbol" width="50" height="64"/></g></g>
+            </svg>
+            <p id="path-say" role="status"></p>
+            <div id="quests-card" role="group" aria-label="Quest" hidden>
+              <ul class="quest-list" id="quests-list"></ul>
+              <p class="hint error" id="quests-error" role="alert" hidden></p>
+            </div>
           </section>
 
-          <section class="card xp-chip" id="xp-summary-chip" aria-label="XP summary">
-            <h2>XP</h2>
-            <div id="xp-chip-content"></div>
-          </section>
-
-          <section class="card" id="quests-card">
-            <h2>Today's quests</h2>
-            <ul class="quest-list" id="quests-list"></ul>
-            <p class="hint error" id="quests-error" role="alert" hidden></p>
-          </section>
+          <button type="button" class="secondary" id="log-back" hidden>Back to the path</button>
 
           <!-- check-in card (r1-mood-habit): mood scale + habit quick-log.
                Mood first, habit second, separated by a full-width token
                border; the habit chips are rendered by app.js from the pinned
                HABIT_TYPES literal (never hardcoded here). -->
-          <section class="card checkin-card" id="checkin-card" aria-label="Check in">
+          <section class="card log-card checkin-card" id="checkin-card" aria-label="Check in" hidden>
             <h2>Check in</h2>
 
             <div class="checkin-section" id="mood-checkin">
@@ -316,7 +336,6 @@
                 <input type="text" id="mood-note" maxlength="500" autocomplete="off">
                 <button type="submit" id="mood-submit" class="checkin-submit" disabled>Log mood</button>
                 <p class="hint error" id="mood-error" role="alert" hidden></p>
-                <p class="hint" id="mood-success" role="status" hidden></p>
               </form>
             </div>
 
@@ -324,12 +343,11 @@
               <h3>Habit quick-log</h3>
               <div class="checkin-habit-row" id="habit-chips" role="group" aria-label="Habits"></div>
               <p class="hint error" id="habit-error" role="alert" hidden></p>
-              <p class="hint" id="habit-success" role="status" hidden></p>
             </div>
           </section>
 
           <!-- planned rest days (R3): app.js fills the list. -->
-          <section class="card" id="rest-card" aria-labelledby="rest-heading">
+          <section class="card log-card" id="rest-card" aria-labelledby="rest-heading" hidden>
             <h2 id="rest-heading">Rest days</h2>
             <p class="hint">A rest day keeps your meal streak and momentum. You can take 2 in any 7 days.</p>
             <button type="button" id="rest-today">Rest today</button>
@@ -342,39 +360,7 @@
             <p class="hint error" id="rest-error" role="alert" hidden></p>
           </section>
 
-          <!-- weekly objectives (r2-completion S3): container-first two progress
-               rows exist in the shipped source; app.js updates counts/met bars
-               and the exemption countdown after each weekly read (spec 'Weekly
-               Objectives UI'). -->
-          <section class="card weekly-card" id="weekly-card" aria-label="Weekly objectives">
-            <h2>Weekly objectives</h2>
-            <div id="weekly-content">
-              <div class="weekly-progress-row" data-goal="quests">
-                <div class="weekly-progress-header">
-                  <span class="weekly-progress-label">Quests</span>
-                  <span class="weekly-progress-count">0 / 10</span>
-                  <span class="weekly-progress-status"></span>
-                </div>
-                <div class="progress-track" role="progressbar" aria-label="Quests progress" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
-                  <div class="progress-fill" style="width:0%"></div>
-                </div>
-              </div>
-              <div class="weekly-progress-row" data-goal="good_days">
-                <div class="weekly-progress-header">
-                  <span class="weekly-progress-label">Good days</span>
-                  <span class="weekly-progress-count">0 / 3</span>
-                  <span class="weekly-progress-status"></span>
-                </div>
-                <div class="progress-track" role="progressbar" aria-label="Good days progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
-                  <div class="progress-fill" style="width:0%"></div>
-                </div>
-              </div>
-            </div>
-            <p class="hint error" id="weekly-error" role="alert" hidden></p>
-            <p class="hint" id="weekly-exempt" hidden></p>
-          </section>
-
-          <section class="card" id="log-weight-card">
+          <section class="card log-card" id="log-weight-card" hidden>
             <h2>Log weight</h2>
             <form id="entry-form" autocomplete="off">
               <label for="entry-date">Date</label>
@@ -398,17 +384,7 @@
             </form>
           </section>
 
-          <section class="card" id="streaks-card">
-            <h2>Streaks</h2>
-            <div class="streak-grid" id="streak-stats"></div>
-          </section>
-
-          <section class="card" id="rewards-card">
-            <h2>Checkpoints</h2>
-            <div id="rewards-content"></div>
-          </section>
-
-          <section class="card" id="log-exercise-card">
+          <section class="card log-card" id="log-exercise-card" hidden>
             <h2>Log exercise</h2>
             <form id="exercise-form" autocomplete="off">
               <label for="exercise-date">Date</label>
@@ -423,7 +399,7 @@
             </form>
           </section>
 
-          <section class="card" id="log-meal-card">
+          <section class="card log-card" id="log-meal-card" hidden>
             <h2>Log meal</h2>
             <form id="meal-form" autocomplete="off">
               <label for="meal-date">Date</label>
@@ -438,6 +414,27 @@
         </div>
 
         <div class="tab-panel" id="tab-journey" hidden>
+          <section class="card" id="summary-card">
+            <h2>Summary</h2>
+            <div class="goal-ring" id="goal-ring" aria-hidden="true"></div>
+            <div class="stats-grid" id="summary-stats"></div>
+          </section>
+
+          <section class="card xp-chip" id="xp-summary-chip" aria-label="XP summary">
+            <h2>XP</h2>
+            <div id="xp-chip-content"></div>
+          </section>
+
+          <section class="card" id="streaks-card">
+            <h2>Streaks</h2>
+            <div class="streak-grid" id="streak-stats"></div>
+          </section>
+
+          <section class="card" id="rewards-card">
+            <h2>Checkpoints</h2>
+            <div id="rewards-content"></div>
+          </section>
+
           <section class="card">
             <h2>Weight trend</h2>
             <canvas id="chart" height="260"></canvas>
@@ -487,6 +484,38 @@
           <section class="card momentum-card" id="momentum-card" aria-label="Momentum">
             <h2>Momentum</h2>
             <div id="momentum-card-content"></div>
+          </section>
+
+          <!-- weekly objectives (r2-completion S3): container-first two progress
+               rows exist in the shipped source; app.js updates counts/met bars
+               and the exemption countdown after each weekly read (spec 'Weekly
+               Objectives UI'). -->
+          <section class="card weekly-card" id="weekly-card" aria-label="Weekly objectives">
+            <h2>Weekly objectives</h2>
+            <div id="weekly-content">
+              <div class="weekly-progress-row" data-goal="quests">
+                <div class="weekly-progress-header">
+                  <span class="weekly-progress-label">Quests</span>
+                  <span class="weekly-progress-count">0 / 10</span>
+                  <span class="weekly-progress-status"></span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-label="Quests progress" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+                  <div class="progress-fill" style="width:0%"></div>
+                </div>
+              </div>
+              <div class="weekly-progress-row" data-goal="good_days">
+                <div class="weekly-progress-header">
+                  <span class="weekly-progress-label">Good days</span>
+                  <span class="weekly-progress-count">0 / 3</span>
+                  <span class="weekly-progress-status"></span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-label="Good days progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
+                  <div class="progress-fill" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+            <p class="hint error" id="weekly-error" role="alert" hidden></p>
+            <p class="hint" id="weekly-exempt" hidden></p>
           </section>
 
           <!-- weekly objectives journey card (r2-completion S3): current/latest
@@ -1122,7 +1151,7 @@
   </dialog>
 
   <div id="celebration-banner" class="celebration-banner" hidden></div>
-  <div id="toast" class="toast" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
   <script src="/static/format.js"></script>
   <script src="/static/auth.js"></script>
   <script src="/static/app.js" defer></script>
