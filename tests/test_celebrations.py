@@ -14,7 +14,7 @@ import pytest
 from fastapi import FastAPI
 
 import database as database_module
-from constants import CELEBRATION_MESSAGES
+from messages import CELEBRATION_MESSAGES
 from database import Database
 from tests.conftest import auth_user_id, pair
 

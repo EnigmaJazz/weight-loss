@@ -52,7 +52,7 @@ async def run_due_checks(app_state: Any, now: datetime) -> int:
                 continue
             if await run_db(db.is_notification_sent, user.id, today, notif_type):
                 continue
-            title, body = notifications.pick_message(notif_type)
+            title, body = notifications.message_for_day(notif_type, user.id, now.date())
             subscriptions = await run_db(db.list_subscriptions, user.id)
             if not subscriptions:
                 # Nothing was delivered, so do NOT consume the period's dedupe

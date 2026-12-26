@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Literal
 
 import requests
@@ -13,12 +13,11 @@ from py_vapid import Vapid, b64urlencode
 from pywebpush import WebPushException, webpush
 
 from constants import (
-    CELEBRATION_MESSAGES,
-    NOTIFICATION_MESSAGES,
     VAPID_SUBJECT,
     get_logger,
 )
 from database import Database, run_db
+from messages import CELEBRATION_MESSAGES, NOTIFICATION_MESSAGES, Message
 from models import PushResult, PushSubscription
 
 logger = get_logger("notifications")
@@ -99,6 +98,15 @@ def pick_message(notif_type: str, rng: random.Random | None = None) -> tuple[str
     Pass a seeded random.Random for deterministic tests; otherwise random."""
     variants = NOTIFICATION_MESSAGES[notif_type]
     return (rng or random).choice(variants)
+
+
+def message_for_day(notif_type: str, user_id: int, day: date) -> Message:
+    """The scheduled message for ``day``. Each user has a fixed mixed order, so a
+    message returns only after all the others. A weekly type moves seven places
+    at a time, so the size of a pool must not be a multiple of seven."""
+    pool = list(NOTIFICATION_MESSAGES[notif_type])
+    random.Random(f"{user_id}:{notif_type}").shuffle(pool)
+    return pool[day.toordinal() % len(pool)]
 
 
 def pick_celebration(percent: int, rng: random.Random | None = None) -> tuple[str, str]:

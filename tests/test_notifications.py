@@ -2,15 +2,16 @@
 
 import base64
 import random
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
 import pytest
 import requests
 
-from constants import CELEBRATION_MESSAGES, NOTIFICATION_MESSAGES, NOTIFICATION_TYPES
+from constants import DAILY_NOTIFICATION_TYPES, NOTIFICATION_TYPES, WEEKLY_NOTIFICATION_TYPES
 import notifications as notifications_module
 from database import Database
+from messages import CELEBRATION_MESSAGES, NOTIFICATION_MESSAGES
 from models import PushResult, PushSubscription
 from notifications import _vapid_from_payload, load_or_generate_vapid
 from py_vapid import Vapid
@@ -113,36 +114,39 @@ def test_load_or_generate_vapid_migrates_legacy_der_key(tmp_path):
 # ---- notification message pools (gamification step 1) -------------------
 
 
-def test_message_pool_contract():
-    # Every notification type must map to at least one (title, body) variant
-    # of non-empty strings, and the FIRST variant must keep the original
-    # single message so existing behavior stays backward-compatible.
-    original = {
-        "tip": (
-            "Daily weight-loss tip",
-            "Consistency beats intensity — log every day, even the bad ones.",
-        ),
-        "reminder": ("Weigh-in reminder", "Time to log your weight for today!"),
-        "exercise": (
-            "Exercise encouragement",
-            "Time to move — a 10-minute walk counts. You've got this!",
-        ),
-    }
-    for notif_type in NOTIFICATION_TYPES:
-        variants = NOTIFICATION_MESSAGES[notif_type]
-        assert len(variants) >= 1
-        for title, body in variants:
-            assert isinstance(title, str) and title
-            assert isinstance(body, str) and body
-        assert variants[0] == original[notif_type]
+def test_messages_are_short_enough_for_a_phone_and_all_different():
+    assert set(NOTIFICATION_MESSAGES) == set(NOTIFICATION_TYPES)
+    for pool in (*NOTIFICATION_MESSAGES.values(), CELEBRATION_MESSAGES):
+        assert len({title for title, _ in pool}) == len(pool)
+        assert len({body for _, body in pool}) == len(pool)
+        for title, body in pool:
+            assert 0 < len(title) <= 40
+            assert 0 < len(body) <= 110
 
 
-def test_message_pool_has_variety():
-    # Guards against regression back to a single message per type: variety is
-    # the whole point of the pool.
-    for notif_type in NOTIFICATION_TYPES:
-        bodies = {body for _, body in NOTIFICATION_MESSAGES[notif_type]}
-        assert len(bodies) >= 3
+@pytest.mark.parametrize(
+    ("notif_type", "step", "without_repeat"),
+    [(kind, 1, 50) for kind in DAILY_NOTIFICATION_TYPES]
+    + [(kind, 7, 26) for kind in WEEKLY_NOTIFICATION_TYPES],
+)
+def test_a_message_returns_only_after_all_the_others(notif_type, step, without_repeat):
+    size = len(NOTIFICATION_MESSAGES[notif_type])
+    assert size >= without_repeat
+    start = date(2026, 12, 27)
+    seen = [
+        notifications_module.message_for_day(notif_type, 1, start + timedelta(days=step * n))
+        for n in range(size + 1)
+    ]
+    assert len(set(seen[:-1])) == size
+    assert seen[-1] == seen[0]
+
+
+def test_users_get_different_messages_on_the_same_day():
+    days = [date(2026, 12, 27) + timedelta(days=n) for n in range(10)]
+    first, second = (
+        [notifications_module.message_for_day("tip", user, day) for day in days] for user in (1, 2)
+    )
+    assert first != second
 
 
 def test_pick_message_returns_pool_member():
