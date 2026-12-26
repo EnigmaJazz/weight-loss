@@ -1082,6 +1082,19 @@
               <input type="email" id="account-email" placeholder="you@example.com">
               <button type="submit">Save email</button>
             </form>
+            <form id="password-form">
+              <h3>Change password</h3>
+              <!-- tells a password manager which account to update -->
+              <input type="text" id="password-username" autocomplete="username" hidden>
+              <label for="password-current">Current password</label>
+              <input type="password" id="password-current" autocomplete="current-password" required>
+              <label for="password-new">New password</label>
+              <input type="password" id="password-new" autocomplete="new-password" aria-describedby="password-hint" required>
+              <label for="password-confirm">Confirm new password</label>
+              <input type="password" id="password-confirm" autocomplete="new-password" required>
+              <p class="hint" id="password-hint">Use at least 8 characters. Your other devices must log in again.</p>
+              <button type="submit">Change password</button>
+            </form>
             <button id="logout-btn" type="button" class="secondary">Log out</button>
           </section>
           </div>

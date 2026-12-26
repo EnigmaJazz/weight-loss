@@ -282,6 +282,20 @@ class ResetPasswordIn(BaseModel):
         return _valid_password(value)
 
 
+class ChangePasswordIn(BaseModel):
+    """Body for PUT /api/auth/password — the current password + a new one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return _valid_password(value)
+
+
 # ---- request bodies -----------------------------------------------------
 
 
@@ -982,6 +996,34 @@ async def update_me(
         raise HTTPException(status_code=409, detail="email already in use")
     logger.info("updated email for user %s", user.username)
     return _user_view(updated)
+
+
+@router.put("/api/auth/password")
+async def change_password(
+    payload: ChangePasswordIn,
+    request: Request,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, bool]:
+    """Set a new password after a check of the current one. This device stays
+    logged in; every other session and open reset link ends.
+
+    A wrong password is a 403: the SPA reads a 401 as an ended session."""
+    account = account_key("password", user.username)
+    address = _count_attempt(request, account)
+    correct = await asyncio.to_thread(
+        verify_password, payload.current_password, user.salt, user.password_hash
+    )
+    if not correct:
+        raise HTTPException(status_code=403, detail="the current password is wrong")
+    salt = generate_password_salt()
+    password_hash = await asyncio.to_thread(hash_password, payload.new_password, salt)
+    session = hash_session_token(request.cookies.get(SESSION_COOKIE_NAME, ""))
+    await run_db(db.change_user_password, user.id, password_hash, salt, session)
+    request.app.state.account_throttle.clear(account)
+    request.app.state.address_throttle.give_back(address)
+    logger.info("password changed for user %s", user.username)
+    return {"ok": True}
 
 
 @router.post("/api/auth/logout")
