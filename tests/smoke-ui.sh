@@ -595,6 +595,12 @@ POP="$POP $(pop_state | cut -d'|' -f1,3)"
 playwright-cli press Enter >/dev/null 2>&1
 POP="$POP $(pop_state)"
 [ "$POP" = "false|1|quest-goto true|garden-tap false|1|quest-goto" ] && step_ok "a bud opens its quest, Escape closes it, Enter opens it again" || step_fail "a bud opens its quest, Escape closes it, Enter opens it again (got '$POP')"
+for SHAPE in "440 650" "930 640" "360 740"; do
+  playwright-cli resize $SHAPE >/dev/null 2>&1; sleep 0.3
+  FIT="$(playwright-cli --raw eval "(() => { const map = document.querySelector('#daily-plant').getBoundingClientRect(); const inMap = el => { const r = el.getBoundingClientRect(); return r.top >= map.top && r.bottom <= map.bottom + 1 && r.left >= 0 && r.right <= innerWidth; }; const card = document.querySelector('#quests-card'); return [document.documentElement.scrollHeight <= innerHeight, [...document.querySelectorAll('.garden-tap > svg')].every(inMap), !card.hidden && inMap(card) && card.scrollHeight <= card.clientHeight + 1].join('|'); })()" 2>&1 | tr -d '"')"
+  [ "$FIT" = "true|true|true" ] && step_ok "Today and its quest fit a $SHAPE screen" || step_fail "Today and its quest fit a $SHAPE screen (got '$FIT')"
+done
+playwright-cli resize 1920 1080 >/dev/null 2>&1
 playwright-cli click '.quest-goto[data-quest-key="mood_checkin"]' >/dev/null 2>&1
 sleep 1
 GOTO_STATE="$(playwright-cli --raw eval "(() => { const row = document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]')?.closest('.quest-row'); return row?.dataset.status + '|' + document.querySelectorAll('.log-kind:not([hidden])').length; })()" 2>&1 | tr -d '"')"
@@ -1148,11 +1154,17 @@ close_rewards; PLANT="$PLANT|$REWARDS"
 [ "$PLANT" = "growing|2|false|thumb growing|2|true|cheer Great Day!|bloom|3|false|cheer Quest XP+60Quests3 of 3|Great Day!|" ] && step_ok "the last bud opens after the Great Day reward, and a tap on the plant shows it again" || step_fail "the last bud opens after the Great Day reward, and a tap on the plant shows it again (got '$PLANT')"
 
 # The island shows one plant for each Great Day that the server sends.
-playwright-cli route "**/api/garden" --body='{"plants":[{"date":"'"$TEST_DATE"'","spot":2,"domains":["nutrition","wellbeing","movement"]}]}' --content-type=application/json >/dev/null 2>&1
+playwright-cli route "**/api/garden" --body='{"plants":[{"date":"'"$TEST_DATE"'","spot":2,"quests":[{"domain":"nutrition","title":"Log a meal"},{"domain":"wellbeing","title":"Mood check-in"},{"domain":"movement","title":"Take a walk"}]}]}' --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
 GARDEN="$(playwright-cli --raw eval "[document.querySelectorAll('.garden-plant').length, document.querySelectorAll('.garden-heart').length, document.querySelector('#garden-note').textContent].join('|')" 2>&1 | tr -d '"')"
+DAY="$(playwright-cli --raw eval "(() => { const plant = document.querySelector('.garden-plant'); const list = () => [...document.querySelectorAll('#garden-day li')].map(li => li.textContent).join(', '); plant.dispatchEvent(new MouseEvent('click', { bubbles: true })); const open = list() + '|' + plant.getAttribute('aria-pressed'); plant.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return open + '|' + list() + '|' + plant.getAttribute('aria-pressed'); })()" 2>&1 | tr -d '"')"
+[ "$DAY" = "Log a meal, Mood check-in, Take a walk|true||false" ] && step_ok "an island plant lists the quests of its day, and a second press closes the list" || step_fail "an island plant lists the quests of its day (got '$DAY')"
+playwright-cli resize 440 650 >/dev/null 2>&1; sleep 0.3
+CLEAR="$(playwright-cli --raw eval "(() => { document.querySelector('.garden-plant').dispatchEvent(new MouseEvent('click', { bubbles: true })); return document.querySelector('#garden-day').getBoundingClientRect().bottom <= document.querySelector('.tabbar').getBoundingClientRect().top; })()" 2>&1 | tr -d '"')"
+[ "$CLEAR" = "true" ] && step_ok "the quest list of a day is clear of the bottom bar on a short screen" || step_fail "the quest list of a day is clear of the bottom bar on a short screen (got '$CLEAR')"
+playwright-cli resize 1920 1080 >/dev/null 2>&1
 playwright-cli unroute "**/api/garden" >/dev/null 2>&1
-[ "$GARDEN" = "1|3|The flowers at the front are from your last Great Day." ] && step_ok "the plant of a Great Day grows on the island" || step_fail "the plant of a Great Day grows on the island (got '$GARDEN')"
+[ "$GARDEN" = "1|3|The flowers at the front are from your last Great Day. Tap one to see what you did." ] && step_ok "the plant of a Great Day grows on the island" || step_fail "the plant of a Great Day grows on the island (got '$GARDEN')"
 playwright-cli unroute "**/api/quests" >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
 # ---- 5.22 notifications: an expired subscription is renewed on load ----------

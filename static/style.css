@@ -255,6 +255,8 @@
 
 /* Focus and jumps must stop clear of the fixed bars. */
 html { scroll-padding: 64px 0 88px; }
+/* The end of a page must scroll clear of the bottom bar. Today fills its screen exactly. */
+.tab-panel:not(#tab-today) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 
 /* Make the `hidden` attribute bulletproof: #tracker carries display:flex
  * (to preserve the card spacing when the tracker div wraps the sections),
@@ -630,9 +632,9 @@ main {
   position: relative;
   left: 50%;
   transform: translateX(-50%);
-  width: min(100vw, 480px);
+  width: 100vw;
   height: calc(100dvh - var(--bars) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  min-height: 540px;
+  min-height: 240px;
   margin: -1.5rem 0 0;
   overflow: hidden;
   background: var(--island-sea);
@@ -710,6 +712,14 @@ main {
 
 .garden-sprig { fill: none; stroke: var(--island-foliage-shade); stroke-width: 1.1; stroke-linecap: round; }
 .garden-heart { fill: var(--gold); }
+.garden-plant { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.garden-hit { fill: transparent; }
+.garden-plant[aria-pressed="true"] .garden-hit { fill: color-mix(in srgb, var(--card) 65%, transparent); }
+.garden-plant:focus-visible .garden-hit { stroke: var(--text); stroke-width: 1.5; }
+#garden-day h3 { margin: 14px 0 8px; font-size: 1.05rem; }
+#garden-day ul { display: grid; gap: 8px; width: fit-content; margin: 0 auto; padding: 0; list-style: none; text-align: left; font-weight: 600; }
+#garden-day li { display: flex; align-items: center; gap: 10px; }
+#garden-day li svg { flex: none; width: 32px; height: 32px; }
 
 /* World island (r2-world-xp-island S2): the XP island card replaces the R0
  * placeholder. One accessible inline SVG (#world-island) carries five

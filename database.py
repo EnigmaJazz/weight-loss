@@ -1689,13 +1689,13 @@ class Database:
 
     def achievement_facts(self, user_id: int) -> AchievementFacts:
         """One ownership-scoped snapshot for the achievements engine: done
-        quest rows (date/quest_key/domain), per-date momentum facts across all
+        quest rows (date/quest_key/domain/title), per-date momentum facts across all
         history (same shape as momentum_facts), and per-date summed exercise
         minutes. Every read filters on ``WHERE user_id = ?`` inside one
         transaction, so cross-user rows can never leak into the snapshot."""
         with self._tx() as conn:
             done_rows = conn.execute(
-                "SELECT date, quest_key, domain FROM quests"
+                "SELECT date, quest_key, domain, title FROM quests"
                 " WHERE user_id = ? AND status = 'done' ORDER BY date, id",
                 (user_id,),
             ).fetchall()
@@ -1707,7 +1707,10 @@ class Database:
             ).fetchall()
         done_quests = [
             AchievementQuestFact(
-                date=row["date"], quest_key=row["quest_key"], domain=row["domain"]
+                date=row["date"],
+                quest_key=row["quest_key"],
+                domain=row["domain"],
+                title=row["title"],
             )
             for row in done_rows
         ]

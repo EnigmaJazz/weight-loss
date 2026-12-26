@@ -20,6 +20,7 @@ from models import (
     DailyPlant,
     MomentumDayFacts,
     MomentumState,
+    PlantQuest,
 )
 from tests.conftest import make_user
 import quests
@@ -317,7 +318,7 @@ class TestDailyPlants:
         dates = [(TODAY + timedelta(days=offset), done) for offset, done in days]
         return AchievementFacts(
             done_quests=[
-                AchievementQuestFact(day.isoformat(), "log_meal", "nutrition")
+                AchievementQuestFact(day.isoformat(), "log_meal", "nutrition", "Log a meal")
                 for day, done in dates
                 for _ in range(done)
             ],
@@ -327,8 +328,8 @@ class TestDailyPlants:
     def test_only_great_days_give_a_plant(self) -> None:
         plants = momentum.daily_plants(self._history([(0, 3), (1, 2), (2, 3)]), 7)
         assert plants == [
-            DailyPlant(TODAY.isoformat(), 0, ["nutrition"] * 3),
-            DailyPlant((TODAY + timedelta(days=2)).isoformat(), 1, ["nutrition"] * 3),
+            DailyPlant(TODAY.isoformat(), 0, [PlantQuest("nutrition", "Log a meal")] * 3),
+            DailyPlant((TODAY + timedelta(days=2)).isoformat(), 1, [PlantQuest("nutrition", "Log a meal")] * 3),
         ]
 
     def test_a_new_plant_takes_the_spot_of_the_oldest_and_moves_no_other(self) -> None:
