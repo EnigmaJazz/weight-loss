@@ -1,7 +1,7 @@
 ---
 date: 2026-12-26
 topic: r6-adaptive-coach
-status: draft, waits for the owner's decisions D1-D5
+status: approved by the owner on 2026-12-26 (D1-D5 as recommended)
 ---
 
 # R6 Adaptive coach: plan

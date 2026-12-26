@@ -15,7 +15,6 @@ from pywebpush import WebPushException, webpush
 
 from constants import (
     DAILY_NOTIFICATION_TYPES,
-    MOVE_QUEST_KEYS,
     QUEST_MESSAGE_DAYS,
     VAPID_SUBJECT,
     get_logger,
@@ -29,6 +28,7 @@ from messages import (
     Message,
 )
 from models import NotificationDay, PushResult, PushSubscription, Quest
+from quest_catalogue import SPECS
 
 logger = get_logger("notifications")
 
@@ -140,7 +140,7 @@ def choose_message(notif_type: str, user_id: int, today: NotificationDay) -> Mes
     if notif_type in DAILY_NOTIFICATION_TYPES and not offset and not today.rests:
         named = [
             quest for quest in today.open_quests
-            if notif_type == "tip" or quest.quest_key in MOVE_QUEST_KEYS
+            if notif_type == "tip" or SPECS[quest.quest_key].moves
         ]
         if named:
             return _quest_message(named, len(today.open_quests), turn)

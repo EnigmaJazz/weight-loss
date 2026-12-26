@@ -2,6 +2,7 @@
 
 import base64
 import random
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
@@ -9,16 +10,18 @@ import pytest
 import requests
 
 from constants import (
-    DAILY_NOTIFICATION_TYPES, MOVE_QUEST_KEYS, NOTIFICATION_TYPES, QUEST_MESSAGE_DAYS,
-    QUEST_POOL, WEEKLY_NOTIFICATION_TYPES,
+    DAILY_NOTIFICATION_TYPES, NOTIFICATION_TYPES, QUEST_MESSAGE_DAYS,
+    WEEKLY_NOTIFICATION_TYPES,
 )
 import notifications as notifications_module
 from database import Database
 from messages import (
     CELEBRATION_MESSAGES, LAST_QUEST_MESSAGES, NOTIFICATION_MESSAGES, OPEN_QUESTS_MESSAGES,
 )
-from models import NotificationDay, PushResult, PushSubscription, Quest, QuestDetectionFacts
+from models import NotificationDay, PushResult, PushSubscription, QuestDetectionFacts
+from quest_catalogue import CATALOGUE, SPECS
 from notifications import _vapid_from_payload, load_or_generate_vapid
+from quests import draft_for_key
 from py_vapid import Vapid
 from pywebpush import WebPushException
 
@@ -164,9 +167,7 @@ def _day(
     day: date = OTHER_DAY, keys: tuple[str, ...] = (), rests: bool = False, **facts: Any
 ) -> NotificationDay:
     open_quests = [
-        Quest(n, day.isoformat(), key, domain, title, text, xp, "open", size, "manual", "")
-        for n, (key, domain, title, text, xp, size) in enumerate(QUEST_POOL)
-        if key in keys
+        replace(draft_for_key(key, day), id=n) for n, key in enumerate(keys)
     ]
     return NotificationDay(day, QuestDetectionFacts(day.isoformat(), **facts), rests, open_quests)
 
@@ -199,7 +200,7 @@ def test_every_third_day_a_message_names_an_open_quest():
             assert message is not None
             title, body = message
             assert "{" not in title + body
-            titles = [text for key, _, text, *_ in QUEST_POOL if key in keys]
+            titles = [SPECS[key].title for key in keys]
             assert any(text in body for text in titles)
             assert kind == "tip" or "Move for 10 minutes" in body
         last = choose("tip", 1, _day(day, ("log_meal",)))
@@ -215,7 +216,8 @@ def test_every_third_day_a_message_names_an_open_quest():
 def test_quest_messages_leave_no_usual_message_out():
     for kind in DAILY_NOTIFICATION_TYPES:
         assert len(NOTIFICATION_MESSAGES[kind]) % QUEST_MESSAGE_DAYS
-    assert set(MOVE_QUEST_KEYS) <= {quest[0] for quest in QUEST_POOL}
+    longest = max(len(spec.title) for spec in CATALOGUE)
+    assert longest <= 35
     for title, body in (*LAST_QUEST_MESSAGES, *OPEN_QUESTS_MESSAGES):
         assert "{quest}" in body
         assert len(title) <= 40 and len(body) <= 80

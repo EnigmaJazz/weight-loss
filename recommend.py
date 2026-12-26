@@ -3,7 +3,7 @@
 Each rotating quest gets a weight: relevance x preference x difficulty fit x
 novelty (docs/strategy.md, RELEASE 3). quests.py samples the day's rotating
 quests by that weight, so a low score makes a quest less likely but never
-removes it. With no goals and no history every weight is 1.0.
+removes it. A staple quest starts with a higher weight than the others.
 
 A quest with levels also gets the level that fits the user's recent results.
 """
@@ -13,12 +13,6 @@ from itertools import takewhile
 from typing import Sequence
 
 from constants import (
-    DEFAULT_QUEST_LEVEL,
-    DOMAIN_QUESTS,
-    GOAL_QUESTS,
-    MANDATORY_QUEST_KEYS,
-    QUEST_LEVELS,
-    QUEST_POOL,
     RECOMMEND_FAILURE_RUN,
     RECOMMEND_LOW_FACTOR,
     RECOMMEND_MIN_COMPLETION_RATE,
@@ -26,9 +20,18 @@ from constants import (
     RECOMMEND_REJECTIONS,
     RECOMMEND_RELEVANCE_STEP,
     RECOMMEND_REPEAT_FACTOR,
+    RECOMMEND_REST_DAYS,
+    RECOMMEND_REST_FACTOR,
+    RECOMMEND_STAPLE_WEIGHT,
     RECOMMEND_SUCCESS_RUN,
 )
-from models import AppSettings, Quest
+from models import AppSettings, Quest, QuestSpec
+from quest_catalogue import (
+    CATALOGUE,
+    DEFAULT_QUEST_LEVEL,
+    MANDATORY_QUEST_KEYS,
+    QUEST_LEVELS,
+)
 
 
 def rotation_weights(
@@ -38,14 +41,15 @@ def rotation_weights(
     the user's quest rows from the days before ``day``, in any order."""
     newest_first = _newest_first(history)
     weights: dict[str, float] = {}
-    for key, domain, *_ in QUEST_POOL:
-        if key in MANDATORY_QUEST_KEYS:
+    for spec in CATALOGUE:
+        if spec.key in MANDATORY_QUEST_KEYS:
             continue
-        weights[key] = (
-            _relevance(key, settings)
-            * _preference(domain, newest_first)
-            * _difficulty_fit(key, newest_first)
-            * _novelty(key, day, newest_first)
+        weights[spec.key] = (
+            (RECOMMEND_STAPLE_WEIGHT if spec.staple else 1.0)
+            * _relevance(spec, settings)
+            * _preference(spec.domain, newest_first)
+            * _difficulty_fit(spec.key, newest_first)
+            * _novelty(spec, day, newest_first)
         )
     return weights
 
@@ -92,14 +96,12 @@ def _next_level(key: str, newest_first: Sequence[Quest]) -> str:
     return names[position]
 
 
-def _relevance(key: str, settings: AppSettings) -> float:
+def _relevance(spec: QuestSpec, settings: AppSettings) -> float:
     """One step up when a primary or secondary goal matches the quest, and one
     more when a chosen health domain does. Unknown values match nothing."""
-    goals = [settings.primary_goal or "", *settings.secondary_goals]
-    by_goal = any(key in GOAL_QUESTS.get(goal, ()) for goal in goals)
-    by_domain = any(
-        key in DOMAIN_QUESTS.get(domain, ()) for domain in settings.health_domains
-    )
+    goals = {settings.primary_goal, *settings.secondary_goals}
+    by_goal = not goals.isdisjoint(spec.goals)
+    by_domain = not set(settings.health_domains).isdisjoint(spec.health_domains)
     return 1.0 + RECOMMEND_RELEVANCE_STEP * (int(by_goal) + int(by_domain))
 
 
@@ -134,10 +136,11 @@ def _difficulty_fit(key: str, newest_first: Sequence[Quest]) -> float:
     return RECOMMEND_LOW_FACTOR if failure_run or low_rate else 1.0
 
 
-def _novelty(key: str, day: date, history: Sequence[Quest]) -> float:
-    """Lower for a quest that was already assigned the day before."""
-    yesterday = (day - timedelta(days=1)).isoformat()
-    repeated = any(
-        quest.quest_key == key and quest.date == yesterday for quest in history
-    )
-    return RECOMMEND_REPEAT_FACTOR if repeated else 1.0
+def _novelty(spec: QuestSpec, day: date, history: Sequence[Quest]) -> float:
+    """Almost zero for a quest assigned in the last RECOMMEND_REST_DAYS days. A
+    staple may return the next day, only with a lower weight."""
+    days = 1 if spec.staple else RECOMMEND_REST_DAYS
+    since = (day - timedelta(days=days)).isoformat()
+    if not any(q.quest_key == spec.key and q.date >= since for q in history):
+        return 1.0
+    return RECOMMEND_REPEAT_FACTOR if spec.staple else RECOMMEND_REST_FACTOR

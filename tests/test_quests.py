@@ -7,12 +7,15 @@ day cap with key exclusions, read-detected completion from entry facts, and
 persistence through the database layer (conftest tmp_path DB).
 """
 
+import re
+from dataclasses import replace
 from datetime import date
 
-from constants import HABIT_TYPES, QUEST_LEVELS, QUEST_POOL
+from constants import EXERCISE_TYPES, HABIT_TYPES
 from database import Database
 from models import AppSettings, Quest, QuestDetectionFacts
 import quests
+from quest_catalogue import CATALOGUE, MANDATORY_QUEST_KEYS, QUEST_LEVELS, SPECS
 from tests.conftest import make_user
 
 # Fixed weekdays: Monday=0, Wednesday=2, Sunday=6 (datetime.weekday()).
@@ -25,83 +28,41 @@ SUNDAY = date(2026, 8, 9)
 ANY_LOG = {"streak_alive", "recovery_log"}
 
 
-def _pool_by_key() -> dict[str, tuple[str, str, str, str, int, str]]:
-    """Pool entries keyed by quest key: (key, domain, title, desc, xp, size)."""
-    return {entry[0]: entry for entry in QUEST_POOL}
-
-
 def _draft(
     key: str = "log_meal",
     status: str = "open",
     completed_at: str | None = None,
     source: str = "rules",
 ) -> Quest:
-    """A Quest instance with catalogue fields filled from QUEST_POOL."""
-    _, domain, title, description, xp_value, difficulty = _pool_by_key()[key]
-    return Quest(
-        id=0,
-        date=WEDNESDAY.isoformat(),
-        quest_key=key,
-        domain=domain,
-        title=title,
-        description=description,
-        xp_value=xp_value,
-        status=status,
-        difficulty=difficulty,
-        source=source,
-        completed_at=completed_at,
-        created_at="",
-    )
+    """A Quest instance with the catalogue fields of ``key``."""
+    draft = quests.draft_for_key(key, WEDNESDAY)
+    return replace(draft, status=status, source=source, completed_at=completed_at)
 
 
-class TestQuestPool:
-    def test_catalogue_order_and_values(self) -> None:
-        by_key = _pool_by_key()
-        # Catalogue order: rotation pool first, then mandatory + weekly keys.
-        assert [entry[0] for entry in QUEST_POOL][:5] == [
-            "exercise_10",
-            "log_meal",
-            "streak_alive",
-            "habit_checkin",
-            "walk_5000",
-        ]
-        assert set(by_key) == {
-            "log_weight",
-            "mood_checkin",
-            "exercise_10",
-            "log_meal",
-            "streak_alive",
-            "habit_checkin",
-            "walk_5000",
-            "recovery_log",
-        }
-        # Normative XP values (spec table: small/20, normal/40).
-        assert by_key["log_weight"][4] == 20
-        assert by_key["mood_checkin"][4] == 20
-        assert by_key["exercise_10"][4] == 40
-        assert by_key["walk_5000"][4] == 40
-        assert by_key["log_meal"][4] == 20
-        assert by_key["streak_alive"][4] == 20
-        assert by_key["habit_checkin"][4] == 20
-        # Normative domains and sizes.
-        assert (by_key["log_weight"][1], by_key["log_weight"][5]) == ("weight", "small")
-        assert (by_key["mood_checkin"][1], by_key["mood_checkin"][5]) == (
-            "wellbeing",
-            "small",
-        )
-        assert (by_key["exercise_10"][1], by_key["exercise_10"][5]) == (
-            "exercise",
-            "normal",
-        )
-        assert (by_key["log_meal"][1], by_key["log_meal"][5]) == ("nutrition", "small")
-        assert (by_key["streak_alive"][1], by_key["streak_alive"][5]) == (
-            "movement",
-            "small",
-        )
-        assert (by_key["habit_checkin"][1], by_key["habit_checkin"][5]) == (
-            "routine",
-            "small",
-        )
+class TestCatalogue:
+    def test_rows_are_complete(self) -> None:
+        assert len(SPECS) == len(CATALOGUE)  # no key twice
+        assert len({spec.title for spec in CATALOGUE}) == len(CATALOGUE)
+        for spec in CATALOGUE:
+            assert (spec.size, spec.xp_value) in {("small", 20), ("normal", 40)}
+            assert spec.effort in (0, 1, 2)
+            assert spec.minutes > 0
+            assert len(spec.description) <= 80
+            assert spec.habit is None or spec.habit in HABIT_TYPES
+            assert set(spec.exercise_types) <= set(EXERCISE_TYPES)
+            assert not spec.exercise_types or spec.moves
+
+    def test_most_quests_are_easy(self) -> None:
+        rotating = [s for s in CATALOGUE if s.key not in MANDATORY_QUEST_KEYS]
+        assert len(rotating) >= 30
+        assert sum(spec.effort == 0 for spec in rotating) >= 15
+
+    def test_new_quests_never_name_calories_or_weight(self) -> None:
+        first = {"log_meal", "streak_alive", *MANDATORY_QUEST_KEYS}
+        for spec in CATALOGUE:
+            if spec.key not in first:
+                text = f"{spec.title} {spec.description}".lower()
+                assert not re.search(r"calorie|\bweight\b|\bless\b|avoid|limit", text), spec.key
 
 
 class TestGenerationMatrix:
@@ -133,7 +94,6 @@ class TestGenerationMatrix:
         """Replacement rows can be any rotating key not represented by a row
         that day — even one outside the day's originally selected keys — so the
         engine exposes a single-key draft builder."""
-        by_key = _pool_by_key()
         draft = quests.draft_for_key("habit_checkin", WEDNESDAY)
         assert draft.quest_key == "habit_checkin"
         assert draft.status == "open"
@@ -141,29 +101,24 @@ class TestGenerationMatrix:
         assert draft.id == 0
         assert draft.date == WEDNESDAY.isoformat()
         assert draft.completed_at is None
-        assert draft.difficulty == by_key["habit_checkin"][5]
-        assert draft.xp_value == by_key["habit_checkin"][4]
-        assert draft.domain == by_key["habit_checkin"][1]
+        assert draft.difficulty == SPECS["habit_checkin"].size
+        assert draft.xp_value == SPECS["habit_checkin"].xp_value
+        assert draft.domain == SPECS["habit_checkin"].domain
 
     def test_drafts_carry_catalogue_fields(self) -> None:
-        by_key = _pool_by_key()
         quests_for_day = quests.generate_quests(1, WEDNESDAY, AppSettings(reminder_weekday=0))
         # Ghost-loop guard: an empty (or over-trimmed) rotation must fail here
         # instead of letting the loop below run zero assertions.
         assert len(quests_for_day) > 0, "generation must produce quests"
         for q in quests_for_day:
-            entry = by_key[q.quest_key]
+            spec = SPECS[q.quest_key]
             assert q.status == "open"
             assert q.source == "rules"
-            assert q.difficulty == entry[5]
-            assert q.xp_value == entry[4]
-            assert q.domain == entry[1]
+            assert q.difficulty == spec.size
+            assert q.xp_value == spec.xp_value
+            assert q.domain == spec.domain
             assert q.date == WEDNESDAY.isoformat()
             assert q.completed_at is None
-        # XP follows the normative table: 20 except exercise_10 → 40.
-        xp_by_key = {q.quest_key: q.xp_value for q in quests_for_day}
-        for key, xp in xp_by_key.items():
-            assert xp == (40 if key == "exercise_10" else 20)
 
     def test_never_duplicates_across_users_and_dates(self) -> None:
         for user_id in (1, 2, 3, 7, 42):
@@ -268,7 +223,7 @@ class TestReplaceExclusionsAndCap:
         assert key is None
 
     def test_no_candidates_when_every_key_assigned(self) -> None:
-        all_keys = {entry[0] for entry in QUEST_POOL}
+        all_keys = set(SPECS)
         ok, key = quests.can_replace(1, WEDNESDAY, all_keys, replaced_count=0)
         assert ok is False
         assert key is None
@@ -350,15 +305,13 @@ class TestDetectionMatrix:
             ("Move for 20 minutes", 60, "challenge"),
         ]
         # The normal level is the catalogue entry.
-        _, _, title, description, xp_value, size = next(
-            entry for entry in QUEST_POOL if entry[0] == "exercise_10"
-        )
+        spec = SPECS["exercise_10"]
         normal = drafts[1]
         assert (normal.title, normal.description, normal.xp_value, normal.difficulty) == (
-            title,
-            description,
-            xp_value,
-            size,
+            spec.title,
+            spec.description,
+            spec.xp_value,
+            spec.size,
         )
 
     def test_meal_row_detects_log_meal(self) -> None:
@@ -401,8 +354,43 @@ class TestDetectionMatrix:
             has_habit=True,
             has_any_entry=True,
             steps=5000,
+            habits=frozenset(HABIT_TYPES),
+            exercise_by_type=dict.fromkeys(EXERCISE_TYPES, 30),
         )
-        assert quests.detect(full) == set(_pool_by_key())
+        own_entry = {s.key for s in CATALOGUE if s.habit or s.exercise_types}
+        first = {"exercise_10", "log_meal", "habit_checkin", "walk_5000", *ANY_LOG}
+        assert quests.detect(full) == own_entry | first | set(MANDATORY_QUEST_KEYS)
+
+    def test_a_quest_completes_only_from_its_own_entry(self, tmp_path) -> None:
+        db = Database(str(tmp_path / "entries.db"))
+        db.init_schema()
+        day = WEDNESDAY.isoformat()
+        entries = [("habit", habit, 0) for habit in HABIT_TYPES]
+        entries += [("exercise", kind, m) for kind in EXERCISE_TYPES for m in (9, 10, 20)]
+        try:
+            for n, (table, kind, minutes) in enumerate(entries):
+                user = make_user(db, f"user{n}").id
+                if table == "habit":
+                    db.insert_habit_entry(user, day, kind)
+                else:
+                    db.insert_exercise(user, day, kind, minutes)
+                found = quests.detect(db.quest_detection_facts(user, day))
+                own = {
+                    spec.key for spec in CATALOGUE
+                    if (spec.habit == kind and table == "habit")
+                    or (kind in spec.exercise_types and minutes >= spec.minutes)
+                }
+                general = {"habit_checkin"} if table == "habit" else set()
+                general |= {"exercise_10"} if minutes >= 10 else set()
+                assert found == own | general | ANY_LOG, (kind, minutes)
+        finally:
+            db.close()
+
+    def test_minutes_of_the_same_kind_add_up(self) -> None:
+        facts = QuestDetectionFacts(
+            WEDNESDAY.isoformat(), exercise_by_type={"run": 8, "swim": 12, "walk": 9}
+        )
+        assert quests.detect(facts) == {"cardio_20"}
 
     def test_reconcile_marks_detected_open_quests_done(self) -> None:
         day_quests = [

@@ -2667,7 +2667,8 @@ function buildQuestLevels(quest, levels) {
 }
 
 /* Where "Start" goes for each quest: the logging steps that complete it, or the "+"
- * sheet when any entry does. Steps come from the phone, so walk_5000 has none. */
+ * sheet when any entry does. A quest that no entry completes has only "Complete".
+ * Steps come from the phone, so walk_5000 has no target. */
 const QUEST_TARGETS = {
   exercise_10: "log-exercise",
   log_meal: "log-meal",
@@ -2676,6 +2677,13 @@ const QUEST_TARGETS = {
   habit_checkin: "habit-quicklog",
   mood_checkin: "mood-checkin",
   log_weight: "log-weight",
+  walk_10: "log-exercise",
+  cardio_20: "log-exercise",
+  gym_20: "log-exercise",
+  fruit_veg_1: "habit-quicklog",
+  cook_home: "habit-quicklog",
+  water_1: "habit-quicklog",
+  sleep_routine_1: "habit-quicklog",
 };
 
 function startQuest(questKey) {

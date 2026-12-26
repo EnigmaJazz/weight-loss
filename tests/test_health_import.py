@@ -10,6 +10,7 @@ from fastapi import FastAPI
 
 import health_import
 import quests
+from quest_catalogue import SPECS
 from auth import hash_import_key
 from constants import IMPORT_MAX_BODY_BYTES
 from database import Database
@@ -510,7 +511,7 @@ def test_walk_quest_needs_imported_steps() -> None:
 
     assert "walk_5000" not in picks(False)
     assert "walk_5000" in picks(True)
-    others = {"exercise_10", "log_meal", "streak_alive", "habit_checkin"}
+    others = set(SPECS) - {"walk_5000"}
     assert quests.can_replace(1, days[0], others, 0) == (False, None)
     assert quests.can_replace(1, days[0], others, 0, tracks_steps=True) == (
         True,

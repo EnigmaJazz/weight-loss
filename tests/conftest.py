@@ -24,7 +24,6 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 
-from constants import QUEST_POOL
 import notifications as notifications_module
 import quests
 from database import Database
@@ -160,10 +159,9 @@ def make_user(db: Database, username: str = "user") -> User:
     return db.create_user(username, "hash", "salt")
 
 
-# The six quests of an ordinary week; the recovery quest needs missed days and
-# the walk quest needs steps from a phone.
+# Six quests of an ordinary week, each of a different domain.
 EVERYDAY_KEYS = [
-    entry[0] for entry in QUEST_POOL if entry[0] not in ("recovery_log", "walk_5000")
+    "exercise_10", "log_meal", "streak_alive", "habit_checkin", "mood_checkin", "log_weight"
 ]
 
 
