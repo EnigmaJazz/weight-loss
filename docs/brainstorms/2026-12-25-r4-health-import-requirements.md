@@ -46,9 +46,14 @@ A steps record can also be `{"date": "2026-12-25", "count": 5200}`. This is the 
 
 **Android (Health Connect, HC Webhook from Google Play, or free as `app-foss-release.apk` from its GitHub releases).** Add the address from Me as a webhook, with the header `Authorization` and the value from Me. Select only Steps, Sleep and Exercise. Keep the Steps resolution at Daily, which counts a phone and a watch once.
 
-**iPhone.** The same developer sells "Health Webhook" on the App Store. It needs iOS 26 and a subscription or a purchase. Its payload format is not confirmed against this parser. The free option is a Shortcuts automation that sends the daily steps.
+**iPhone (Life Dashboard, on the App Store as "Health Data for Home Assistant", one payment, iOS 17 or later).** Add the address from Me as a webhook. Open that destination and add the custom header `Authorization` with the value from Me. Select Steps, Sleep and Exercise Sessions. Leave "Daily totals in payload" on and the Steps resolution at every record. The app sends after the iPhone is unlocked, because Apple Health is encrypted while it is locked.
+
+Its [payload](https://github.com/owen282000/life-dashboard-companion-app-ios/blob/main/docs/webhook.md) differs from the one above: names for stages and workouts, `uuid` in place of `metadata.id`, `deleted_records`, and `daily_totals`. The steps of `daily_totals` replace the step records of that day. Time in bed is not sleep, so a night with only `in_bed` is skipped.
+
+Sleep on an iPhone without a watch needs an app that writes it to Apple Health, such as Sleep Cycle.
 
 ## Not verified
 
-- The payload of the iPhone app.
-- Whether an iPhone runs the Shortcut while it is locked.
+- Real data from an iPhone. The parser follows the documentation and source code of the app.
+- What Sleep Cycle writes to Apple Health, and whether its free version writes it.
+- A night that is deleted in Apple Health stays here, because the app names the deleted stages and not the night.

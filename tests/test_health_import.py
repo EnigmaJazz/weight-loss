@@ -179,6 +179,82 @@ def test_bad_sleep_workout_and_deletion_are_skipped() -> None:
     assert parsed.skipped == 5
 
 
+def _stage(name: str, start: str, end: str) -> dict[str, Any]:
+    return {"stage": name, "start_time": start, "end_time": end}
+
+
+def _iphone_night(*stages: dict[str, Any], uuid: str = "night") -> dict[str, Any]:
+    # The length covers the time in bed. The parser must not use it.
+    return {
+        "session_end_time": "2026-12-25T07:30:00Z",
+        "duration_seconds": 9 * 3600,
+        "uuid": uuid,
+        "stages": list(stages),
+    }
+
+
+IN_BED = _stage("in_bed", "2026-12-24T22:30:00Z", "2026-12-25T07:30:00Z")
+
+
+@pytest.mark.parametrize(
+    ("stages", "minutes"),
+    [
+        # One block of sleep inside the time in bed.
+        ([IN_BED, _stage("sleeping", "2026-12-24T23:00:00Z", "2026-12-25T07:00:00Z")], 480),
+        # Stages with half an hour awake between them.
+        (
+            [
+                IN_BED,
+                _stage("light", "2026-12-24T23:00:00Z", "2026-12-25T02:00:00Z"),
+                _stage("awake", "2026-12-25T02:00:00Z", "2026-12-25T02:30:00Z"),
+                _stage("deep", "2026-12-25T02:30:00Z", "2026-12-25T04:00:00Z"),
+                _stage("rem", "2026-12-25T04:00:00Z", "2026-12-25T07:00:00Z"),
+            ],
+            450,
+        ),
+        # Two apps for one night: a block, and stages with time awake.
+        (
+            [
+                _stage("sleeping", "2026-12-24T23:00:00Z", "2026-12-25T07:00:00Z"),
+                _stage("light", "2026-12-24T23:10:00Z", "2026-12-25T06:00:00Z"),
+                _stage("awake", "2026-12-25T06:00:00Z", "2026-12-25T06:20:00Z"),
+            ],
+            460,
+        ),
+    ],
+)
+def test_iphone_sleep_counts_only_time_asleep(
+    stages: list[dict[str, Any]], minutes: int
+) -> None:
+    (sample,) = _parse(sleep=[_iphone_night(*stages)]).samples
+    assert (sample.date, sample.value, sample.record_id) == ("2026-12-25", minutes, "night")
+
+
+def test_iphone_time_in_bed_alone_is_not_sleep() -> None:
+    parsed = _parse(sleep=[_iphone_night(IN_BED)])
+    assert (parsed.samples, parsed.skipped) == ([], 1)
+
+
+def test_iphone_workout_names_ids_and_deletions() -> None:
+    names = ["walking", "running", "functional_strength_training", "swimming", "yoga"]
+    parsed = _parse(
+        exercise=[
+            {
+                "type": name,
+                "uuid": name,
+                "start_time": f"2026-12-25T{hour:02}:00:00Z",
+                "end_time": f"2026-12-25T{hour:02}:30:00Z",
+            }
+            for hour, name in enumerate(names, start=8)
+        ],
+        deleted_records=[{"type": "exercise", "uuid": "old"}],
+        daily_totals=[{"date": "2026-12-25", "distance_meters": 5.0}],
+    )
+    assert [w.exercise_type for w in parsed.workouts] == ["walk", "run", "gym", "swim", "other"]
+    assert [w.source_key for w in parsed.workouts] == names
+    assert (parsed.deleted, parsed.skipped) == ([("exercise", "old")], 0)
+
+
 # ---- store -------------------------------------------------------------------
 
 
@@ -241,6 +317,32 @@ def test_overlapping_sleep_counts_the_most_time_asleep_and_naps_add(
         assert _daily(db, user, "sleep") == {"2026-12-25": 420}
     _store(db, user, sleep=[_sleep_item("15:00", 0.5)])
     assert _daily(db, user, "sleep") == {"2026-12-25": 450}
+
+
+def test_iphone_daily_total_replaces_the_records_of_its_day(db: Database) -> None:
+    user_id = make_user(db).id
+    records = [
+        _steps("2026-12-20T09:00:00Z", "2026-12-20T09:10:00Z", 700, uuid="a"),
+        _steps("2026-12-25T09:00:00Z", "2026-12-25T09:10:00Z", 900, uuid="b"),
+        _steps("2026-12-25T09:05:00Z", "2026-12-25T09:20:00Z", 950, uuid="c"),
+    ]
+    for total in (1200, 4800):
+        _store(
+            db,
+            user_id,
+            steps=records,
+            daily_totals=[{"date": "2026-12-25", "steps": total}],
+        )
+        # The 20th is older than the totals, so its records count.
+        assert _daily(db, user_id) == {"2026-12-20": 700, "2026-12-25": total}
+
+
+def test_iphone_night_that_grows_is_replaced(db: Database) -> None:
+    user_id = make_user(db).id
+    for end, minutes in (("03:00", 240), ("07:00", 480), ("07:00", 480)):
+        stage = _stage("sleeping", "2026-12-24T23:00:00Z", f"2026-12-25T{end}:00Z")
+        _store(db, user_id, sleep=[_iphone_night(IN_BED, stage)])
+        assert _daily(db, user_id, "sleep") == {"2026-12-25": minutes}
 
 
 def test_neighbouring_intervals_add_up(db: Database) -> None:
