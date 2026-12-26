@@ -77,6 +77,7 @@ Approved mock-up: a quest path on the island, one large task per screen, bright 
 - [x] New name: Thrivefox, with the line "Small steps. Steady growth." The repository, the service and the setting names keep `weight-loss`
 - [x] Daily plant: Today shows one plant with a bud for each quest, in no order, in place of the path and the chest. The plants of the last seven Great Days grow on the Island
 - [x] Screen shapes: Today fits wide and short screens, such as an open foldable phone. A tap on an Island plant lists the quests of that Great Day
+- [x] The fox gardens: one of eight garden tasks for each finished quest, before its bud opens. Between quests it goes from plant to plant on Today and on the Island
 
 Public access without Tailscale is live (`docs/public-access.md`).
 

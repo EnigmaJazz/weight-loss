@@ -1137,7 +1137,7 @@ playwright-cli reload >/dev/null 2>&1; sleep 1
 
 echo "-- today's plant (mocked quests)"
 plant_quests() { echo '{"date":"'"$TEST_DATE"'","quests":['"$(for i in 1 2 3; do printf '%s{"id":%s,"key":"log_meal","domain":"nutrition","title":"Quest %s","description":"d","xp_value":20,"status":"%s","difficulty":"small","source":"rules"}' "$([ $i -gt 1 ] && echo ,)" "$i" "$i" "$([ $i -ne 2 ] && echo done || echo "$1")"; done)"'],"history":[],"levels":{}}'; }
-plant_state() { playwright-cli --raw eval "[document.querySelector('#plant-root').dataset.state, document.querySelectorAll('#plant-buds .garden-tap:not([data-fresh]) .bud-petals').length, document.querySelector('#reward').open, document.querySelector('#garden-fox').dataset.pose].join('|')" 2>&1 | tr -d '"'; }
+plant_state() { playwright-cli --raw eval "[document.querySelector('#plant-root').dataset.state, document.querySelectorAll('#plant-buds .garden-tap:not([data-fresh]) .bud-petals').length, document.querySelector('#reward').open, document.querySelector('#garden-fox').dataset.mood].join('|')" 2>&1 | tr -d '"'; }
 playwright-cli route "**/api/quests" --body="$(plant_quests open)" --content-type=application/json >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
 PLANT="$(plant_state)"
@@ -1145,7 +1145,11 @@ playwright-cli screenshot --filename="artifacts/r2-completion-s6/plant-growing.p
 playwright-cli route "**/api/quests" --body="$(plant_quests done)" --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
 PLANT="$PLANT $(plant_state)"
-close_rewards; sleep 1
+close_rewards; sleep 1.5
+# The fox does one garden task, and then the bud opens.
+TEND="$(playwright-cli --raw eval "(() => { const fox = document.querySelector('#garden-fox'); return [fox.dataset.task in TENDING || 'walking' in fox.dataset, document.querySelectorAll('#plant-buds [data-fresh]').length, Object.values(TENDING).some(t => t.say === document.querySelector('#garden-say').textContent)].join('|'); })()" 2>&1 | tr -d '"')"
+[ "$TEND" = "true|1|true" ] && step_ok "the fox tends the plant before the bud opens" || step_fail "the fox tends the plant before the bud opens (got '$TEND')"
+sleep 4
 PLANT="$PLANT $REWARDS$(plant_state)"
 playwright-cli screenshot --filename="artifacts/r2-completion-s6/plant-bloom.png" >/dev/null 2>&1
 playwright-cli --raw eval "onGardenTap(document.querySelector('#plant-root'))" >/dev/null 2>&1
@@ -1163,6 +1167,8 @@ playwright-cli resize 440 650 >/dev/null 2>&1; sleep 0.3
 CLEAR="$(playwright-cli --raw eval "(() => { document.querySelector('.garden-plant').dispatchEvent(new MouseEvent('click', { bubbles: true })); return document.querySelector('#garden-day').getBoundingClientRect().bottom <= document.querySelector('.tabbar').getBoundingClientRect().top; })()" 2>&1 | tr -d '"')"
 [ "$CLEAR" = "true" ] && step_ok "the quest list of a day is clear of the bottom bar on a short screen" || step_fail "the quest list of a day is clear of the bottom bar on a short screen (got '$CLEAR')"
 playwright-cli resize 1920 1080 >/dev/null 2>&1
+ROAM="$(playwright-cli --raw eval "(async () => { switchTab('world'); const el = [...document.querySelectorAll('#world-island .fox-walker')].find(f => f.getBoundingClientRect().width); const home = el.getBoundingClientRect().x; const done = islandFox().tend({ x: 192, y: 130 }, 'water'); let art = 0; while (!art) { await wait(100); art = el.querySelectorAll('.fox-tool .tool-fall').length; } const moved = Math.abs(el.getBoundingClientRect().x - home) > 5; return [art, moved, await done, el.querySelector('.fox-tool').childElementCount].join('|'); })()" 2>&1 | tr -d '"')"
+[ "$ROAM" = "4|true|true|0" ] && step_ok "the island fox walks to a plant and waters it" || step_fail "the island fox walks to a plant and waters it (got '$ROAM')"
 playwright-cli unroute "**/api/garden" >/dev/null 2>&1
 [ "$GARDEN" = "1|3|The flowers at the front are from your last Great Day. Tap one to see what you did." ] && step_ok "the plant of a Great Day grows on the island" || step_fail "the plant of a Great Day grows on the island (got '$GARDEN')"
 playwright-cli unroute "**/api/quests" >/dev/null 2>&1

@@ -33,7 +33,7 @@ from throttle import RateLimit, Throttle
 logger = get_logger("main")
 
 # Script srcs in index.html that need cache busting on deploy.
-_JS_SCRIPTS = ("/static/format.js", "/static/auth.js", "/static/app.js")
+_JS_SCRIPTS = ("/static/format.js", "/static/gardener.js", "/static/auth.js", "/static/app.js")
 # Stylesheet link hrefs that need the same treatment: without a version
 # stamp, browsers keep the old CSS forever (ETag/Last-Modified are weak
 # signals and there is no Cache-Control) and display fixes appear broken.
