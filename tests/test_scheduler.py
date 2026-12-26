@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from constants import NOTIFICATION_MESSAGES
 import database as database_module
+from messages import NOTIFICATION_MESSAGES
 import notifications as notifications_module
 from main import create_app, init_app_state
 from models import PushResult

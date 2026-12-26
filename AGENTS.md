@@ -33,6 +33,7 @@ project-specific.
 - `saved_meals.py` — match the user's words with the names of their saved meals (`meal_key`, `whole_text_match`, `use_saved_meals`), pure
 - `dictation.py` — speech to text with the local voxtype program (`transcribe`, `read_output`)
 - `recipe.py` — model request for a recipe photo, the check of the photo, and the reader of the answer (`is_small_jpeg`, `build_request`, `read_answer`), pure
+- `messages.py` — the words of the push notifications, one pool for each type, pure
 - `plate.py` — model request for a photo of a plate and the reader that scales the foods to the weight (`build_request`, `read_answer`), pure
 - `nl_log.py` — model request for one sentence and the checked reader of its answer (`build_request`, `read_answer`)
 - `ai_client.py` — the one HTTP call to the language model (`complete`)
@@ -42,7 +43,7 @@ project-specific.
 - `mailer.py` — SMTP password-reset email (`smtp_configured`, `send_reset_email`)
 - `notifications.py` — VAPID load/generate/persist (persisted payload loads via `_vapid_from_payload`), `send_push`, `send_to_all` (pywebpush)
 - `scheduler.py` — asyncio background loop, daily due-check, dedupe via `notifications_sent`
-- `constants.py` — `.env` loading, logger factory (`get_logger`), env-driven paths/SMTP/cookie config, defaults, allowlists (`ACCENT_COLORS`, `QUEST_POOL`), notification messages
+- `constants.py` — `.env` loading, logger factory (`get_logger`), env-driven paths/SMTP/cookie config, defaults, allowlists (`ACCENT_COLORS`, `QUEST_POOL`)
 - `models.py` — all dataclasses: users/sessions (`User`, `Session`, `ResetToken`), entries (`WeightEntry`, `ExerciseEntry`, `MealEntry`, `MoodEntry`, `HabitEntry`), `AppSettings`, and the `*Facts` / `*State` pairs feeding and returned by the pure domain modules
 - `static/` — vanilla JS SPA (index.html, app.js, auth.js, format.js, style.css, sw.js, manifest.webmanifest, icons/make_icons.py); formats the API's raw kg/lb/st/BMI values
 - `tests/` — conftest harness (`client`/`auth_client`/`onboarded_client`), per-module pytest suites, `frontend/*.test.mjs` (node --test), `smoke-ui.sh` browser smoke
