@@ -14,7 +14,7 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R2A | Island theme polish (Duolingo-style fox, 16 progressive plants, scenery, quest badges) | Shipped (PRs #69–#76) |
 | R3 | Rules-based personalisation (scoring, rerolls, easy/challenge, planned rest, recovery quests) | Shipped (PRs #79–#82) |
 | R4 | Health integrations: phone import of steps, sleep and workouts, auto-completed walk quest, personal records | Android connected; iPhone open |
-| R5 | Natural-language logging with the local model | Built; off until `WEIGHT_LOSS_AI_URL` is set |
+| R5 | Natural-language logging with the local model | Built; off until `WEIGHT_LOSS_AI_URL` is set. Dictation is off until `WEIGHT_LOSS_DICTATION_PROGRAM` is set |
 | R6–R11 | AI coach, world expansion, analytics, nutrition, social, maintenance | Not started |
 
 ## Now — close R2A

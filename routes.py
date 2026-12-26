@@ -1,6 +1,7 @@
 """HTTP API routes for the weight-loss tracker."""
 
 import asyncio
+import base64
 import hmac
 import json
 import re
@@ -15,7 +16,9 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.datastructures import State
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator,
+)
 
 from py_vapid import Vapid
 
@@ -47,13 +50,16 @@ from constants import (
     MEAL_DESCRIPTION_MAX,
     NL_MAX_KCAL,
     NL_MAX_TEXT,
+    DICTATION_MAX_BYTES,
+    DICTATION_TIMEOUT_S,
     NL_TIMEOUT_S,
     NOTIFICATION_TYPES,
     PRIMARY_GOALS,
     PUBLIC_URL,
     QUEST_LEVELS,
-    RECIPE_MAX_BYTES,
-    RECIPE_TIMEOUT_S,
+    PHOTO_MAX_BYTES,
+    PHOTO_TIMEOUT_S,
+    PLATE_MAX_GRAMS,
     RECOMMEND_HISTORY_DAYS,
     RESET_TOKEN_EXPIRY_SECONDS,
     REST_DAYS_PER_SPAN,
@@ -92,9 +98,11 @@ from models import (
 import achievements
 import collectibles
 import health_import
+import dictation
 import momentum
 import nl_log
 import notifications
+import plate
 import quests
 import recipe
 import recommend
@@ -447,6 +455,18 @@ class ParseIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     text: str = Field(min_length=1, max_length=NL_MAX_TEXT)
+
+
+class PlateIn(BaseModel):
+    """A photo of a plate in base64, and what the user knows about the food."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    photo: str
+    name: str = Field(default="", max_length=SAVED_MEAL_NAME_MAX)
+    weight_g: Optional[float] = Field(
+        default=None, ge=1, le=PLATE_MAX_GRAMS, allow_inf_nan=False
+    )
 
 
 class MoodIn(BaseModel):
@@ -1447,7 +1467,8 @@ async def get_parse_state(
     request: Request, _user: User = Depends(require_user)
 ) -> dict[str, bool]:
     """Whether the server has a model, so the app can hide the feature."""
-    return {"enabled": bool(request.app.state.ai_url)}
+    state = request.app.state
+    return {"enabled": bool(state.ai_url), "dictation": bool(state.dictation_program)}
 
 
 @router.post("/api/log/parse")
@@ -1474,6 +1495,39 @@ async def parse_log(
     return {"entries": [asdict(entry) for entry in entries]}
 
 
+@router.post("/api/dictate")
+async def dictate(
+    request: Request, user: User = Depends(require_user)
+) -> dict[str, str]:
+    """The words in a short recording: 16-bit samples, one channel, 16 kHz.
+    This stores nothing, and the words must never reach the log."""
+    state = request.app.state
+    if not state.dictation_program:
+        raise HTTPException(status_code=503, detail="not available")
+    samples = await _read_body(request, DICTATION_MAX_BYTES)
+    if not samples or len(samples) % 2:
+        raise HTTPException(status_code=422, detail="the recording is not valid")
+    _refuse_wait(state.dictation_limit.take(user.id, time.monotonic()))
+    try:
+        # One at a time: the program uses many processor cores.
+        async with asyncio.timeout(DICTATION_TIMEOUT_S), state.dictation_lock:
+            text = await dictation.transcribe(state.dictation_program, samples)
+    except (dictation.DictationError, TimeoutError) as exc:
+        logger.warning("dictation failed: %s", str(exc) or type(exc).__name__)
+        raise HTTPException(status_code=503, detail="not available") from exc
+    return {"text": text}
+
+
+async def _ask_about_photo(
+    state: State, user: User, photo: bytes, body: dict[str, Any]
+) -> str:
+    """The model's answer about ``photo``. Both kinds of photo share one limit."""
+    if not recipe.is_small_jpeg(photo):
+        raise HTTPException(status_code=422, detail="the photo must be a small JPEG")
+    _refuse_wait(state.photo_limit.take(user.id, time.monotonic()))
+    return await _ask_model(state, body, PHOTO_TIMEOUT_S)
+
+
 @router.post("/api/recipe/read")
 async def read_recipe(
     request: Request, user: User = Depends(require_user)
@@ -1483,14 +1537,35 @@ async def read_recipe(
     state = request.app.state
     if not state.ai_url:
         raise HTTPException(status_code=503, detail="not available")
-    photo = await _read_body(request, RECIPE_MAX_BYTES)
-    if not recipe.is_small_jpeg(photo):
-        raise HTTPException(status_code=422, detail="the photo must be a small JPEG")
-    _refuse_wait(state.recipe_limit.take(user.id, time.monotonic()))
+    photo = await _read_body(request, PHOTO_MAX_BYTES)
     with _model_faults():
-        answer = await _ask_model(state, recipe.build_request(photo), RECIPE_TIMEOUT_S)
+        answer = await _ask_about_photo(state, user, photo, recipe.build_request(photo))
         reading = recipe.read_answer(answer)
     return {"recipe": asdict(reading) if reading else None}
+
+
+@router.post("/api/plate/read")
+async def read_plate(
+    request: Request, user: User = Depends(require_user)
+) -> dict[str, Any]:
+    """Name the foods in one photo of a plate. This stores nothing. The name of
+    the meal is in the body and not in the address, so it never reaches the log."""
+    state = request.app.state
+    if not state.ai_url:
+        raise HTTPException(status_code=503, detail="not available")
+    # Base64 makes the photo a third larger; the rest is for the other fields.
+    body = await _read_body(request, PHOTO_MAX_BYTES * 4 // 3 + 2000)
+    try:
+        payload = PlateIn.model_validate_json(body)
+        photo = base64.b64decode(payload.photo, validate=True)
+    except (ValidationError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="the request is not valid") from exc
+    with _model_faults():
+        answer = await _ask_about_photo(
+            state, user, photo, plate.build_request(photo, payload.name, payload.weight_g)
+        )
+        reading = plate.read_answer(answer, payload.weight_g)
+    return {"plate": asdict(reading) if reading else None}
 
 
 # ---- mood and habit logging (r1-quests-xp S3a) -------------------------------

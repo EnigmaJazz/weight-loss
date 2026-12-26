@@ -562,6 +562,22 @@
     return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
   }
 
+  /** Sound samples (-1 to 1) as 16-bit little-endian bytes, at most `most` samples. */
+  function samplesToPcm(samples, most) {
+    const count = Math.min(samples.length, most);
+    const view = new DataView(new ArrayBuffer(count * 2));
+    for (let i = 0; i < count; i += 1) {
+      const value = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(i * 2, Math.round(value * 32767), true);
+    }
+    return view.buffer;
+  }
+
+  /** The text of the box with the spoken words after it. */
+  function joinSpeech(text, spoken, most) {
+    return [text.trim(), spoken].filter(Boolean).join(" ").slice(0, most);
+  }
+
   /** Calories of the portions that the user ate. Printed calories are for one
    * portion; otherwise the ingredients are shared by the portions that the
    * recipe makes. null when a number is missing. */
@@ -645,7 +661,7 @@
     return lostKg > 0 ? `${kg} kg lost` : `${kg} kg above the start`;
   }
 
-  const api = { fitWithin, recipeCalories, tellRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { samplesToPcm, joinSpeech, fitWithin, recipeCalories, tellRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

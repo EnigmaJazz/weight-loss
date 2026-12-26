@@ -1214,17 +1214,29 @@
       <form id="meal-form" autocomplete="off">
         <div class="log-step" data-ask="About how many calories?">
           <div class="log-chips" id="saved-meal-picks" role="group" aria-label="Saved meals" hidden></div>
-          <!-- recipe photo: hidden until the server says that it has a model. -->
-          <div id="recipe" hidden>
+          <!-- photos: hidden until the server says that it has a model. -->
+          <div id="meal-photo" hidden>
             <input type="file" id="recipe-file" accept="image/*" aria-label="Photo of a recipe" hidden>
-            <button type="button" class="secondary" id="recipe-pick">Use a photo of a recipe</button>
-            <div id="recipe-result" hidden>
-              <p id="recipe-note" class="hint"></p>
+            <input type="file" id="plate-file" accept="image/*" aria-label="Photo of a plate" hidden>
+            <div id="photo-picks">
+              <button type="button" class="secondary" id="plate-pick" aria-expanded="false" aria-controls="plate-ask">Photo of a plate</button>
+              <button type="button" class="secondary" id="recipe-pick">Photo of a recipe</button>
+            </div>
+            <div id="plate-ask" hidden>
+              <p class="hint">Both are optional, but they make the estimate much better. For the weight, set the scales to zero with the empty plate.</p>
               <div class="tell-pair">
+                <label>What is it?<input type="text" id="plate-name" maxlength="60" placeholder="Eggs with sprouts"></label>
+                <label>Food weight (g)<input type="number" id="plate-weight" min="1" max="5000" step="any" inputmode="decimal"></label>
+              </div>
+              <button type="button" class="secondary" id="plate-choose">Choose the photo</button>
+            </div>
+            <div id="photo-result" hidden>
+              <p id="photo-note" class="hint"></p>
+              <div class="tell-pair" id="recipe-portions">
                 <label id="recipe-makes-label">Recipe makes (portions)<input type="number" id="recipe-makes" min="1" max="100" step="1" inputmode="numeric"></label>
                 <label>You ate (portions)<input type="number" id="recipe-eaten" min="0.1" max="20" step="any" inputmode="decimal"></label>
               </div>
-              <details id="recipe-details"><summary>Ingredients</summary><ul id="recipe-ingredients"></ul></details>
+              <details id="photo-details"><summary>Ingredients</summary><ul id="photo-foods"></ul></details>
             </div>
           </div>
           <div class="log-number">
@@ -1282,6 +1294,7 @@
       <form id="tell-form" autocomplete="off">
         <div class="log-step" data-ask="What do you want to log?">
           <textarea id="tell-text" aria-label="What you did, in one sentence" maxlength="300" rows="4" enterkeyhint="go" placeholder="20 minute walk and a cheese sandwich" required></textarea>
+          <button type="button" class="secondary" id="tell-speak" aria-pressed="false" hidden>Speak</button>
           <button type="submit" id="tell-read" class="log-save">Read it</button>
           <button type="button" class="secondary" id="tell-manual" hidden>Use the normal buttons</button>
         </div>

@@ -307,7 +307,7 @@ async def test_parse_checks_the_length(
 
 @pytest.mark.asyncio
 async def test_parse_is_off_without_an_address(auth_client: httpx.AsyncClient) -> None:
-    assert (await auth_client.get("/api/log/parse")).json() == {"enabled": False}
+    assert (await auth_client.get("/api/log/parse")).json() == {"enabled": False, "dictation": False}
     assert (await _parse(auth_client)).status_code == 503
 
 
@@ -315,7 +315,7 @@ async def test_parse_is_off_without_an_address(auth_client: httpx.AsyncClient) -
 async def test_parse_says_that_it_is_on(
     auth_client: httpx.AsyncClient, model: FakeModel
 ) -> None:
-    assert (await auth_client.get("/api/log/parse")).json() == {"enabled": True}
+    assert (await auth_client.get("/api/log/parse")).json() == {"enabled": True, "dictation": False}
 
 
 @pytest.mark.asyncio

@@ -1526,12 +1526,12 @@ TELL_KEPT="$TELL_KEPT|$(tell_eval "document.querySelector('#meal-list .entry-cal
 
 # A recipe photo: the browser sends a small JPEG, and the portions change the calories.
 recipe_route() { playwright-cli route "**/api/recipe/read" "$@" --content-type=application/json >/dev/null 2>&1; }
-recipe_pick() { tell_eval "(async () => { const c = document.createElement('canvas'); c.width = 3200; c.height = 800; c.getContext('2d').fillRect(0, 0, 9, 9); const blob = await new Promise((r) => c.toBlob(r, 'image/png')); const files = new DataTransfer(); files.items.add(new File([$1], 'r.png', { type: 'image/png' })); const real = window.fetch; window.fetch = async (url, o) => { if (url === '/api/recipe/read') { const b = await createImageBitmap(o.body); window.sentPhoto = [o.body.type, b.width, b.height].join(); } return real(url, o); }; const input = document.querySelector('#recipe-file'); input.files = files.files; input.dispatchEvent(new Event('change')); await wait(1500); window.fetch = real; })()" >/dev/null; }
+photo_pick() { tell_eval "(async () => { const c = document.createElement('canvas'); c.width = 3200; c.height = 800; c.getContext('2d').fillRect(0, 0, 9, 9); const blob = await new Promise((r) => c.toBlob(r, 'image/png')); const files = new DataTransfer(); files.items.add(new File([$1], 'r.png', { type: 'image/png' })); const real = window.fetch; window.fetch = async (url, o) => { if (url === '/api/plate/read') { const sent = JSON.parse(o.body); window.sentPlate = [atob(sent.photo).slice(0, 2) === '\\u00ff\\u00d8', sent.name, sent.weight_g].join(); } if (url === '/api/recipe/read') { const b = await createImageBitmap(o.body); window.sentPhoto = [o.body.type, b.width, b.height].join(); } return real(url, o); }; const input = document.querySelector('${2:-#recipe-file}'); input.files = files.files; input.dispatchEvent(new Event('change')); await wait(1500); window.fetch = real; })()" >/dev/null; }
 RECIPE='"title":"Chilli <b>","servings":4,"left_out":1,"ingredients":[{"name":"beef <i>","grams":500,"kcal":870},{"name":"oil","grams":15,"kcal":130},{"name":"rice","grams":0,"kcal":0}]'
 recipe_route --body='{"recipe":{"printed_kcal":null,'"$RECIPE"'}}'
 open_log meal
-recipe_pick blob
-RECIPE_SUM="$(tell_eval "[window.sentPhoto, document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#recipe-ingredients').textContent, document.querySelector('#recipe-note').textContent.includes('no amount: rice.')].join('|')")"
+photo_pick blob
+RECIPE_SUM="$(tell_eval "[window.sentPhoto, document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#photo-foods').textContent, document.querySelector('#photo-note').textContent.includes('no amount: rice.')].join('|')")"
 playwright-cli fill "#recipe-makes" "5" >/dev/null 2>&1
 playwright-cli fill "#recipe-eaten" "1.5" >/dev/null 2>&1
 RECIPE_SUM="$RECIPE_SUM|$(tell_eval "document.querySelector('#meal-calories').value")"
@@ -1541,13 +1541,48 @@ RECIPE_HIDDEN="$(tell_eval "(() => { const form = document.querySelector('#meal-
 [ "$RECIPE_HIDDEN" = "false|true" ] && step_ok "a saved meal can be logged after a recipe with a wrong number" || step_fail "a saved meal can be logged after a recipe with a wrong number (got '$RECIPE_HIDDEN')"
 playwright-cli unroute "**/api/recipe/read" >/dev/null 2>&1
 recipe_route --body='{"recipe":{"printed_kcal":380,'"$RECIPE"'}}'
-recipe_pick blob
-RECIPE_PRINTED="$(tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#recipe-makes-label').checkVisibility(), document.querySelector('#recipe-note').textContent].join('|')")"
-recipe_pick "'not a photo'"
-RECIPE_PRINTED="$RECIPE_PRINTED|$(tell_eval "[document.querySelector('#log-error').textContent, document.querySelector('#recipe-result').checkVisibility(), document.querySelector('#meal-form [type=submit]').disabled].join('|')")"
+photo_pick blob
+RECIPE_PRINTED="$(tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#recipe-makes-label').checkVisibility(), document.querySelector('#photo-note').textContent].join('|')")"
+photo_pick "'not a photo'"
+RECIPE_PRINTED="$RECIPE_PRINTED|$(tell_eval "[document.querySelector('#log-error').textContent, document.querySelector('#photo-result').checkVisibility(), document.querySelector('#meal-form [type=submit]').disabled].join('|')")"
 playwright-cli press Escape >/dev/null 2>&1
 playwright-cli unroute "**/api/recipe/read" >/dev/null 2>&1
+PLATE='"foods":[{"name":"eggs <b>","grams":120,"kcal":180},{"name":"toast","grams":80,"kcal":200}]'
+playwright-cli route "**/api/plate/read" --body='{"plate":{"weighed":true,'"$PLATE"'}}' --content-type=application/json >/dev/null 2>&1
+open_log meal
+playwright-cli click "#plate-pick" >/dev/null 2>&1
+playwright-cli fill "#plate-name" "Eggs on toast" >/dev/null 2>&1
+playwright-cli fill "#plate-weight" "200" >/dev/null 2>&1
+photo_pick blob "#plate-file"
+PLATE_SEEN="$(tell_eval "[window.sentPlate, document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#photo-foods').textContent, document.querySelector('#recipe-portions').checkVisibility(), document.querySelector('#photo-note').textContent.includes('your weight')].join('|')")"
+photo_pick "'not a photo'" "#plate-file"
+playwright-cli fill "#plate-weight" "9000" >/dev/null 2>&1
+playwright-cli click "#plate-pick" >/dev/null 2>&1
+PLATE_BAD="$(tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#plate-weight').checkValidity()].join('|')")"
+[ "$PLATE_BAD" = "||true" ] && step_ok "a broken new photo clears the last estimate, and closed boxes do not stop the form" || step_fail "a broken new photo clears the last estimate, and closed boxes do not stop the form (got '$PLATE_BAD')"
+playwright-cli press Escape >/dev/null 2>&1
+playwright-cli unroute "**/api/plate/read" >/dev/null 2>&1
+[ "$PLATE_SEEN" = "true,Eggs on toast,200|380|Eggs on toast|eggs <b>, 120 g: 180 kcaltoast, 80 g: 200 kcal|false|true" ] && step_ok "a plate photo is sent with its name and weight, and fills the calories" || step_fail "a plate photo is sent with its name and weight, and fills the calories (got '$PLATE_SEEN')"
 [ "$RECIPE_PRINTED" = "380|false|The recipe says 380 kcal for one portion.|I cannot open this photo. Try a different one.|false|false" ] && step_ok "printed calories win, and a broken photo says so" || step_fail "printed calories win, and a broken photo says so (got '$RECIPE_PRINTED')"
+
+# A tone stands in for the microphone; the server answer is fixed.
+playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
+tell_route --body='{"enabled":true,"dictation":true,"entries":[]}'
+playwright-cli route "**/api/dictate" --body='{"text":"and a banana"}' --content-type=application/json >/dev/null 2>&1
+tell_eval "navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(); const o = c.createOscillator(); const d = c.createMediaStreamDestination(); o.connect(d); o.start(); window.micTrack = d.stream.getTracks()[0]; return d.stream; }" >/dev/null
+tell_eval "loadTell()" >/dev/null; sleep 1
+open_log tell
+playwright-cli fill "#tell-text" "toast" >/dev/null 2>&1
+playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
+SPOKEN="$(tell_eval "document.querySelector('#tell-speak').textContent + '|' + document.querySelector('#tell-read').disabled")"
+playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
+SPOKEN="$SPOKEN|$(tell_eval "[document.querySelector('#tell-text').value, document.querySelector('#tell-speak').textContent, document.querySelector('#tell-read').disabled, window.micTrack.readyState, document.querySelector('#log-error').textContent].join('|')")"
+playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
+SPOKEN="$SPOKEN|$(tell_eval "window.micTrack.readyState")"
+playwright-cli press Escape >/dev/null 2>&1; sleep 1
+SPOKEN="$SPOKEN|$(tell_eval "window.micTrack.readyState")"
+playwright-cli unroute "**/api/dictate" >/dev/null 2>&1
+[ "$SPOKEN" = "Stop|true|toast and a banana|Speak|false|ended||live|ended" ] && step_ok "spoken words go after the typed words, and the microphone stops" || step_fail "spoken words go after the typed words, and the microphone stops (got '$SPOKEN')"
 
 playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 tell_route --status=503 --body='{"detail":"not available"}'

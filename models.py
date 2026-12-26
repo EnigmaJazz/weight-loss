@@ -479,8 +479,9 @@ class Attempts:
 
 
 @dataclass
-class RecipeIngredient:
-    """One ingredient of a recipe photo: its weight and calories in the whole recipe."""
+class PhotoFood:
+    """One food that the model found in a photo of a recipe or a plate: its
+    weight and calories in the whole recipe or on the plate."""
 
     name: str
     grams: int
@@ -495,8 +496,17 @@ class RecipeReading:
     title: str
     servings: Optional[int]
     printed_kcal: Optional[float]
-    ingredients: list[RecipeIngredient]
+    ingredients: list[PhotoFood]
     left_out: int = 0
+
+
+@dataclass
+class PlateReading:
+    """What the model saw on a plate, for the user to check. ``weighed`` is
+    False when the weights are the model's guess."""
+
+    foods: list[PhotoFood]
+    weighed: bool
 
 
 @dataclass

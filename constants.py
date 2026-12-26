@@ -501,18 +501,32 @@ MEAL_DESCRIPTION_MAX = NL_MAX_TEXT
 SAVED_MEAL_NAME_MAX = 60
 SAVED_MEALS_MAX = 50  # per user
 
-# ---- recipe photos (recipe.py) ----
+# ---- dictation (dictation.py) ----
+
+# The path of the voxtype program, for example /usr/bin/voxtype. It turns speech
+# into text on this computer. Without a path the feature is off.
+DICTATION_PROGRAM = os.environ.get("WEIGHT_LOSS_DICTATION_PROGRAM", "").strip()
+DICTATION_SAMPLE_RATE = 16_000
+# app.js stops after 30 s; two bytes for each sample, and one second to spare.
+DICTATION_MAX_BYTES = 31 * DICTATION_SAMPLE_RATE * 2
+DICTATION_TIMEOUT_S = 30.0  # a clip takes about 2 s
+DICTATION_REQUESTS_PER_HOUR = 60  # per user
+
+# ---- photos of a recipe (recipe.py) or a plate (plate.py) ----
 
 # app.js makes the photo smaller before it sends it.
-RECIPE_MAX_BYTES = 2_000_000
-RECIPE_MAX_SIDE = 2000  # pixels
-RECIPE_TIMEOUT_S = 90.0  # a long recipe takes about 25 s
-RECIPE_REQUESTS_PER_HOUR = 10  # per user
+PHOTO_MAX_BYTES = 2_000_000
+PHOTO_MAX_SIDE = 2000  # pixels
+PHOTO_TIMEOUT_S = 90.0  # a long recipe takes about 25 s
+PHOTO_REQUESTS_PER_HOUR = 10  # per user, for both kinds together
 RECIPE_MAX_INGREDIENTS = 30
 RECIPE_MAX_TOKENS = 2500
 RECIPE_MAX_GRAMS = 20_000
 RECIPE_MAX_KCAL_PER_100G = 900  # pure fat
 RECIPE_MAX_SERVINGS = 100
+PLATE_MAX_FOODS = 12
+PLATE_MAX_TOKENS = 1000
+PLATE_MAX_GRAMS = 5000
 
 # ---- email password reset (password-reset) ----
 

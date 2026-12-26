@@ -608,6 +608,8 @@ main {
 /* Tell the fox (R5): one text box, then one card for each entry. */
 #tell-text { width: 100%; padding: 12px 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--text); font: inherit; font-size: 1.2rem; resize: none; }
 /* Directly below the text, so that the keyboard of the phone does not hide it. */
+#tell-speak { display: block; margin: 10px auto 0; }
+#tell-speak[aria-pressed="true"] { border-color: var(--danger); }
 #tell-read { position: static; margin-top: 16px; box-shadow: 0 4px 0 var(--edge); }
 #log-flow[aria-busy="true"] .log-ask svg { animation: fox-ponder 1.2s ease-in-out infinite alternate; }
 @keyframes fox-ponder { to { transform: translateY(-6px) rotate(-3deg); } }
@@ -628,14 +630,17 @@ main {
 .tell-amount button { width: 56px; height: 48px; margin: 0; padding: 0; font-size: 1.6rem; line-height: 1; touch-action: manipulation; }
 .tell-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tell-card input:invalid { border-color: var(--danger); }
-/* A recipe photo, on the meal step. */
-#recipe-pick { display: block; margin: 12px auto; }
-#recipe-result { padding: 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); }
-#recipe-note { margin: 0; }
-#recipe-result label { display: flex; flex-direction: column; justify-content: end; margin: 0.55rem 0; }
-#recipe-result label[hidden] { display: none; }
-#recipe-details summary { min-height: 44px; line-height: 44px; cursor: pointer; }
-#recipe-ingredients { margin: 0; padding-left: 1.2rem; }
+/* A photo of a recipe or a plate, on the meal step. */
+#photo-picks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+#photo-picks button { margin: 0; }
+#plate-choose { display: block; margin: 8px auto 0; }
+#plate-ask, #photo-result { padding: 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); }
+#photo-note { margin: 0; }
+#plate-ask { margin-bottom: 12px; }
+#plate-ask label, #photo-result label { display: flex; flex-direction: column; justify-content: end; margin: 0.55rem 0; }
+#photo-result label[hidden] { display: none; }
+#photo-details summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+#photo-foods { margin: 0; padding-left: 1.2rem; }
 .tell-estimate { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
 /* Today's plant: Today fills the screen between the

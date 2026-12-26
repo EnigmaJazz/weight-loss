@@ -1,7 +1,7 @@
 ---
 date: 2026-12-26
 topic: meal-calories
-status: approved 2026-12-26; slices 1 and 2 built, slice 3 open
+status: approved 2026-12-26; slices 1, 2 and 3 built
 ---
 
 # Better meal calories: plan
@@ -41,6 +41,15 @@ Limits: the typed meals have approximate reference values, partly from memory. T
 | The same + table | 30% | 30% | 26 of 60 |
 
 "Code does the arithmetic": the model lists foods, weights and calories per 100 g, then code scales the weights to the weight from the scales. Small differences can be chance. Names of dishes such as "chicken curry" were not tested. On the 16 typed meals, the table as reference gave 16%, and no table gave 12%.
+
+The version in the app (`plate.py`), on the same 60 plates:
+
+| Information | Median error | Average error | Within 25% |
+|---|---|---|---|
+| Photo + name + food weight | 17% | 25% | 37 of 60 |
+| Photo | 20% | 27% | 37 of 60 |
+
+It meets the target (60%) by one plate. The first test gave 41 of 60 with a name and a weight, and 32 of 60 without, so results move by several plates between runs. The advantage of the scales is thus small and not certain on these plates.
 
 ### Recipe photos (2026-12-26)
 

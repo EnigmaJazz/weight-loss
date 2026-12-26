@@ -14,11 +14,11 @@ from constants import (
     RECIPE_MAX_INGREDIENTS,
     RECIPE_MAX_KCAL_PER_100G,
     RECIPE_MAX_SERVINGS,
-    RECIPE_MAX_SIDE,
+    PHOTO_MAX_SIDE,
     RECIPE_MAX_TOKENS,
     SAVED_MEAL_NAME_MAX,
 )
-from models import RecipeIngredient, RecipeReading
+from models import PhotoFood, RecipeReading
 from nl_log import json_object, json_request, number
 
 _PROMPT = """Read the recipe in this photo.
@@ -50,12 +50,18 @@ def is_small_jpeg(data: bytes) -> bool:
         if marker in _SIZE_MARKERS:
             height = int.from_bytes(data[at + 5 : at + 7])
             width = int.from_bytes(data[at + 7 : at + 9])
-            return 0 < height <= RECIPE_MAX_SIDE and 0 < width <= RECIPE_MAX_SIDE
+            return 0 < height <= PHOTO_MAX_SIDE and 0 < width <= PHOTO_MAX_SIDE
         length = int.from_bytes(data[at + 2 : at + 4])
         if length < 2:
             return False
         at += 2 + length
     return False
+
+
+def image_part(photo: bytes) -> dict[str, Any]:
+    """The part of a chat message that holds ``photo``."""
+    url = f"data:image/jpeg;base64,{base64.b64encode(photo).decode()}"
+    return {"type": "image_url", "image_url": {"url": url}}
 
 
 def build_request(photo: bytes) -> dict[str, Any]:
@@ -75,12 +81,11 @@ def build_request(photo: bytes) -> dict[str, Any]:
             "type": "array", "maxItems": RECIPE_MAX_INGREDIENTS, "items": ingredient,
         },
     })
-    url = f"data:image/jpeg;base64,{base64.b64encode(photo).decode()}"
-    content = [{"type": "image_url", "image_url": {"url": url}}]
-    return json_request(_PROMPT, content, "recipe", schema, RECIPE_MAX_TOKENS)
+    return json_request(_PROMPT, [image_part(photo)], "recipe", schema, RECIPE_MAX_TOKENS)
 
 
-def _ingredient(raw: Any) -> Optional[RecipeIngredient]:
+def read_food(raw: Any) -> Optional[PhotoFood]:
+    """One food of the model's answer, or None if a value is not possible."""
     if not isinstance(raw, dict) or not isinstance(raw.get("name"), str):
         return None
     # The model must not invent a weight for a food such as "rice to serve".
@@ -90,7 +95,7 @@ def _ingredient(raw: Any) -> Optional[RecipeIngredient]:
     name = raw["name"].strip()[:SAVED_MEAL_NAME_MAX]
     if not name or grams is None or density is None:
         return None
-    return RecipeIngredient(name, round(grams), round(grams * density / 100))
+    return PhotoFood(name, round(grams), round(grams * density / 100))
 
 
 def read_answer(content: str) -> Optional[RecipeReading]:
@@ -104,7 +109,7 @@ def read_answer(content: str) -> Optional[RecipeReading]:
     raw = answer.get("ingredients") if isinstance(answer, dict) else None
     if not isinstance(raw, list):
         raise ValueError("the answer has no list of ingredients")
-    found = [_ingredient(item) for item in raw[:RECIPE_MAX_INGREDIENTS]]
+    found = [read_food(item) for item in raw[:RECIPE_MAX_INGREDIENTS]]
     ingredients = [item for item in found if item is not None]
     printed = number(answer.get("printed_kcal"), 1, NL_MAX_KCAL)
     if not printed and not sum(item.kcal for item in ingredients):
