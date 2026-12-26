@@ -103,6 +103,15 @@ class PushSubscription:
 
 
 @dataclass
+class PushResult:
+    """The result of one push to several subscriptions: how many the push
+    services accepted, and the endpoints that they report as expired."""
+
+    sent: int
+    expired: list[str] = field(default_factory=list)
+
+
+@dataclass
 class ActiveCheckpoint:
     """One earned reward checkpoint (threshold reached by latest weight)."""
 

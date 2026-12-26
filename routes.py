@@ -176,7 +176,7 @@ async def _celebrate_if_earned(
     subs = await run_db(db.list_subscriptions, user_id)
     if not subs:
         return 0
-    return await notifications.send_celebration(subs, top, vapid)
+    return await notifications.send_celebration(db, user_id, subs, top, vapid)
 
 
 # ---- authentication ----------------------------------------------------
@@ -2165,10 +2165,15 @@ async def push_test(
     db: Database = Depends(get_db),
 ) -> dict[str, int]:
     subscriptions = await run_db(db.list_subscriptions, user.id)
-    sent = await notifications.send_to_all(
-        subscriptions, TEST_NOTIFICATION_TITLE, TEST_NOTIFICATION_BODY, request.app.state.vapid
+    result = await notifications.send_to_user(
+        db,
+        user.id,
+        subscriptions,
+        TEST_NOTIFICATION_TITLE,
+        TEST_NOTIFICATION_BODY,
+        request.app.state.vapid,
     )
-    return {"sent": sent, "total": len(subscriptions)}
+    return {"sent": result.sent, "total": len(subscriptions)}
 
 
 @router.post("/api/notify/{notif_type}")
@@ -2182,7 +2187,7 @@ async def notify_manual(
         raise HTTPException(status_code=404, detail="unknown notification type")
     subscriptions = await run_db(db.list_subscriptions, user.id)
     title, body = notifications.pick_message(notif_type)
-    sent = await notifications.send_to_all(
-        subscriptions, title, body, request.app.state.vapid, notif_type=notif_type
+    result = await notifications.send_to_user(
+        db, user.id, subscriptions, title, body, request.app.state.vapid, notif_type=notif_type
     )
-    return {"sent": sent, "total": len(subscriptions)}
+    return {"sent": result.sent, "total": len(subscriptions)}

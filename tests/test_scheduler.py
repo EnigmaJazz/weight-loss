@@ -8,6 +8,7 @@ from constants import NOTIFICATION_MESSAGES
 import database as database_module
 import notifications as notifications_module
 from main import create_app, init_app_state
+from models import PushResult
 from scheduler import run_due_checks
 from tests.conftest import auth_user_id
 
@@ -25,7 +26,7 @@ async def test_due_checks_fire_once_then_dedupe(tmp_path, monkeypatch):
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         for sub in subscriptions:
             sent.append({"endpoint": sub.endpoint, "title": title})
-        return len(sent)
+        return PushResult(sent=len(sent))
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -64,7 +65,7 @@ async def test_due_checks_respects_scheduled_times(tmp_path, monkeypatch):
 
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         sent.append(title)
-        return 1
+        return PushResult(sent=1)
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -101,7 +102,7 @@ async def test_due_checks_with_no_subscriptions(tmp_path, monkeypatch):
 
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         calls.append(len(subscriptions))
-        return 0
+        return PushResult(sent=0)
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -129,7 +130,7 @@ async def test_due_checks_fires_after_subscriber_joins(tmp_path, monkeypatch):
 
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         calls.append(len(subscriptions))
-        return 0
+        return PushResult(sent=0)
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -196,7 +197,7 @@ async def test_dst_repeated_hour_sends_once(tmp_path, monkeypatch):
 
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         sent.append(title)
-        return 1
+        return PushResult(sent=1)
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -227,7 +228,7 @@ async def test_dst_skipped_time_fires_on_next_tick(tmp_path, monkeypatch):
 
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         sent.append(title)
-        return 1
+        return PushResult(sent=1)
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -302,7 +303,7 @@ async def test_weekly_reminder_fires_only_on_configured_weekday(tmp_path, monkey
 
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         sent.append((notif_type, title))
-        return 1
+        return PushResult(sent=1)
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -362,7 +363,7 @@ async def test_per_user_dedupe_is_independent(tmp_path, monkeypatch):
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         for sub in subscriptions:
             sent.append(sub.endpoint)
-        return len(sent)
+        return PushResult(sent=len(sent))
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -400,7 +401,7 @@ async def test_per_user_disabled_schedule_skips_only_that_user(tmp_path, monkeyp
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         for sub in subscriptions:
             sent.append(sub.endpoint)
-        return len(sent)
+        return PushResult(sent=len(sent))
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -435,7 +436,7 @@ async def test_per_user_zero_subscribers_consume_no_dedupe(tmp_path, monkeypatch
     async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
         for sub in subscriptions:
             sent.append(sub.endpoint)
-        return len(sent)
+        return PushResult(sent=len(sent))
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
 
@@ -455,3 +456,33 @@ async def test_per_user_zero_subscribers_consume_no_dedupe(tmp_path, monkeypatch
     assert sent == ["https://push.example.com/bob"]
     assert not app.state.db.is_notification_sent(alice.id, "2026-08-02", "tip")
     assert app.state.db.is_notification_sent(bob.id, "2026-08-02", "tip")
+
+
+@pytest.mark.asyncio
+async def test_expired_subscriptions_are_deleted_and_do_not_use_up_the_day(tmp_path, monkeypatch):
+    async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
+        dead = [sub.endpoint for sub in subscriptions if "dead" in sub.endpoint]
+        return PushResult(sent=len(subscriptions) - len(dead), expired=dead)
+
+    monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
+
+    db_path = str(tmp_path / "sched.db")
+    vapid_path = str(tmp_path / "vapid_keys.json")
+    app = create_app(db_path=db_path, vapid_path=vapid_path, start_scheduler=False)
+    init_app_state(app, db_path=db_path, vapid_path=vapid_path)
+    db = app.state.db
+    user = _make_user(db, "tester")
+    db.update_settings(user.id, {"tip_time": "08:00", "reminder_time": "", "exercise_time": ""})
+    db.add_subscription(user.id, "https://push.example.com/dead", "p", "a")
+
+    now = datetime(2026, 8, 2, 21, 0)
+    assert await run_due_checks(app.state, now) == 0
+    assert db.list_subscriptions(user.id) == []
+    assert not db.is_notification_sent(user.id, "2026-08-02", "tip")
+
+    # The app subscribes again: the tip of the day still arrives, once.
+    db.add_subscription(user.id, "https://push.example.com/dead-2", "p", "a")
+    db.add_subscription(user.id, "https://push.example.com/live", "p", "a")
+    assert await run_due_checks(app.state, now) == 1
+    assert [s.endpoint for s in db.list_subscriptions(user.id)] == ["https://push.example.com/live"]
+    assert await run_due_checks(app.state, now) == 0

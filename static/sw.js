@@ -16,6 +16,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(title, {
       body,
       tag,
+      icon: "/static/icons/icon-192.png",
       renotify: true,
     })
   );

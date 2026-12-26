@@ -5,12 +5,15 @@ import random
 from typing import Any, Iterable
 
 import pytest
+import requests
 
 from constants import CELEBRATION_MESSAGES, NOTIFICATION_MESSAGES, NOTIFICATION_TYPES
 import notifications as notifications_module
-from models import PushSubscription
+from database import Database
+from models import PushResult, PushSubscription
 from notifications import _vapid_from_payload, load_or_generate_vapid
 from py_vapid import Vapid
+from pywebpush import WebPushException
 
 
 def test_vapid_from_payload_roundtrips_public_key():
@@ -219,7 +222,7 @@ def test_pick_celebration_interpolates_percent():
 
 
 @pytest.mark.asyncio
-async def test_send_celebration_passes_checkpoint_type(monkeypatch):
+async def test_send_celebration_passes_checkpoint_type(monkeypatch, tmp_path):
     # Spec: send_celebration must call send_to_all with notif_type="checkpoint"
     # and the picked pool message with {percent} interpolated.
     calls: list[dict[str, Any]] = []
@@ -230,11 +233,11 @@ async def test_send_celebration_passes_checkpoint_type(monkeypatch):
         body: str,
         vapid: Vapid,
         notif_type: str = "test",
-    ) -> int:
+    ) -> PushResult:
         calls.append(
             {"title": title, "body": body, "vapid": vapid, "notif_type": notif_type}
         )
-        return len(list(subscriptions))
+        return PushResult(sent=len(list(subscriptions)))
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
     sub = PushSubscription(
@@ -246,7 +249,9 @@ async def test_send_celebration_passes_checkpoint_type(monkeypatch):
     )
     vapid = notifications_module._generate_vapid()
 
-    sent = await notifications_module.send_celebration([sub], 25, vapid)
+    sent = await notifications_module.send_celebration(
+        Database(str(tmp_path / "db.sqlite")), 1, [sub], 25, vapid
+    )
 
     assert sent == 1
     assert len(calls) == 1
@@ -258,4 +263,35 @@ async def test_send_celebration_passes_checkpoint_type(monkeypatch):
         calls[0]["title"] == title.replace("{percent}", "25")
         and calls[0]["body"] == body.replace("{percent}", "25")
         for title, body in CELEBRATION_MESSAGES
+    )
+
+
+@pytest.mark.asyncio
+async def test_send_to_all_tells_expired_subscriptions_from_other_failures(monkeypatch):
+    # conftest stubs send_to_all; this test needs the real one.
+    monkeypatch.undo()
+    statuses = {"live": None, "gone": 410, "unknown": 404, "busy": 503, "offline": 0}
+
+    def fake_webpush(subscription_info: dict[str, Any], **_kwargs: Any) -> None:
+        status = statuses[subscription_info["endpoint"].rsplit("/", 1)[1]]
+        if status == 0:
+            raise requests.ConnectionError("offline")
+        if status:
+            response = requests.Response()
+            response.status_code = status
+            raise WebPushException("Push failed", response=response)
+
+    monkeypatch.setattr(notifications_module, "webpush", fake_webpush)
+    subs = [
+        PushSubscription(i, f"https://push.example.com/{name}", "p", "a", "2026-01-01")
+        for i, name in enumerate(statuses)
+    ]
+
+    result = await notifications_module.send_to_all(
+        subs, "t", "b", notifications_module._generate_vapid()
+    )
+
+    assert result == PushResult(
+        sent=1,
+        expired=["https://push.example.com/gone", "https://push.example.com/unknown"],
     )
