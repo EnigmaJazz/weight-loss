@@ -1157,6 +1157,20 @@ PLANT="$PLANT $(playwright-cli --raw eval "document.querySelector('#reward-stats
 close_rewards; PLANT="$PLANT|$REWARDS"
 [ "$PLANT" = "growing|2|false|thumb growing|2|true|cheer Great Day!|bloom|3|false|cheer Quest XP+60Quests3 of 3|Great Day!|" ] && step_ok "the last bud opens after the Great Day reward, and a tap on the plant shows it again" || step_fail "the last bud opens after the Great Day reward, and a tap on the plant shows it again (got '$PLANT')"
 
+# After an update, a page that stayed open loads the new version, but not under an open dialog.
+refresh_eval() { playwright-cli --raw eval "$1" 2>&1 | tr -d '"'; }
+refresh_eval "window.oldPage = true" >/dev/null
+refresh_eval "(async () => { await refreshOldPage(); await wait(500); })()" >/dev/null
+REFRESH="$(refresh_eval "window.oldPage === true")"
+playwright-cli route "**/version" --body="new" --content-type=text/plain >/dev/null 2>&1
+refresh_eval "(async () => { document.querySelector('#add-sheet').showModal(); await refreshOldPage(); await wait(500); })()" >/dev/null
+REFRESH="$REFRESH|$(refresh_eval "window.oldPage === true")"
+refresh_eval "(() => { document.querySelector('#add-sheet').close(); document.activeElement.blur(); document.dispatchEvent(new Event('visibilitychange')); })()" >/dev/null
+sleep 2
+REFRESH="$REFRESH|$(refresh_eval "window.oldPage === true")"
+playwright-cli unroute "**/version" >/dev/null 2>&1
+[ "$REFRESH" = "true|true|false" ] && step_ok "an old page loads the new version, but not under an open dialog" || step_fail "an old page loads the new version, but not under an open dialog (got '$REFRESH')"
+
 # The island shows one plant for each Great Day that the server sends.
 playwright-cli route "**/api/garden" --body='{"plants":[{"date":"'"$TEST_DATE"'","spot":2,"quests":[{"domain":"nutrition","title":"Log a meal"},{"domain":"wellbeing","title":"Mood check-in"},{"domain":"movement","title":"Take a walk"}]}]}' --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
@@ -1167,7 +1181,8 @@ playwright-cli resize 440 650 >/dev/null 2>&1; sleep 0.3
 CLEAR="$(playwright-cli --raw eval "(() => { document.querySelector('.garden-plant').dispatchEvent(new MouseEvent('click', { bubbles: true })); return document.querySelector('#garden-day').getBoundingClientRect().bottom <= document.querySelector('.tabbar').getBoundingClientRect().top; })()" 2>&1 | tr -d '"')"
 [ "$CLEAR" = "true" ] && step_ok "the quest list of a day is clear of the bottom bar on a short screen" || step_fail "the quest list of a day is clear of the bottom bar on a short screen (got '$CLEAR')"
 playwright-cli resize 1920 1080 >/dev/null 2>&1
-ROAM="$(playwright-cli --raw eval "(async () => { switchTab('world'); const el = [...document.querySelectorAll('#world-island .fox-walker')].find(f => f.getBoundingClientRect().width); const home = el.getBoundingClientRect().x; const done = islandFox().tend({ x: 192, y: 130 }, 'water'); let art = 0; while (!art) { await wait(100); art = el.querySelectorAll('.fox-tool .tool-fall').length; } const moved = Math.abs(el.getBoundingClientRect().x - home) > 5; return [art, moved, await done, el.querySelector('.fox-tool').childElementCount].join('|'); })()" 2>&1 | tr -d '"')"
+# `tending` stops the timer that sends the fox to a random plant and ends this task.
+ROAM="$(playwright-cli --raw eval "(async () => { switchTab('world'); tending = true; const el = [...document.querySelectorAll('#world-island .fox-walker')].find(f => f.getBoundingClientRect().width); const home = el.getBoundingClientRect().x; const done = islandFox().tend({ x: 192, y: 130 }, 'water'); let art = 0; while (!art) { await wait(100); art = el.querySelectorAll('.fox-tool .tool-fall').length; } const moved = Math.abs(el.getBoundingClientRect().x - home) > 5; const ended = await done; tending = false; return [art, moved, ended, el.querySelector('.fox-tool').childElementCount].join('|'); })()" 2>&1 | tr -d '"')"
 [ "$ROAM" = "4|true|true|0" ] && step_ok "the island fox walks to a plant and waters it" || step_fail "the island fox walks to a plant and waters it (got '$ROAM')"
 playwright-cli unroute "**/api/garden" >/dev/null 2>&1
 [ "$GARDEN" = "1|3|The flowers at the front are from your last Great Day. Tap one to see what you did." ] && step_ok "the plant of a Great Day grows on the island" || step_fail "the plant of a Great Day grows on the island (got '$GARDEN')"
