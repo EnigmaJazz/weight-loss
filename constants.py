@@ -24,7 +24,9 @@ SW_PATH = str(BASE_DIR / "static" / "sw.js")
 
 APP_NAME = "Thrivefox"
 
-VAPID_SUBJECT = "mailto:weight-tracker@localhost"
+# The contact that each push service receives. Apple refuses every message
+# (403 BadJwtToken) when the domain is not a real form, such as "localhost".
+VAPID_SUBJECT = "mailto:thrivefox@example.com"
 
 DEFAULT_SETTINGS: dict[str, object] = {
     "target_weight": None,

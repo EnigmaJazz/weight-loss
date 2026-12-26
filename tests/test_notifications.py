@@ -10,6 +10,7 @@ import pytest
 import requests
 
 from constants import (
+    VAPID_SUBJECT,
     DAILY_NOTIFICATION_TYPES, NOTIFICATION_TYPES, QUEST_MESSAGE_DAYS,
     WEEKLY_NOTIFICATION_TYPES,
 )
@@ -383,3 +384,10 @@ async def test_send_to_all_tells_expired_subscriptions_from_other_failures(monke
         sent=1,
         expired=["https://push.example.com/gone", "https://push.example.com/unknown"],
     )
+
+
+def test_push_contact_has_a_domain_that_apple_accepts():
+    """Apple answers 403 BadJwtToken for a contact at localhost."""
+    scheme, _, address = VAPID_SUBJECT.partition(":")
+    assert scheme == "mailto"
+    assert "." in address.partition("@")[2]
