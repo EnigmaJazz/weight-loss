@@ -4516,3 +4516,21 @@ async function init() {
 
 init();
 void roam();
+
+/* An installed app can stay open for days, so after an update a phone would keep
+ * the old page. Coming back to the app loads the new one, but never while the
+ * user is in the middle of something. */
+const pageVersion = new URL(document.querySelector('script[src*="/app.js"]').src).searchParams.get("v");
+
+async function refreshOldPage() {
+  if (document.hidden || !pageVersion) return;
+  try {
+    const res = await fetch("/version", { cache: "no-store" });
+    if (!res.ok || (await res.text()) === pageVersion) return;
+  } catch {
+    return; // no connection: try again next time
+  }
+  const inUse = trackerEl.hidden || document.querySelector("dialog[open]") || document.activeElement?.matches("input, textarea, select");
+  if (!inUse) location.reload();
+}
+document.addEventListener("visibilitychange", refreshOldPage);

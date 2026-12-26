@@ -57,13 +57,12 @@ def _cache_stamp() -> str:
     return stamp
 
 
-def _stamped_index_html() -> str:
+def _stamped_index_html(stamp: str) -> str:
     """Read index.html and inject ?v=<stamp> into the script srcs so a deploy
     changes the URLs and browsers fetch the new bundle instead of the cached
     one. Called once at startup; the result is served from app.state."""
     with open(INDEX_HTML_PATH, "r", encoding="utf-8") as fh:
         html = fh.read()
-    stamp = _cache_stamp()
     for src in _JS_SCRIPTS:
         html = html.replace(f'src="{src}"', f'src="{src}?v={stamp}"')
     for href in _LINK_HREFS:
@@ -93,7 +92,8 @@ def init_app_state(
     app.state.parse_limit = RateLimit(NL_REQUESTS_PER_HOUR, 60 * 60)
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.
-    app.state.index_html = _stamped_index_html()
+    app.state.version = _cache_stamp()
+    app.state.index_html = _stamped_index_html(app.state.version)
 
 
 def create_app(
@@ -128,6 +128,16 @@ def create_app(
         return Response(
             app.state.index_html,
             media_type="text/html",
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/version")
+    async def version() -> Response:
+        # A phone can keep the page open for days. The page compares this with
+        # its own version when the user comes back to it.
+        return Response(
+            app.state.version,
+            media_type="text/plain",
             headers={"Cache-Control": "no-store"},
         )
 

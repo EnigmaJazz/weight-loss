@@ -2241,3 +2241,12 @@ async def test_the_app_has_one_name_everywhere(client):
     assert f'data.title || "{APP_NAME}"' in worker
     for text in (html, worker, str(manifest)):
         assert "Weight Loss Tracker" not in text
+
+
+@pytest.mark.asyncio
+async def test_the_page_and_the_version_endpoint_agree(client):
+    version = await client.get("/version")
+    assert version.status_code == 200
+    assert version.headers["cache-control"] == "no-store"
+    assert version.text
+    assert f'src="/static/app.js?v={version.text}"' in (await client.get("/")).text
