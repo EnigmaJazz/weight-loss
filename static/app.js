@@ -26,6 +26,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
 const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
+const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
   validateUsername,
@@ -1482,6 +1483,7 @@ function switchTab(name) {
     panel.hidden = panel.id !== `tab-${name}`;
   }
   closeViews();
+  if (name === "today") void openFreshBuds();
 }
 
 /* ---- views: the small cards of Journey and Me ----------------------------- */
@@ -3056,14 +3058,96 @@ function drawPlantState() {
   const done = plantQuests.filter((q) => q.status === "done").length;
   $("plant-root").dataset.state = state.inBloom && !freshBuds.size ? "bloom" : "growing";
   $("plant-root").setAttribute("aria-label", `Today's plant, ${done} of ${plantQuests.length} buds in bloom`);
-  $("garden-fox").dataset.pose = state.pose;
+  $("garden-fox").dataset.mood = state.pose;
+  todayFox.setMood(state.pose);
   $("garden-say").textContent = state.say;
 }
 
-function openFreshBuds() {
-  freshBuds.clear();
-  for (const bud of document.querySelectorAll("#plant-buds [data-fresh]")) delete bud.dataset.fresh;
-  drawPlantState();
+/* ---- the fox tends the plants --------------------------------------------- */
+
+const onToday = () => !trackerEl.hidden && !$("tab-today").hidden && !$("reward").open;
+const onIsland = () => !trackerEl.hidden && !$("tab-world").hidden && !$("reward").open;
+
+/* The foot of today's plant, for the bud on the left, in the middle and on the right. */
+const BUD_FEET = [{ x: 164, y: 559 }, { x: 236, y: 559 }, { x: 236, y: 559 }];
+/* The foot of each tree and flower of the Today scene. */
+const SCENE_PLANTS = [[57, 330], [344, 305], [365, 534], [155, 240], [57, 512], [315, 604], [98, 597], [270, 242]].map(([x, y]) => ({ x, y }));
+
+const todayFox = createGardener($("garden-fox"), {
+  middle: 200,
+  speed: 75,
+  scaleAt: (y) => 0.55 + ((y - 240) / 317) * 0.427, // smaller at the back
+  // Behind today's plant when it goes to or comes from the back of the scene.
+  onMove: (from, to) => {
+    const behind = Math.min(from.y, to.y) < 545;
+    if (behind) $("plant-root").before($("garden-fox"));
+    else $("plant-buds").after($("garden-fox"));
+  },
+});
+
+/* Each stage of the Island draws its own fox, and only one of them is visible. */
+const islandFoxes = new Map();
+function islandFox() {
+  const stage = $("world-island").dataset.currentStage;
+  if (!islandFoxes.has(stage)) {
+    const el = $("world-island").querySelector(`[data-stage="${stage}"] .fox-walker`);
+    const { a } = el.transform.baseVal.consolidate().matrix;
+    islandFoxes.set(stage, createGardener(el, { middle: 120, speed: 28, scaleAt: () => a }));
+  }
+  return islandFoxes.get(stage);
+}
+
+/* The plants of the Great Days and the earned plants. The fox stands behind the
+ * front row, so that it does not cover the flowers. */
+function islandSpots() {
+  const earned = [...document.querySelectorAll('#island-plants .island-plant[data-earned="true"]')].map((el) => ISLAND_PLANT_PLACEMENT[el.dataset.plantKey]);
+  const spots = [...earned, ...gardenPlants.map(({ spot }) => GARDEN_SPOTS[spot]), [120, 112]];
+  return spots.map(([x, y]) => ({ x, y: Math.min(y, 130) }));
+}
+
+let taskRound = {};
+function nextTask() {
+  taskRound = drawTask(taskRound);
+  return taskRound.last;
+}
+
+let tending = false;
+
+/* The fox tends today's plant once for each finished quest, then its bud opens.
+ * On another page the buds wait until the user is back on Today. */
+async function openFreshBuds() {
+  if (tending) return;
+  tending = true;
+  try {
+    while (freshBuds.size && onToday()) {
+      const [id] = freshBuds;
+      const spot = BUD_FEET[plantQuests.findIndex((q) => q.id === id)];
+      if (spot && !reducedMotion()) {
+        const task = nextTask();
+        $("garden-say").textContent = TENDING[task].say;
+        await todayFox.tend(spot, task, true);
+        if (!onToday()) break;
+      }
+      freshBuds.delete(id);
+      delete budOf(id)?.dataset.fresh;
+      drawPlantState();
+      if (freshBuds.size) await wait(900); // the bud opens before the fox goes on
+    }
+  } finally {
+    tending = false;
+  }
+}
+
+/* Between the quests, the fox goes from plant to plant on the page that is open. */
+async function roam() {
+  for (;;) {
+    await wait(4000 + Math.random() * 4000);
+    if (document.hidden || reducedMotion() || tending) continue;
+    const island = onIsland();
+    if (!island && !onToday()) continue;
+    const spots = island ? islandSpots() : SCENE_PLANTS;
+    await (island ? islandFox() : todayFox).tend(spots[Math.floor(Math.random() * spots.length)], nextTask());
+  }
 }
 
 function renderPlant(quests) {
@@ -4343,3 +4427,4 @@ async function init() {
 }
 
 init();
+void roam();

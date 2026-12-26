@@ -165,7 +165,7 @@ def test_green_uses_default_palette_without_an_override_block() -> None:
 
 
 def test_component_files_do_not_carry_hex_colour_literals() -> None:
-    for relative in ("static/index.html", "static/app.js", "static/format.js"):
+    for relative in ("static/index.html", "static/app.js", "static/format.js", "static/gardener.js"):
         body = (ROOT / relative).read_text(encoding="utf-8")
         if relative == "static/index.html":
             # The pinned PWA theme-color and the favicon data-URI predate

@@ -673,9 +673,49 @@ main {
 .bud-petals-edge { filter: brightness(0.8); }
 [data-fresh] .bud-petals { transform: scale(0); }
 
-#garden-fox { pointer-events: none; }
-.garden-fox-body { transform-box: fill-box; transform-origin: 50% 100%; animation: garden-bob 1.6s ease-in-out infinite; }
+/* The fox of Today and of the Island. gardener.js moves the walker and puts the
+ * art of one garden task in .fox-tool. */
+.fox-walker { pointer-events: none; }
+.fox-walker-body { transform-box: fill-box; transform-origin: 50% 100%; animation: garden-bob 1.6s ease-in-out infinite; }
 @keyframes garden-bob { 50% { transform: scale(1.03, 0.96); } }
+[data-walking] .fox-walker-body { animation: fox-step 0.36s ease-in-out infinite alternate; }
+@keyframes fox-step { from { transform: rotate(-4deg); } 50% { transform: translateY(-4px); } to { transform: rotate(4deg); } }
+
+.fox-tool { animation: quest-pop 0.2s ease-out; }
+.fox-tool :is(.tool-pole, .tool-edge, .tool-line) { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tool-pole { stroke: var(--island-trunk); }
+.tool-edge { stroke: var(--island-rock); }
+.tool-line { stroke: var(--fox-outline); }
+.tool-rock { fill: var(--island-rock-light); }
+.tool-sea { fill: var(--qi-movement); }
+.tool-trunk { fill: var(--island-trunk); }
+.tool-leaf { fill: var(--island-foliage-shade); }
+.tool-flower { fill: var(--island-flower); }
+.tool-gold { fill: var(--gold); }
+/* Every part turns around the hand of the fox. */
+.tool-tilt, .tool-sweep, .tool-stab, .tool-blade, .tool-tug { transform-origin: 64px 54px; animation: 0.65s ease-in-out infinite alternate; }
+.tool-tilt { animation-name: tool-tilt; }
+@keyframes tool-tilt { from { transform: rotate(8deg); } to { transform: rotate(24deg); } }
+.tool-sweep { animation-name: tool-sweep; }
+@keyframes tool-sweep { from { transform: rotate(-14deg); } to { transform: rotate(8deg); } }
+.tool-stab { animation-name: tool-stab; animation-duration: 0.4s; }
+@keyframes tool-stab { from { transform: translate(-3px, -5px) rotate(-8deg); } to { transform: translate(2px, 3px); } }
+.tool-blade { animation-name: tool-blade; animation-duration: 0.3s; }
+@keyframes tool-blade { from { transform: rotate(-16deg); } to { transform: none; } }
+.tool-blade-low { animation-direction: alternate-reverse; animation-name: tool-blade-low; }
+@keyframes tool-blade-low { from { transform: none; } to { transform: rotate(16deg); } }
+.tool-tug { animation-name: tool-tug; animation-duration: 0.5s; }
+@keyframes tool-tug { from { transform: translateY(6px) rotate(3deg); } to { transform: translateY(-9px) rotate(-7deg); } }
+/* What falls, jumps up or floats away; --n is the turn of each part. */
+.tool-fall, .tool-hop, .tool-puff, .tool-note { transform-box: fill-box; transform-origin: center; animation: 0.9s linear calc(var(--n) * 0.22s) infinite backwards; }
+.tool-fall { animation-name: tool-fall; }
+@keyframes tool-fall { from { transform: none; opacity: 1; } 80% { opacity: 1; } to { transform: translateY(20px); opacity: 0; } }
+.tool-hop { animation-name: tool-hop; animation-timing-function: ease-out; }
+@keyframes tool-hop { from { transform: none; opacity: 1; } 50% { transform: translate(5px, -15px); opacity: 1; } to { transform: translate(10px, 0); opacity: 0; } }
+.tool-puff { animation-name: tool-puff; }
+@keyframes tool-puff { from { transform: scale(0.5); opacity: 0.9; } to { transform: translate(8px, 6px) scale(2.6); opacity: 0; } }
+.tool-note { animation-name: tool-note; animation-duration: 1.5s; }
+@keyframes tool-note { from { transform: translateY(8px); opacity: 0; } 30% { opacity: 1; } to { transform: translate(5px, -22px) rotate(12deg); opacity: 0; } }
 
 #garden-say {
   position: absolute;

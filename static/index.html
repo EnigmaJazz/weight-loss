@@ -304,7 +304,7 @@
                 <path class="garden-trunk" d="M138 558Q150 526 200 526T262 558Q200 574 138 558Z"/><path class="plant-soil" d="M152 550Q165 532 200 532T248 550Q200 542 152 550Z"/>
               </g>
               <g id="plant-buds"></g>
-              <g id="garden-fox" data-pose="wave" aria-hidden="true" transform="translate(262 480) scale(1.25)"><g class="garden-fox-body"><ellipse class="garden-shadow" cx="25" cy="62" rx="20" ry="5"/><use href="#island-fox-full-symbol" width="50" height="64"/></g></g>
+              <g id="garden-fox" class="fox-walker" data-pose="wave" aria-hidden="true" transform="translate(262 480) scale(0.977)"><g class="fox-walker-body"><ellipse class="garden-shadow" cx="32" cy="79" rx="25.6" ry="6.4"/><use href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
             </svg>
             <p id="garden-say" role="status"></p>
             <div id="quests-card" role="group" aria-label="Quest" hidden>
@@ -764,7 +764,7 @@
                 <path class="island-leaf" d="M120 96 C127 90 129 82 127 75 C121 80 120 88 120 96 Z"/>
                 <path class="island-leaf-shade" d="M120 96 C119 89 117 82 113 75 C112.4 84 115 91 120 96 Z"/>
                 <path class="island-leaf-shade" d="M120 96 C121 89 123 82 127 75 C127.6 84 125 91 120 96 Z"/>
-                <use class="island-fox" href="#island-fox-full-symbol" width="64" height="82" transform="translate(78.6, 66.5) scale(0.42)"/>
+                <g class="fox-walker" transform="translate(78.6, 66.5) scale(0.42)"><g class="fox-walker-body"><use class="island-fox" href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
               </g>
               <g class="island-stage" data-stage="2" data-stage-name="sapling">
                 <rect class="island-trunk" x="118" y="84" width="4" height="30" rx="2"/>
@@ -776,7 +776,7 @@
                 <circle class="island-foliage" cx="126.2" cy="74.6" r="8.8"/>
                 <circle class="island-foliage" cx="119.04" cy="64.32" r="10.56"/>
                 <ellipse class="island-foliage-light" cx="115.8" cy="61.2" rx="3.84" ry="2.4" transform="rotate(-30 115.8 61.2)"/>
-                <use class="island-fox" href="#island-fox-full-symbol" width="64" height="82" transform="translate(152.6, 63.7) scale(0.48)"/>
+                <g class="fox-walker" transform="translate(152.6, 63.7) scale(0.48)"><g class="fox-walker-body"><use class="island-fox" href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
               </g>
               <g class="island-stage" data-stage="3" data-stage-name="tree">
                 <rect class="island-trunk" x="118" y="78" width="4" height="36" rx="2"/>
@@ -794,7 +794,7 @@
                 <circle class="island-bush" cx="83.16" cy="106.53" r="3.61"/>
                 <circle class="island-bush" cx="92.16" cy="106.53" r="3.61"/>
                 <circle class="island-bush" cx="87.52" cy="104.14" r="5.16"/>
-                <use class="island-fox" href="#island-fox-full-symbol" width="64" height="82" transform="translate(153.4, 60.8) scale(0.52)"/>
+                <g class="fox-walker" transform="translate(153.4, 60.8) scale(0.52)"><g class="fox-walker-body"><use class="island-fox" href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
               </g>
               <g class="island-stage" data-stage="4" data-stage-name="lush">
                 <rect class="island-trunk" x="120" y="80" width="4" height="34" rx="2"/>
@@ -833,7 +833,7 @@
                 <circle class="island-flower" cx="75.03" cy="113.34" r="1.5"/>
                 <circle class="island-flower" cx="74.43" cy="111.49" r="1.5"/>
                 <circle class="island-flower-center" cx="76" cy="112" r="1.14"/>
-                <use class="island-fox" href="#island-fox-full-symbol" width="64" height="82" transform="translate(166.4, 63.1) scale(0.52)"/>
+                <g class="fox-walker" transform="translate(166.4, 63.1) scale(0.52)"><g class="fox-walker-body"><use class="island-fox" href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
               </g>
               <g class="island-stage" data-stage="5" data-stage-name="thriving">
                 <rect class="island-trunk" x="120" y="76" width="4" height="38" rx="2"/>
@@ -884,7 +884,7 @@
                 <circle class="island-flower" cx="183.03" cy="117.34" r="1.5"/>
                 <circle class="island-flower" cx="182.43" cy="115.49" r="1.5"/>
                 <circle class="island-flower-center" cx="184" cy="116" r="1.14"/>
-                <use class="island-fox" data-pose="cheer" href="#island-fox-full-symbol" width="64" height="82" transform="translate(157.9, 58.5) scale(0.56)"/>
+                <g class="fox-walker" data-pose="cheer" transform="translate(157.9, 58.5) scale(0.56)"><g class="fox-walker-body"><use class="island-fox" href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
               </g>
             </svg>
             <p class="island-stage-name" id="world-stage-name">Sprout Isle</p>
@@ -1303,6 +1303,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="/static/format.js"></script>
+  <script src="/static/gardener.js"></script>
   <script src="/static/auth.js"></script>
   <script src="/static/app.js" defer></script>
 </body>

@@ -227,6 +227,7 @@ _TOKEN_NAMES = (
 _STAMPED_ASSETS = (
     ("/static/style.css", "href"),
     ("/static/format.js", "src"),
+    ("/static/gardener.js", "src"),
     ("/static/auth.js", "src"),
     ("/static/app.js", "src"),
 )
@@ -2091,7 +2092,7 @@ async def test_every_fox_pose_has_arms(client):
     """A pose without its arm set or its CSS switch shows a fox with no arms."""
     html = (await client.get("/")).text
     css = (await client.get("/static/style.css")).text
-    scripts = (await client.get("/static/app.js")).text + (await client.get("/static/format.js")).text
+    scripts = "".join([(await client.get(f"/static/{name}.js")).text for name in ("app", "format", "gardener")])
     arms = set(re.findall(r'class="fox-arms fox-arms-([a-z]+)"', html)) - {"rest"}
     used = set(re.findall(r'data-pose="([a-z]+)"', html)) | set(re.findall(r'pose: "([a-z]+)"', scripts))
     assert used | {"left", "right"} == arms
