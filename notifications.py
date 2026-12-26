@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import random
-from typing import Any, Iterable
+from typing import Any, Iterable, Literal
 
 import requests
 from cryptography.hazmat.primitives import serialization
@@ -17,9 +17,13 @@ from constants import (
     VAPID_SUBJECT,
     get_logger,
 )
-from models import PushSubscription
+from database import Database, run_db
+from models import PushResult, PushSubscription
 
 logger = get_logger("notifications")
+
+# A push service answers with these when a subscription is gone for good (RFC 8030).
+EXPIRED_STATUSES = (404, 410)
 
 
 def _generate_vapid() -> Vapid:
@@ -106,14 +110,21 @@ def pick_celebration(percent: int, rng: random.Random | None = None) -> tuple[st
 
 
 async def send_celebration(
-    subscriptions: Iterable[PushSubscription], percent: int, vapid: Vapid
+    db: Database,
+    user_id: int,
+    subscriptions: list[PushSubscription],
+    percent: int,
+    vapid: Vapid,
 ) -> int:
     """Send one checkpoint-earn celebration push to every subscription.
 
     Tagged "checkpoint" so the service worker renders it as an independent
-    notification slot. Returns the successful-send count from send_to_all."""
+    notification slot. Returns the successful-send count."""
     title, body = pick_celebration(percent)
-    return await send_to_all(subscriptions, title, body, vapid, notif_type="checkpoint")
+    result = await send_to_user(
+        db, user_id, subscriptions, title, body, vapid, notif_type="checkpoint"
+    )
+    return result.sent
 
 
 def send_push(
@@ -122,12 +133,13 @@ def send_push(
     body: str,
     vapid: Vapid,
     notif_type: str = "test",
-) -> bool:
-    """Send one push notification. Returns True on success, False on failure.
+) -> Literal["sent", "failed", "expired"]:
+    """Send one push notification.
 
-    The notification type becomes the service-worker tag so daily tip,
-    weekly weigh-in, and exercise notifications display independently instead
-    of collapsing onto the same slot."""
+    "expired" means that the push service no longer knows the subscription, so
+    no later send can succeed. The notification type becomes the service-worker
+    tag so daily tip, weekly weigh-in, and exercise notifications display
+    independently instead of collapsing onto the same slot."""
     try:
         webpush(
             subscription_info=_subscription_info(subscription),
@@ -136,12 +148,15 @@ def send_push(
             vapid_claims={"sub": VAPID_SUBJECT},
             ttl=3600,
         )
-        return True
-    except (WebPushException, requests.RequestException):
+        return "sent"
+    except (WebPushException, requests.RequestException) as exc:
+        if exc.response is not None and exc.response.status_code in EXPIRED_STATUSES:
+            logger.info("push subscription %d expired", subscription.id)
+            return "expired"
         logger.warning(
             "webpush failed for endpoint %s", subscription.endpoint, exc_info=True
         )
-        return False
+        return "failed"
 
 
 async def send_to_all(
@@ -150,15 +165,36 @@ async def send_to_all(
     body: str,
     vapid: Vapid,
     notif_type: str = "test",
-) -> int:
-    """Send a notification to every subscription. Returns successful-send count."""
+) -> PushResult:
+    """Send a notification to every subscription."""
     subs = list(subscriptions)
-    if not subs:
-        return 0
-    results = await asyncio.gather(
+    outcomes = await asyncio.gather(
         *(
             asyncio.to_thread(send_push, sub, title, body, vapid, notif_type)
             for sub in subs
         )
     )
-    return sum(1 for ok in results if ok)
+    return PushResult(
+        sent=outcomes.count("sent"),
+        expired=[
+            sub.endpoint
+            for sub, outcome in zip(subs, outcomes, strict=True)
+            if outcome == "expired"
+        ],
+    )
+
+
+async def send_to_user(
+    db: Database,
+    user_id: int,
+    subscriptions: list[PushSubscription],
+    title: str,
+    body: str,
+    vapid: Vapid,
+    notif_type: str = "test",
+) -> PushResult:
+    """Send to every subscription of one user and delete the expired ones."""
+    result = await send_to_all(subscriptions, title, body, vapid, notif_type=notif_type)
+    for endpoint in result.expired:
+        await run_db(db.remove_subscription, user_id, endpoint)
+    return result

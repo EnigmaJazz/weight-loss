@@ -282,7 +282,10 @@ async function submitAuth(ev) {
     // A fresh account (or a pre-existing one without an onboarding row) is
     // flagged needs_onboarding and lands in the wizard, not the tracker.
     const me = await fetchJson("/api/auth/me");
-    if (enterApp(me)) await loadData();
+    if (enterApp(me)) {
+      await loadData();
+      await restorePushUi(me.username);
+    }
   } catch (err) {
     toast(`${authMode === "signup" ? "Signup" : "Login"} failed: ${err.message}`);
   }
@@ -3786,27 +3789,37 @@ function urlBase64ToUint8Array(base64) {
   return bytes;
 }
 
+/* The user who turned notifications on in this browser. The app subscribes
+ * again by itself only for this user, never for another one who logs in. */
+const PUSH_USER_KEY = "push-user";
+
+async function subscribePush(username) {
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.ready;
+  const { public_key: publicKey } = await fetchJson("/api/push/vapid-public-key");
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(publicKey),
+  });
+  await fetchJson("/api/push/subscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      endpoint: sub.endpoint,
+      p256dh: btoa(String.fromCharCode(...new Uint8Array(sub.getKey("p256dh")))),
+      auth: btoa(String.fromCharCode(...new Uint8Array(sub.getKey("auth")))),
+    }),
+  });
+  localStorage.setItem(PUSH_USER_KEY, username);
+}
+
 async function enablePush() {
   try {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
       throw new Error("Push notifications are not supported in this browser");
     }
-    const reg = await navigator.serviceWorker.register("/sw.js");
-    await navigator.serviceWorker.ready;
-    const { public_key: publicKey } = await fetchJson("/api/push/vapid-public-key");
-    const sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    });
-    await fetchJson("/api/push/subscribe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        endpoint: sub.endpoint,
-        p256dh: btoa(String.fromCharCode(...new Uint8Array(sub.getKey("p256dh")))),
-        auth: btoa(String.fromCharCode(...new Uint8Array(sub.getKey("auth")))),
-      }),
-    });
+    const { username } = await fetchJson("/api/auth/me");
+    await subscribePush(username);
     toast("Notifications enabled");
     setPushUi(true);
   } catch (err) {
@@ -3816,6 +3829,7 @@ async function enablePush() {
 
 async function disablePush() {
   try {
+    localStorage.removeItem(PUSH_USER_KEY);
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (!sub) {
@@ -3851,7 +3865,7 @@ function setPushUi(enabled) {
   $("test-push").hidden = !enabled;
 }
 
-async function restorePushUi() {
+async function restorePushUi(username) {
   // On a fresh page load the buttons default to "not enabled"; check the
   // real subscription so an already-enabled device stays showing Disable/Test
   // instead of flipping back to Enable after every refresh.
@@ -3861,7 +3875,14 @@ async function restorePushUi() {
       return;
     }
     const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
+    let sub = await reg.pushManager.getSubscription();
+    // A subscription from before PUSH_USER_KEY belongs to the current user.
+    if (sub && !localStorage.getItem(PUSH_USER_KEY)) localStorage.setItem(PUSH_USER_KEY, username);
+    // Subscriptions expire without a sign to the user, so renew on each load.
+    if (Notification.permission === "granted" && localStorage.getItem(PUSH_USER_KEY) === username) {
+      await subscribePush(username);
+      sub = await reg.pushManager.getSubscription();
+    }
     setPushUi(!!sub);
   } catch (_) {
     /* push stays optional; keep the Enable button */
@@ -4224,7 +4245,7 @@ async function init() {
       } catch (err) {
         toast(`Could not load data: ${err.message}`);
       }
-      await restorePushUi();
+      await restorePushUi(me.username);
     }
     // else: needs_onboarding — the wizard is showing and tracker data stays
     // hidden until the user completes it (submitOnboarding handles the rest).

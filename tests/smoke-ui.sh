@@ -1155,6 +1155,24 @@ playwright-cli unroute "**/api/garden" >/dev/null 2>&1
 [ "$GARDEN" = "1|3|The flowers at the front are from your last Great Day." ] && step_ok "the plant of a Great Day grows on the island" || step_fail "the plant of a Great Day grows on the island (got '$GARDEN')"
 playwright-cli unroute "**/api/quests" >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
+# ---- 5.22 notifications: an expired subscription is renewed on load ----------
+
+echo "-- notification renewal (mocked push service)"
+RENEW="$(playwright-cli --raw eval "(async () => {
+  let sub = null; const posts = [];
+  const made = { endpoint: 'https://push.example.com/new', getKey: () => new Uint8Array([1]).buffer };
+  PushManager.prototype.getSubscription = async () => sub;
+  PushManager.prototype.subscribe = async () => (sub = made);
+  Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
+  const real = window.fetch;
+  window.fetch = (url, opts) => { if (String(url).includes('/api/push/subscribe')) { posts.push(JSON.parse(opts.body).endpoint); return Promise.resolve(new Response('{}', { status: 201 })); } return real(url, opts); };
+  const run = async (owner) => { sub = null; posts.length = 0; owner ? localStorage.setItem('push-user', owner) : localStorage.removeItem('push-user'); await restorePushUi('me'); return posts.length + String(!document.querySelector('#disable-push').hidden); };
+  const out = [await run('me'), await run('other'), await run(null)].join('|');
+  localStorage.removeItem('push-user'); window.fetch = real; return out;
+})()" 2>&1 | tr -d '"')"
+[ "$RENEW" = "1true|0false|0false" ] && step_ok "an expired subscription is renewed, only for the user who turned notifications on" || step_fail "an expired subscription is renewed, only for the user who turned notifications on (got '$RENEW')"
+playwright-cli reload >/dev/null 2>&1; sleep 1
+
 # ---- 5.25 weight-display radio toggle (auto-save, no Save button) -----------
 
 echo "-- weight-display radio toggle"

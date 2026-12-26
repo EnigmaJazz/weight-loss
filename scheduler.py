@@ -66,9 +66,13 @@ async def run_due_checks(app_state: Any, now: datetime) -> int:
                     today,
                 )
                 continue
-            await notifications.send_to_all(
-                subscriptions, title, body, app_state.vapid, notif_type=notif_type
+            result = await notifications.send_to_user(
+                db, user.id, subscriptions, title, body, app_state.vapid, notif_type=notif_type
             )
+            if len(result.expired) == len(subscriptions):
+                # The same as no subscriptions: the user still gets this one
+                # after the app subscribes again.
+                continue
             # Persist the tick's own local wall time (not a fresh now()) so
             # sent_at always matches the moment the schedule actually fired.
             await run_db(
@@ -76,10 +80,11 @@ async def run_due_checks(app_state: Any, now: datetime) -> int:
             )
             sent_count += 1
             logger.info(
-                "sent %s notification for user %s on %s (subscriptions: %d)",
+                "sent %s notification for user %s on %s (%d of %d subscriptions)",
                 notif_type,
                 user.username,
                 today,
+                result.sent,
                 len(subscriptions),
             )
     return sent_count

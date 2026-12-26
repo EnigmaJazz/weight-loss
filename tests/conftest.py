@@ -28,7 +28,7 @@ import notifications as notifications_module
 import quests
 from database import Database
 from main import create_app, init_app_state
-from models import PushSubscription, User
+from models import PushResult, PushSubscription, User
 from py_vapid import Vapid
 
 DEFAULT_PASSWORD = "password123"
@@ -207,14 +207,14 @@ def stub_push(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
         body: str,
         vapid: Vapid,
         notif_type: str = "test",
-    ) -> int:
+    ) -> PushResult:
         count = 0
         for sub in subscriptions:
             sent.append(
                 {"endpoint": sub.endpoint, "title": title, "body": body, "notif_type": notif_type}
             )
             count += 1
-        return count
+        return PushResult(sent=count)
 
     monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
     return sent
