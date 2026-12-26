@@ -672,7 +672,7 @@ async function submitOnboarding() {
 // Cached API payloads the charts redraw from when the Journey tab becomes
 // visible (the canvases have zero width while their panel is hidden, so the
 // charts are drawn on visibility, not just at load time).
-let chartData = { weightEntries: [], weightSummary: null, exerciseEntries: [], mealEntries: [], health: { steps: [], sleep: [] }, rewards: null };
+let chartData = { weightEntries: [], weightSummary: null, exerciseEntries: [], mealEntries: [], savedMeals: [], health: { steps: [], sleep: [] }, rewards: null };
 
 // Last earned-checkpoint count seen by loadData. null until the first load
 // so the first render is always suppressed (design §Confetti).
@@ -705,7 +705,7 @@ let prevCollectibleKeys = null;
 let collectibleSignals = [];
 
 async function loadData() {
-  const [weight, rewards, settings, me, exercise, meals, streaks] = await Promise.all([
+  const [weight, rewards, settings, me, exercise, meals, streaks, saved] = await Promise.all([
     fetchJson("/api/weight"),
     fetchJson("/api/rewards"),
     fetchJson("/api/settings"),
@@ -713,7 +713,9 @@ async function loadData() {
     fetchJson("/api/exercise"),
     fetchJson("/api/meals"),
     fetchJson("/api/streaks"),
+    fetchJson("/api/saved-meals"),
   ]);
+  chartData.savedMeals = saved.meals;
   chartData.weightEntries = weight.entries;
   chartData.weightSummary = weight.summary;
   chartData.exerciseEntries = exercise.entries;
@@ -746,6 +748,7 @@ async function loadData() {
   recordsStorageKey = `records:${me.username}`;
   renderExerciseHistory(exercise.entries);
   renderMealHistory(meals.entries);
+  renderSavedMeals(saved.meals);
   renderStreaks(streaks);
   // S4a payloads feed both Today (quests card + chip) and the Journey cards;
   // the journey momentum fetch is separate and failure-scoped (S4b).
@@ -1139,6 +1142,60 @@ function renderMealHistory(entries) {
   }
 }
 
+const mealLabel = (meal) => `${meal.name}, ${Math.round(meal.calories)} kcal`;
+
+/* The saved meals: a list on the Meals view, and buttons on the meal step. */
+function renderSavedMeals(meals) {
+  const rows = meals.map((meal) => {
+    const li = document.createElement("li");
+    li.className = "entry-row";
+    const name = document.createElement("span");
+    name.textContent = mealLabel(meal);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "entry-delete";
+    del.textContent = "×";
+    del.title = "Delete saved meal";
+    del.setAttribute("aria-label", `Delete saved meal: ${meal.name}`);
+    del.addEventListener("click", () => deleteSavedMeal(meal.id));
+    li.append(name, del);
+    return li;
+  });
+  if (!rows.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = "No saved meals yet.";
+    rows.push(empty);
+  }
+  $("saved-meal-list").replaceChildren(...rows);
+  $("saved-meal-picks").hidden = !meals.length;
+  $("saved-meal-picks").replaceChildren(...meals.map((meal) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "secondary";
+    btn.textContent = mealLabel(meal);
+    btn.addEventListener("click", () => {
+      $("meal-calories").value = meal.calories;
+      $("meal-name").value = meal.name;
+    });
+    return btn;
+  }));
+}
+
+async function deleteSavedMeal(id) {
+  try {
+    await fetchJson(`/api/saved-meals/${id}`, { method: "DELETE" });
+    toast("Saved meal deleted");
+    await loadData();
+  } catch (err) {
+    toast(`Delete failed: ${err.message}`);
+  }
+}
+
+function postSavedMeal(name, calories) {
+  return postJson("/api/saved-meals", { name, calories });
+}
+
 function editMealRow(li, entry) {
   li.replaceChildren();
   const form = document.createElement("form");
@@ -1176,7 +1233,25 @@ function editMealRow(li, entry) {
       description: description.value,
     });
   });
-  form.append(date, time, calories, description, save, cancel);
+  const keep = document.createElement("button");
+  keep.type = "button";
+  keep.className = "secondary";
+  keep.textContent = "Keep as a saved meal";
+  keep.addEventListener("click", async () => {
+    if (!description.value.trim()) {
+      toast("Give the food a name first");
+      description.focus();
+      return;
+    }
+    try {
+      const meal = await postSavedMeal(description.value, Number(calories.value));
+      toast(`Saved meal: ${mealLabel(meal)}`);
+      renderSavedMeals((await fetchJson("/api/saved-meals")).meals);
+    } catch (err) {
+      toast(`Save failed: ${err.message}`);
+    }
+  });
+  form.append(date, time, calories, description, save, cancel, keep);
   li.append(form);
 }
 
@@ -1226,11 +1301,14 @@ function addExercise(ev) {
 
 function addMeal(ev) {
   ev.preventDefault();
+  const name = $("meal-name").value.trim();
+  const calories = Number($("meal-calories").value);
   return saveLog(ev.target, "/api/meals", {
     date: $("meal-date").value || todayLocal(),
-    calories: Number($("meal-calories").value),
+    calories,
     time: $("meal-time").value || null,
-  }, "Meal saved");
+    description: name || null,
+  }, "Meal saved", $("meal-keep").checked ? () => postSavedMeal(name, calories) : null);
 }
 
 /* ---- streaks ------------------------------------------------------------ */
@@ -2657,6 +2735,9 @@ function resetLogFields() {
   }
   $("exercise-duration").value = 20;
   $("meal-calories").value = 500;
+  $("meal-name").value = "";
+  $("meal-keep").checked = false;
+  $("meal-name").required = false;
   fillWeight(chartData.weightEntries[0]?.weight_kg);
   $("mood-note").value = "";
   $("mood-submit").disabled = true;
@@ -2702,18 +2783,24 @@ function closeLog() {
   window.scrollTo(0, 0);
 }
 
-/* Send one entry. An error stays in the steps, with the entry still there. */
-async function saveLog(form, url, payload, message) {
+function postJson(url, payload) {
+  return fetchJson(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+/* Send one entry. An error stays in the steps, with the entry still there.
+ * `first` runs before the entry, so a second try cannot log the entry twice. */
+async function saveLog(form, url, payload, message, first = null) {
   const submit = form.querySelector('[type="submit"]');
   if (submit.disabled) return;
   submit.disabled = true;
   showLogError("");
   try {
-    await fetchJson(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    if (first) await first();
+    await postJson(url, payload);
   } catch (err) {
     showLogError(`Save failed: ${err.message}`);
     return;
@@ -2919,10 +3006,10 @@ function tellFields(entry) {
         tellField("Food", tellInput("text", entry.description, { maxlength: "300" }), "description"),
         ...tellAmount("Calories", "calories", entry.calories == null ? null : Math.round(entry.calories), 50, [300, 500, 700, 900]),
       ];
-      if (entry.calories_estimated) {
+      if (entry.calories_estimated || entry.saved_meal) {
         const note = document.createElement("p");
         note.className = "tell-estimate";
-        note.textContent = "The calories are an estimate.";
+        note.textContent = entry.saved_meal ? "The calories are from your saved meal." : "The calories are an estimate.";
         fields.push(note);
       }
       return fields;
@@ -4200,6 +4287,7 @@ async function init() {
   $("entry-form").addEventListener("submit", addEntry);
   $("exercise-form").addEventListener("submit", addExercise);
   $("meal-form").addEventListener("submit", addMeal);
+  $("meal-keep").addEventListener("change", () => { $("meal-name").required = $("meal-keep").checked; });
   $("account-form").addEventListener("submit", saveAccount);
   $("password-form").addEventListener("submit", changePassword);
   $("goal-form").addEventListener("submit", saveGoal);

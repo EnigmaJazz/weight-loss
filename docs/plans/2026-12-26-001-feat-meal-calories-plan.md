@@ -1,7 +1,7 @@
 ---
 date: 2026-12-26
 topic: meal-calories
-status: waits for the owner's approval
+status: approved 2026-12-26; slice 1 built, slices 2 and 3 open
 ---
 
 # Better meal calories: plan
@@ -26,12 +26,28 @@ Why the table did not help: the largest error is the weight of the portion, and 
 
 Limits: the typed meals have approximate reference values, partly from memory. The matching was a quick prototype. The plates (Nutrition5k) all have similar calories, so to guess the average every time gives 22%. The photo result is therefore weak evidence.
 
+### More information for a plate photo (2026-12-26)
+
+60 Nutrition5k photos of weighed plates. "Name" is the two heaviest ingredients, for example "scrambled eggs with brussels sprouts".
+
+| Information | Median error | Average error | Within 25% |
+|---|---|---|---|
+| Photo | 23% | 27% | 32 of 60 |
+| Photo + table as reference | 27% | 31% | 28 of 60 |
+| Photo + name | 29% | 31% | 26 of 60 |
+| Photo + food weight | 19% | 30% | 38 of 60 |
+| Photo + food weight, code does the arithmetic | 16% | 26% | 35 of 60 |
+| **Photo + name + food weight, code does the arithmetic** | **12%** | **22%** | **41 of 60** |
+| The same + table | 30% | 30% | 26 of 60 |
+
+"Code does the arithmetic": the model lists foods, weights and calories per 100 g, then code scales the weights to the weight from the scales. Small differences can be chance. Names of dishes such as "chicken curry" were not tested. On the 16 typed meals, the table as reference gave 16%, and no table gave 12%.
+
 ## Design
 
 1. **Saved meals.** A name and calories, for each user. The user makes one by hand, or from a meal already logged. The meal screen shows them as buttons, so they also work without the model.
 2. **"Had breakfast".** Code, not the model, compares the food words with the saved names. A match gives the saved calories and is not an estimate. "Porridge for breakfast" is not a match for "breakfast".
 3. **Recipe photo.** The model reads the title, servings, ingredients and any printed calories. Printed calories per serving win. Otherwise the ingredients are added and divided by the servings. The user can change the servings and the portions eaten, and save the result as a meal.
-4. **Plate photo.** The model estimates the whole plate. The user can add words, for example "200 g of chicken". The screen says "rough estimate".
+4. **Plate photo.** The screen has optional boxes for the meal name and the food weight, and asks for both together. With a weight, the model lists the foods and code scales them to it. Without a weight, the screen says "rough estimate". The food table is not used. The weight does not include the plate, so the screen says to set the scales to zero with the empty plate.
 5. **Photos.** The browser makes the photo smaller, which also removes its location data. The server sends it only to the local model and does not store it.
 
 ## Slices
@@ -40,6 +56,6 @@ Limits: the typed meals have approximate reference values, partly from memory. T
 |---|---|---|
 | 1 | Design items 1 and 2 | Tests cover matches, near matches and two users; browser test saves a meal and logs it by sentence |
 | 2 | Items 3 and 5. Compare the table again here, because a recipe states its weights | At least 8 of 10 recipes are within 20% of their printed calories, with that number hidden from the model |
-| 3 | Item 4 | At least 60% of 30 weighed plates are within 25%, and the average error is clearly better than a fixed guess |
+| 3 | Item 4 | With a name and a weight, at least 60% of 60 weighed plates are within 25%, and the average error is clearly better than a fixed guess (39%). A photo alone does not meet this (53%), so it stays a "rough estimate" |
 
 If a photo slice misses its target, stop and tell the owner before it is released. Slices 2 and 3 accept files, so each gets one security review.

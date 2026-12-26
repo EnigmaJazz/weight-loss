@@ -282,7 +282,7 @@ async def test_parse_proposes_entries_and_stores_nothing(
     assert entry == {
         "kind": "exercise", "date": date.today().isoformat(),
         "exercise_type": "walk", "duration_min": 20, "calories": None,
-        "calories_estimated": False, "description": None, "weight_kg": None,
+        "calories_estimated": False, "description": None, "saved_meal": None, "weight_kg": None,
         "mood": None, "habit_type": None,
     }
     assert model.texts == ["20 minute walk"]

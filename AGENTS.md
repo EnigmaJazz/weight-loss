@@ -30,6 +30,7 @@ project-specific.
 - `rest.py` — planned rest day rules (`can_plan`, `within_limit`) and the recovery-quest rule (`needs_recovery`)
 - `health_import.py` — parser for the health data a phone sends (`parse_payload`)
 - `records.py` — personal records and active days per week (`personal_records`, `active_weeks`)
+- `saved_meals.py` — match the user's words with the names of their saved meals (`meal_key`, `whole_text_match`, `use_saved_meals`), pure
 - `nl_log.py` — model request for one sentence and the checked reader of its answer (`build_request`, `read_answer`)
 - `ai_client.py` — the one HTTP call to the language model (`complete`)
 - `momentum.py` — rolling-window day classification (`momentum_state`)
