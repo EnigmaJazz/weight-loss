@@ -288,11 +288,11 @@
                 <symbol id="garden-flower" viewBox="0 0 40 60"><path class="garden-stem" d="M20 58V28"/><g class="garden-petal"><circle cx="20" cy="8" r="7"/><circle cx="30" cy="16" r="7"/><circle cx="26" cy="27" r="7"/><circle cx="14" cy="27" r="7"/><circle cx="10" cy="16" r="7"/></g><circle class="garden-sun" cx="20" cy="18.5" r="6.5"/></symbol>
               </defs>
               <g aria-hidden="true">
-                <rect width="400" height="200" fill="url(#garden-sky)"/>
+                <rect x="-1000" y="-400" width="2400" height="600" fill="url(#garden-sky)"/>
                 <circle class="garden-sun" cx="318" cy="78" r="40" opacity="0.3"/><circle class="garden-sun" cx="318" cy="78" r="28"/>
                 <path class="garden-cloud" d="M60 100a16 16 0 0 1 4-31 23 23 0 0 1 43-4 18 18 0 0 1 16 35Z"/><path class="garden-cloud" opacity="0.7" d="M196 126a10 10 0 0 1 2-20 15 15 0 0 1 28-2 11 11 0 0 1 9 22Z"/>
-                <rect class="garden-sea" y="150" width="400" height="470"/><path class="garden-sea-deep" d="M0 172q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v300H0Z"/>
-                <path class="garden-sand" d="M-40 640V330C-10 230 90 168 210 164s230 60 250 180v300Z"/><path class="garden-ground-shade" d="M-40 640V350C-6 250 96 186 210 182s210 62 230 178v290Z"/><path class="garden-ground" d="M-40 640V368C0 268 100 202 208 198s196 64 226 180v270Z"/>
+                <rect class="garden-sea" x="-1000" y="150" width="2400" height="470"/><path class="garden-sea-deep" d="M-1000 172q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0v448H-1000Z"/>
+                <path class="garden-sand" d="M-170 640C-130 540-68 424-40 330C-10 230 90 168 210 164s230 60 250 180C482 432 540 540 580 640Z"/><path class="garden-ground-shade" d="M-146 640C-110 550-70 440-40 350C-6 250 96 186 210 182s210 62 230 178C456 450 520 550 556 640Z"/><path class="garden-ground" d="M-128 640C-96 560-76 458-40 368C0 268 100 202 208 198s196 64 226 180C457 467 508 560 540 640Z"/>
                 <path class="garden-ground-light" d="M20 400c40-20 70 10 40 30s-70 0-40-30ZM318 300c30-14 60 8 36 24s-60 0-36-24ZM300 540c40-16 74 8 44 28s-74-4-44-28Z"/>
                 <use href="#garden-tree" x="30" y="262" width="54" height="72"/><use href="#garden-tree" x="318" y="240" width="52" height="69"/><use href="#garden-tree" x="332" y="452" width="66" height="88"/><use href="#garden-tree" x="136" y="190" width="38" height="51"/>
                 <use href="#garden-flower" x="42" y="468" width="30" height="45"/><use href="#garden-flower" x="300" y="560" width="30" height="45"/><use href="#garden-flower" x="84" y="556" width="28" height="42"/><use href="#garden-flower" x="258" y="206" width="24" height="36"/>
@@ -493,7 +493,7 @@
         <div class="tab-panel" id="tab-world" hidden>
           <section class="card" id="world-card" aria-label="XP island">
             <h2>Island</h2>
-            <svg id="world-island" viewBox="0 0 240 150" role="img" aria-label="Your XP island, stage 1, Sprout Isle" data-current-stage="1">
+            <svg id="world-island" viewBox="0 0 240 150" role="group" aria-label="Your XP island, stage 1, Sprout Isle" data-current-stage="1">
               <!-- Backdrop + baseline scenery (every stage): layered sky,
                    sun/halo, clouds, far hills, sea with waves, beach, rocks and
                    grass tufts. Flat Duolingo-style fills, shade-first depth,
@@ -536,7 +536,7 @@
                    fox/tree stay legible; aria-hidden (decorative). -->
               <g id="island-plants" class="island-plants" aria-hidden="true"></g>
               <!-- The plants of the last Great Days: app.js draws one for each. -->
-              <g id="island-garden" aria-hidden="true"></g>
+              <g id="island-garden"></g>
               <!-- Fox mascot: ONE shared head definition (header tile, PWA
                    icon via static/icons/make_icons.py, which parses this
                    symbol) plus a full-body island pose that reuses the head
@@ -893,6 +893,7 @@
               <p class="progress-label">0 / 100</p>
             </div>
             <p class="hint" id="garden-note"></p>
+            <div id="garden-day" role="status"></div>
           </section>
         </div>
 

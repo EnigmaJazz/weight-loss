@@ -1330,7 +1330,7 @@ async def test_garden_shows_only_the_users_own_great_days(app, client, pair):
     alice, bob = pair
     db = app.state.db
     today = date.today()
-    domains: list[str] = []
+    finished: list[dict[str, str]] = []
     for name, left_open in (("alice", 0), ("bob", 1)):
         user = db.get_user_by_username(name)
         rows = db.insert_quests(
@@ -1341,9 +1341,9 @@ async def test_garden_shows_only_the_users_own_great_days(app, client, pair):
         for row in rows[left_open:]:
             db.update_quest_status(user.id, row.id, "done")
         if name == "alice":
-            domains = [row.domain for row in rows]
+            finished = [{"domain": row.domain, "title": row.title} for row in rows]
     assert (await alice.get("/api/garden")).json() == {
-        "plants": [{"date": today.isoformat(), "spot": 0, "domains": domains}]
+        "plants": [{"date": today.isoformat(), "spot": 0, "quests": finished}]
     }
     assert (await bob.get("/api/garden")).json() == {"plants": []}
 

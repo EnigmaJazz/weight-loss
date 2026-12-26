@@ -233,6 +233,7 @@ function showAuthScreen() {
 function forgetProgress() {
   celebrationQueue = [];
   freshBuds.clear();
+  gardenDay = null;
   prevEarned = prevWorldStage = prevLevel = pendingLevelUp = null;
   prevQuestStatus = prevAchievementKeys = prevCollectibleKeys = null;
 }
@@ -3107,20 +3108,43 @@ function buildBud(quest, [x, y]) {
   return bud;
 }
 
-/* Show the pop-up for one quest on the side of its bud with more room; null closes it. */
+/* Show the pop-up for one quest; null closes it. */
 function selectQuest(questId) {
   selectedQuestId = questId;
   const card = $("quests-card");
   card.hidden = questId === null;
   if (questId === null) return;
   for (const row of card.querySelectorAll(".quest-row")) row.hidden = row.dataset.questId !== String(questId);
+  placeQuestCard(card, budOf(questId).getBoundingClientRect());
+}
+
+/* Beside the plant on a wide screen, else above or below the bud. If the whole
+ * card fits in neither space, it covers the bud, so that no button is cut off. */
+function placeQuestCard(card, bud) {
+  const gap = 10;
   const map = $("daily-plant").getBoundingClientRect();
-  const bud = budOf(questId).getBoundingClientRect();
+  Object.assign(card.style, { left: "", width: "", top: "auto", bottom: "auto", maxHeight: `${map.height - 2 * gap}px` });
+  const beside = $("plant-buds").getBoundingClientRect().right - map.left + 2 * gap;
+  if (map.width - beside >= 300) {
+    card.style.left = `${beside}px`;
+    card.style.width = `${Math.min(map.width - beside - 16, 420)}px`;
+    card.style.top = `${(map.height - card.offsetHeight) / 2}px`;
+    return;
+  }
+  const height = card.offsetHeight + 2 * gap;
   const above = bud.top - map.top;
   const below = map.bottom - bud.bottom;
-  card.style.top = below > above ? `${map.height - below + 10}px` : "auto";
-  card.style.bottom = below > above ? "auto" : `${map.height - above + 10}px`;
-  card.style.maxHeight = `${Math.max(above, below) - 18}px`;
+  const fits = Math.max(above, below) >= height;
+  if (below > above) card.style[fits ? "top" : "bottom"] = `${fits ? map.height - below + gap : gap}px`;
+  else card.style[fits ? "bottom" : "top"] = `${fits ? map.height - above + gap : gap}px`;
+}
+
+/* A screen that is wider than the scene shows all of it, with more sea at the
+ * sides. A narrower one fills the height and crops the sides. */
+function fitGarden() {
+  const { width, height } = $("daily-plant").getBoundingClientRect();
+  if (!height) return; // another tab is open
+  $("garden-map").setAttribute("preserveAspectRatio", `xMidYMax ${width / height > 400 / 620 ? "meet" : "slice"}`);
 }
 
 function onGardenTap(bud) {
@@ -3495,26 +3519,54 @@ function renderIslandPlants(stageKeys, earnedSet) {
 const GARDEN_SPOTS = [[48, 146], [72, 148], [96, 146], [120, 148], [144, 146], [168, 148], [192, 146]];
 const GARDEN_BLOOMS = [[-6, -9], [0, -14], [6, -9]];
 
+let gardenPlants = [];
+let gardenDay = null; // the date of the plant whose quests are shown
+
 function renderGarden(result) {
-  if (result.status !== "fulfilled") {
-    $("island-garden").replaceChildren(); // they can be from another account
-    $("garden-note").textContent = "Could not load your daily plants.";
-    return;
-  }
-  const { plants } = result.value;
-  $("island-garden").innerHTML = plants.map(({ spot, domains }) => {
+  gardenPlants = result.status === "fulfilled" ? result.value.plants : []; // the old ones can be from another account
+  const focused = document.activeElement?.closest?.(".garden-plant")?.dataset.date;
+  $("island-garden").innerHTML = gardenPlants.map(({ date, spot, quests }) => {
     const [x, y] = GARDEN_SPOTS[spot];
-    const blooms = domains.slice(0, GARDEN_BLOOMS.length).map((domain, i) => {
+    const blooms = quests.slice(0, GARDEN_BLOOMS.length).map(({ domain }, i) => {
       const [bx, by] = GARDEN_BLOOMS[i];
       const flower = [[0, -2.2], [2.1, -0.7], [1.3, 1.8], [-1.3, 1.8], [-2.1, -0.7]].map(([dx, dy]) => `<circle cx="${bx + dx}" cy="${by + dy}" r="1.7"/>`).join("");
       return `<path class="garden-sprig" d="M0 0Q${bx * 0.2} ${by * 0.6} ${bx} ${by}"/><g class="bud-petals qi-${domain}">${flower}</g><circle class="garden-heart" cx="${bx}" cy="${by}" r="1.5"/>`;
     }).join("");
-    return `<g class="garden-plant" transform="translate(${x} ${y})">${blooms}</g>`;
+    return `<g class="garden-plant" data-date="${date}" role="button" tabindex="0" aria-label="Plant of ${formatDate(date)}" transform="translate(${x} ${y})"><rect class="garden-hit" x="-12" y="-24" width="24" height="27" rx="5"/>${blooms}</g>`;
   }).join("");
-  const count = plants.length;
+  const count = gardenPlants.length;
   $("garden-note").textContent = count
-    ? `The flowers at the front are from your last ${count === 1 ? "Great Day" : `${count} Great Days`}.`
+    ? `The flowers at the front are from your last ${count === 1 ? "Great Day" : `${count} Great Days`}. Tap one to see what you did.`
     : "Finish every quest of a day, and its plant grows here.";
+  if (result.status !== "fulfilled") $("garden-note").textContent = "Could not load your daily plants.";
+  showGardenDay(gardenDay);
+  if (focused) document.querySelector(`.garden-plant[data-date="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+/* List the finished quests of one plant below the island; null closes the list. */
+function showGardenDay(date) {
+  const plant = gardenPlants.find((p) => p.date === date);
+  gardenDay = plant?.date ?? null;
+  for (const el of document.querySelectorAll(".garden-plant")) el.setAttribute("aria-pressed", String(el.dataset.date === gardenDay));
+  const box = $("garden-day");
+  box.replaceChildren();
+  if (!plant) return;
+  const title = document.createElement("h3");
+  title.textContent = `Great Day, ${formatDate(plant.date)}`;
+  const list = document.createElement("ul");
+  for (const quest of plant.quests) {
+    const row = document.createElement("li");
+    row.innerHTML = iconForDomain(quest.domain);
+    row.append(quest.title);
+    list.append(row);
+  }
+  box.append(title, list);
+}
+
+function onIslandTap(plant) {
+  if (!plant) return;
+  showGardenDay(plant.dataset.date === gardenDay ? null : plant.dataset.date);
+  if (gardenDay) $("garden-day").scrollIntoView({ block: "nearest" }); // a short screen ends above the list
 }
 
 /* Recolour plants for the stage renderWorld last drew (used after a successful
@@ -4097,12 +4149,19 @@ async function init() {
     ev.preventDefault();
     onGardenTap(ev.target.closest(".garden-tap"));
   });
+  $("island-garden").addEventListener("click", (ev) => onIslandTap(ev.target.closest(".garden-plant")));
+  $("island-garden").addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    onIslandTap(ev.target.closest(".garden-plant"));
+  });
   $("daily-plant").addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && selectedQuestId !== null) closeQuest();
   });
-  window.addEventListener("resize", () => {
+  new ResizeObserver(() => {
+    fitGarden();
     selectQuest(selectedQuestId);
-  });
+  }).observe($("daily-plant"));
   $("quests-list").addEventListener("click", (ev) => {
     const goto = ev.target.closest(".quest-goto");
     if (goto) {

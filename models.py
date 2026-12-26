@@ -254,13 +254,21 @@ class MomentumDayFacts:
 
 
 @dataclass
+class PlantQuest:
+    """One finished quest: the colour and the title of one flower."""
+
+    domain: str
+    title: str
+
+
+@dataclass
 class DailyPlant:
-    """The plant of one Great Day for the island: the domain of each finished
-    quest and a fixed ``spot``, which the plant keeps until a new one takes it."""
+    """The plant of one Great Day for the island: its finished quests and a
+    fixed ``spot``, which the plant keeps until a new one takes it."""
 
     date: str
     spot: int
-    domains: list[str]
+    quests: list[PlantQuest]
 
 
 @dataclass
@@ -281,6 +289,7 @@ class AchievementQuestFact:
     date: str
     quest_key: str
     domain: str
+    title: str = ""
 
 
 @dataclass

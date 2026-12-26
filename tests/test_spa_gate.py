@@ -848,7 +848,8 @@ async def test_index_html_world_panel_ships_xp_island(client):
     # One accessible inline SVG island.
     assert world.count("<svg") == 1, "World panel must ship exactly one SVG"
     svg = world[world.index("<svg") : world.index("</svg>") + len("</svg>")]
-    assert 'role="img"' in svg and "aria-label=" in svg
+    # A group, not an image: the plants of the Great Days in it are buttons.
+    assert 'role="group"' in svg and "aria-label=" in svg
 
     # Five stage groups in order; fox reference inside every stage group.
     stages = re.findall(

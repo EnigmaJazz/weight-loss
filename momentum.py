@@ -11,7 +11,13 @@ successful anyway. Everything derives from the quest, log and rest tables on rea
 from datetime import date, timedelta
 from typing import AbstractSet, Sequence
 
-from models import AchievementFacts, DailyPlant, MomentumDayFacts, MomentumState
+from models import (
+    AchievementFacts,
+    DailyPlant,
+    MomentumDayFacts,
+    MomentumState,
+    PlantQuest,
+)
 
 # The trailing window: today minus 20 days through today (inclusive).
 WINDOW_DAYS = 21
@@ -66,12 +72,12 @@ def is_successful(tier: str) -> bool:
 def daily_plants(facts: AchievementFacts, spots: int) -> list[DailyPlant]:
     """The plants of the newest ``spots`` Great Days, oldest first. Great Days
     take the spots in turn, so a new plant replaces only the oldest one."""
-    domains: dict[str, list[str]] = {}
+    quests: dict[str, list[PlantQuest]] = {}
     for quest in facts.done_quests:
-        domains.setdefault(quest.date, []).append(quest.domain)
+        quests.setdefault(quest.date, []).append(PlantQuest(quest.domain, quest.title))
     days = [day.date for day in facts.momentum_days if classify_day(day) == TIER_GREAT]
     plants = [
-        DailyPlant(day, index % spots, domains[day])
+        DailyPlant(day, index % spots, quests[day])
         for index, day in enumerate(sorted(days))
     ]
     return plants[-spots:]
