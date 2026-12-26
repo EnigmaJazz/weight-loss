@@ -1555,6 +1555,11 @@ playwright-cli fill "#plate-name" "Eggs on toast" >/dev/null 2>&1
 playwright-cli fill "#plate-weight" "200" >/dev/null 2>&1
 photo_pick blob "#plate-file"
 PLATE_SEEN="$(tell_eval "[window.sentPlate, document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#photo-foods').textContent, document.querySelector('#recipe-portions').checkVisibility(), document.querySelector('#photo-note').textContent.includes('your weight')].join('|')")"
+photo_pick "'not a photo'" "#plate-file"
+playwright-cli fill "#plate-weight" "9000" >/dev/null 2>&1
+playwright-cli click "#plate-pick" >/dev/null 2>&1
+PLATE_BAD="$(tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#plate-weight').checkValidity()].join('|')")"
+[ "$PLATE_BAD" = "||true" ] && step_ok "a broken new photo clears the last estimate, and closed boxes do not stop the form" || step_fail "a broken new photo clears the last estimate, and closed boxes do not stop the form (got '$PLATE_BAD')"
 playwright-cli press Escape >/dev/null 2>&1
 playwright-cli unroute "**/api/plate/read" >/dev/null 2>&1
 [ "$PLATE_SEEN" = "true,Eggs on toast,200|380|Eggs on toast|eggs <b>, 120 g: 180 kcaltoast, 80 g: 200 kcal|false|true" ] && step_ok "a plate photo is sent with its name and weight, and fills the calories" || step_fail "a plate photo is sent with its name and weight, and fills the calories (got '$PLATE_SEEN')"
@@ -1572,9 +1577,12 @@ playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
 SPOKEN="$(tell_eval "document.querySelector('#tell-speak').textContent + '|' + document.querySelector('#tell-read').disabled")"
 playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
 SPOKEN="$SPOKEN|$(tell_eval "[document.querySelector('#tell-text').value, document.querySelector('#tell-speak').textContent, document.querySelector('#tell-read').disabled, window.micTrack.readyState, document.querySelector('#log-error').textContent].join('|')")"
-playwright-cli press Escape >/dev/null 2>&1
+playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
+SPOKEN="$SPOKEN|$(tell_eval "window.micTrack.readyState")"
+playwright-cli press Escape >/dev/null 2>&1; sleep 1
+SPOKEN="$SPOKEN|$(tell_eval "window.micTrack.readyState")"
 playwright-cli unroute "**/api/dictate" >/dev/null 2>&1
-[ "$SPOKEN" = "Stop|true|toast and a banana|Speak|false|ended|" ] && step_ok "spoken words go after the typed words, and the microphone stops" || step_fail "spoken words go after the typed words, and the microphone stops (got '$SPOKEN')"
+[ "$SPOKEN" = "Stop|true|toast and a banana|Speak|false|ended||live|ended" ] && step_ok "spoken words go after the typed words, and the microphone stops" || step_fail "spoken words go after the typed words, and the microphone stops (got '$SPOKEN')"
 
 playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 tell_route --status=503 --body='{"detail":"not available"}'

@@ -3215,16 +3215,24 @@ const PHOTO_SIDE = 1600; // pixels; the server refuses more than 2000
 let photoRead = null; // the AbortController of the photo that the model reads
 let recipe = null; // what the model found in the photo of a recipe
 
+/* A hidden field with a value that is not valid would stop the form without a message. */
 function showPlateAsk(open) {
   $("plate-ask").hidden = !open;
+  if (!open) for (const id of ["plate-name", "plate-weight"]) $(id).value = "";
   $("plate-pick").setAttribute("aria-expanded", String(open));
 }
 
-/* A hidden field with a value that is not valid would stop the form without a message. */
 function hidePhoto() {
   showPlateAsk(false);
   $("photo-result").hidden = true;
-  for (const id of ["plate-name", "plate-weight", "recipe-makes", "recipe-eaten"]) $(id).value = "";
+  for (const id of ["recipe-makes", "recipe-eaten"]) $(id).value = "";
+}
+
+/* A new photo replaces the last one, so the numbers of the last one go. */
+function clearPhotoMeal() {
+  if ($("photo-result").hidden) return;
+  $("photo-result").hidden = true;
+  for (const id of ["meal-calories", "meal-name", "recipe-makes", "recipe-eaten"]) $(id).value = "";
 }
 
 /* A smaller JPEG copy. The copy has no location or other data of the photo. */
@@ -3260,7 +3268,7 @@ async function readPhoto(input, { send, show, nothing }) {
   if (!file || photoRead) return;
   const read = new AbortController();
   photoRead = read;
-  $("photo-result").hidden = true;
+  clearPhotoMeal();
   showLogError("");
   setPhotoReading(true);
   $("log-question").focus();
@@ -3284,6 +3292,7 @@ async function readPhoto(input, { send, show, nothing }) {
 }
 
 function readRecipe() {
+  clearPhotoMeal();
   hidePhoto();
   return readPhoto($("recipe-file"), {
     send: (photo) => ({ url: "/api/recipe/read", type: "image/jpeg", body: photo }),
