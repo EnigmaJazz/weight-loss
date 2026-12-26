@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import random
+from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Literal
 
 import requests
@@ -24,6 +25,9 @@ logger = get_logger("notifications")
 
 # A push service answers with these when a subscription is gone for good (RFC 8030).
 EXPIRED_STATUSES = (404, 410)
+# Google also answers 410 for the first seconds of a new subscription, before it
+# is ready, so a subscription this new is never expired.
+NEW_SUBSCRIPTION_GRACE = timedelta(minutes=10)
 
 
 def _generate_vapid() -> Vapid:
@@ -127,6 +131,11 @@ async def send_celebration(
     return result.sent
 
 
+def _is_new(subscription: PushSubscription) -> bool:
+    created = datetime.fromisoformat(subscription.created_at).replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - created < NEW_SUBSCRIPTION_GRACE
+
+
 def send_push(
     subscription: PushSubscription,
     title: str,
@@ -150,7 +159,8 @@ def send_push(
         )
         return "sent"
     except (WebPushException, requests.RequestException) as exc:
-        if exc.response is not None and exc.response.status_code in EXPIRED_STATUSES:
+        status = exc.response.status_code if exc.response is not None else None
+        if status in EXPIRED_STATUSES and not _is_new(subscription):
             logger.info("push subscription %d expired", subscription.id)
             return "expired"
         logger.warning(

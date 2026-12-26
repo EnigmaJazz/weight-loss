@@ -2,6 +2,7 @@
 
 import base64
 import random
+from datetime import datetime, timezone
 from typing import Any, Iterable
 
 import pytest
@@ -270,7 +271,7 @@ async def test_send_celebration_passes_checkpoint_type(monkeypatch, tmp_path):
 async def test_send_to_all_tells_expired_subscriptions_from_other_failures(monkeypatch):
     # conftest stubs send_to_all; this test needs the real one.
     monkeypatch.undo()
-    statuses = {"live": None, "gone": 410, "unknown": 404, "busy": 503, "offline": 0}
+    statuses = {"live": None, "gone": 410, "unknown": 404, "busy": 503, "offline": 0, "new": 410}
 
     def fake_webpush(subscription_info: dict[str, Any], **_kwargs: Any) -> None:
         status = statuses[subscription_info["endpoint"].rsplit("/", 1)[1]]
@@ -286,6 +287,8 @@ async def test_send_to_all_tells_expired_subscriptions_from_other_failures(monke
         PushSubscription(i, f"https://push.example.com/{name}", "p", "a", "2026-01-01")
         for i, name in enumerate(statuses)
     ]
+    # Google answers 410 for a few seconds before a new subscription is ready.
+    subs[-1].created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
     result = await notifications_module.send_to_all(
         subs, "t", "b", notifications_module._generate_vapid()
