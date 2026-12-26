@@ -168,8 +168,8 @@ def test_component_files_do_not_carry_hex_colour_literals() -> None:
     for relative in ("static/index.html", "static/app.js", "static/format.js", "static/gardener.js"):
         body = (ROOT / relative).read_text(encoding="utf-8")
         if relative == "static/index.html":
-            # The pinned PWA theme-color and the favicon data-URI predate
-            # accent selection and are separately gate-locked brand assets.
+            # The pinned PWA theme-color predates accent selection and is a
+            # separately gate-locked brand asset.
             # The header mascot now references the shared island fox symbol
             # (token fills, no hex), so the strip below is a belt-and-braces
             # guard against any future inline geometry.

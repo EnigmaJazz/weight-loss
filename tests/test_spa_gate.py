@@ -226,6 +226,7 @@ _TOKEN_NAMES = (
 # this change; the gate verifies they still stamp correctly).
 _STAMPED_ASSETS = (
     ("/static/style.css", "href"),
+    ("/static/icons/icon-192.png", "href"),
     ("/static/format.js", "src"),
     ("/static/gardener.js", "src"),
     ("/static/auth.js", "src"),
@@ -272,15 +273,15 @@ async def test_style_css_ships_design_tokens_and_font_faces(client):
 
 
 @pytest.mark.asyncio
-async def test_index_html_ships_fox_favicon_without_diamond(client):
-    """The inline SVG favicon must be the fox glyph (fox-orange accents) and
-    the diamond path must be gone (spec 'Fox favicon')."""
-    resp = await client.get("/")
-    assert resp.status_code == 200
-    html = resp.text
-    assert 'rel="icon"' in html
-    assert "%23eb892c" in html, "favicon must carry the fox-orange accent"
-    assert "M32 8l14 22" not in html, "diamond favicon path must be removed"
+async def test_tab_icon_is_the_installed_app_icon(client):
+    """The browser tab uses an icon file of the manifest, so it cannot fall
+    behind the app icon. test_icons.py keeps that file equal to the fox."""
+    html = (await client.get("/")).text
+    icons = re.findall(r'<link rel="icon"[^>]*href="([^"?]+)', html)
+    manifest = json.loads((await client.get("/static/manifest.webmanifest")).text)
+    assert len(icons) == 1
+    assert icons[0] in [icon["src"] for icon in manifest["icons"]]
+    assert (await client.get(icons[0])).headers["content-type"] == "image/png"
 
 
 @pytest.mark.asyncio
