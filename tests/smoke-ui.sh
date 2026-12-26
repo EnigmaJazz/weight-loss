@@ -191,8 +191,8 @@ if [ "$RING_ARC" = "true" ]; then
 else
   step_fail "goal ring renders with an arc on Today (got '$RING_ARC')"
 fi
-TODAY_FIT="$(playwright-cli --raw eval "(() => { const map = document.querySelector('#quest-path').getBoundingClientRect(); const bar = id => document.querySelector(id).getBoundingClientRect(); return [document.querySelectorAll('#path-stops .path-stop').length, document.querySelectorAll('.path-ring').length, Math.abs(map.top - bar('#topbar').bottom) < 2, document.documentElement.scrollHeight <= innerHeight || innerHeight < 660, document.documentElement.scrollWidth <= innerWidth].join('|'); })()" 2>&1 | tr -d '"')"
-[ "$TODAY_FIT" = "3|1|true|true|true" ] && step_ok "Today is one screen with three stops and one next stop" || step_fail "Today is one screen with three stops and one next stop (got '$TODAY_FIT')"
+TODAY_FIT="$(playwright-cli --raw eval "(() => { const map = document.querySelector('#daily-plant').getBoundingClientRect(); const bar = id => document.querySelector(id).getBoundingClientRect(); return [document.querySelectorAll('#plant-buds .garden-tap').length, document.querySelectorAll('#plant-buds .bud-petals').length === document.querySelectorAll('#plant-buds [data-status=done]').length, Math.abs(map.top - bar('#topbar').bottom) < 2, document.documentElement.scrollHeight <= innerHeight || innerHeight < 660, document.documentElement.scrollWidth <= innerWidth].join('|'); })()" 2>&1 | tr -d '"')"
+[ "$TODAY_FIT" = "3|true|true|true|true" ] && step_ok "Today is one screen with three buds, and only the finished quests are flowers" || step_fail "Today is one screen with three buds, and only the finished quests are flowers (got '$TODAY_FIT')"
 assert_find "add button visible" "Add an entry"
 
 # The "+" sheet opens the full-screen steps for one kind of entry.
@@ -505,7 +505,7 @@ fi
 # the pressed level. The rotation decides whether that quest is assigned today.
 if [ "$(playwright-cli --raw eval "document.querySelectorAll('.quest-row[data-status=\"open\"] .quest-level').length" 2>&1 | tr -d '"')" = "3" ]; then
   LEVELS=""
-  playwright-cli --raw eval "(() => { const id = document.querySelector('.quest-level').dataset.questId; onPathStop(pathStop(id)); })()" >/dev/null 2>&1
+  playwright-cli --raw eval "(() => { const id = document.querySelector('.quest-level').dataset.questId; onGardenTap(budOf(id)); })()" >/dev/null 2>&1
   for level in challenge normal; do
     playwright-cli click ".quest-level[data-level=\"$level\"]" >/dev/null 2>&1
     sleep 1
@@ -584,8 +584,8 @@ fi
 # focus back; "Start" opens the mood steps and does not change the quest.
 MOOD_STOP="$(playwright-cli --raw eval "document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]').closest('.quest-row').dataset.questId" 2>&1 | tr -d '"')"
 pop_state() { playwright-cli --raw eval "[document.querySelector('#quests-card').hidden, document.querySelectorAll('.quest-row:not([hidden])').length, document.activeElement.className.baseVal ?? document.activeElement.className].join('|')" 2>&1 | tr -d '"'; }
-# A mouse press at the centre of the stop: "click" waits for the animated map to hold still.
-read -r STOP_X STOP_Y < <(playwright-cli --raw eval "(() => { const r = document.querySelector('.path-stop[data-stop=\"$MOOD_STOP\"] > svg').getBoundingClientRect(); return Math.round(r.x + r.width / 2) + ' ' + Math.round(r.y + r.height / 2); })()" 2>&1 | tr -d '"')
+# A mouse press at the centre of the bud: "click" waits for the animated map to hold still.
+read -r STOP_X STOP_Y < <(playwright-cli --raw eval "(() => { const r = document.querySelector('.garden-tap[data-bud=\"$MOOD_STOP\"] > svg').getBoundingClientRect(); return Math.round(r.x + r.width / 2) + ' ' + Math.round(r.y + r.height / 2); })()" 2>&1 | tr -d '"')
 playwright-cli mousemove "$STOP_X" "$STOP_Y" >/dev/null 2>&1
 playwright-cli mousedown >/dev/null 2>&1
 playwright-cli mouseup >/dev/null 2>&1
@@ -594,7 +594,7 @@ playwright-cli press Escape >/dev/null 2>&1
 POP="$POP $(pop_state | cut -d'|' -f1,3)"
 playwright-cli press Enter >/dev/null 2>&1
 POP="$POP $(pop_state)"
-[ "$POP" = "false|1|quest-goto true|path-stop false|1|quest-goto" ] && step_ok "a stop opens its quest, Escape closes it, Enter opens it again" || step_fail "a stop opens its quest, Escape closes it, Enter opens it again (got '$POP')"
+[ "$POP" = "false|1|quest-goto true|garden-tap false|1|quest-goto" ] && step_ok "a bud opens its quest, Escape closes it, Enter opens it again" || step_fail "a bud opens its quest, Escape closes it, Enter opens it again (got '$POP')"
 playwright-cli click '.quest-goto[data-quest-key="mood_checkin"]' >/dev/null 2>&1
 sleep 1
 GOTO_STATE="$(playwright-cli --raw eval "(() => { const row = document.querySelector('.quest-goto[data-quest-key=\"mood_checkin\"]')?.closest('.quest-row'); return row?.dataset.status + '|' + document.querySelectorAll('.log-kind:not([hidden])').length; })()" 2>&1 | tr -d '"')"
@@ -1127,28 +1127,32 @@ playwright-cli run-code "async page => await page.emulateMedia({ reducedMotion: 
 playwright-cli unroute "**/api/xp" >/dev/null 2>&1; playwright-cli unroute "**/api/achievements" >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
 
-# ---- 5.21 Great Day chest: the lid lifts after the reward is closed --------
+# ---- 5.21 today's plant: the last bud opens after the reward is closed -------
 
-echo "-- Great Day chest (mocked quests)"
-chest_quests() { echo '{"date":"'"$TEST_DATE"'","quests":['"$(for i in 1 2 3; do printf '%s{"id":%s,"key":"log_meal","domain":"nutrition","title":"Quest %s","description":"d","xp_value":20,"status":"%s","difficulty":"small","source":"rules"}' "$([ $i -gt 1 ] && echo ,)" "$i" "$i" "$([ $i -lt 3 ] && echo done || echo "$1")"; done)"'],"history":[],"levels":{}}'; }
-chest_state() { playwright-cli --raw eval "document.querySelector('#path-chest').dataset.state + '|' + document.querySelector('#reward').open + '|' + document.querySelector('#path-fox').dataset.pose" 2>&1 | tr -d '"'; }
-playwright-cli route "**/api/quests" --body="$(chest_quests open)" --content-type=application/json >/dev/null 2>&1
+echo "-- today's plant (mocked quests)"
+plant_quests() { echo '{"date":"'"$TEST_DATE"'","quests":['"$(for i in 1 2 3; do printf '%s{"id":%s,"key":"log_meal","domain":"nutrition","title":"Quest %s","description":"d","xp_value":20,"status":"%s","difficulty":"small","source":"rules"}' "$([ $i -gt 1 ] && echo ,)" "$i" "$i" "$([ $i -ne 2 ] && echo done || echo "$1")"; done)"'],"history":[],"levels":{}}'; }
+plant_state() { playwright-cli --raw eval "[document.querySelector('#plant-root').dataset.state, document.querySelectorAll('#plant-buds .garden-tap:not([data-fresh]) .bud-petals').length, document.querySelector('#reward').open, document.querySelector('#garden-fox').dataset.pose].join('|')" 2>&1 | tr -d '"'; }
+playwright-cli route "**/api/quests" --body="$(plant_quests open)" --content-type=application/json >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
-CHEST="$(chest_state)"
-playwright-cli screenshot --filename="artifacts/r2-completion-s6/fox-points.png" >/dev/null 2>&1
-playwright-cli route "**/api/quests" --body="$(chest_quests done)" --content-type=application/json >/dev/null 2>&1
+PLANT="$(plant_state)"
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/plant-growing.png" >/dev/null 2>&1
+playwright-cli route "**/api/quests" --body="$(plant_quests done)" --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
-CHEST="$CHEST $(chest_state)"
+PLANT="$PLANT $(plant_state)"
 close_rewards; sleep 1
-CHEST="$CHEST $REWARDS$(chest_state)"
-playwright-cli screenshot --filename="artifacts/r2-completion-s6/chest-open.png" >/dev/null 2>&1
-playwright-cli --raw eval "onPathStop(document.querySelector('#path-chest'))" >/dev/null 2>&1
-CHEST="$CHEST $(playwright-cli --raw eval "document.querySelector('#reward-stats').textContent" 2>&1 | tr -d '"' | cut -c1-23)"
-close_rewards; CHEST="$CHEST|$REWARDS"
-open_log meal
-playwright-cli screenshot --filename="artifacts/r2-completion-s6/fox-thinks.png" >/dev/null 2>&1
-playwright-cli press Escape >/dev/null 2>&1
-[ "$CHEST" = "locked|false|left locked|true|cheer Great Day!|open|false|cheer Quest XP+60Quests3 of 3|Great Day!|" ] && step_ok "the fox points at the last quest, the chest opens after the Great Day reward, and a tap shows it again" || step_fail "the fox points at the last quest, the chest opens after the Great Day reward, and a tap shows it again (got '$CHEST')"
+PLANT="$PLANT $REWARDS$(plant_state)"
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/plant-bloom.png" >/dev/null 2>&1
+playwright-cli --raw eval "onGardenTap(document.querySelector('#plant-root'))" >/dev/null 2>&1
+PLANT="$PLANT $(playwright-cli --raw eval "document.querySelector('#reward-stats').textContent" 2>&1 | tr -d '"' | cut -c1-23)"
+close_rewards; PLANT="$PLANT|$REWARDS"
+[ "$PLANT" = "growing|2|false|thumb growing|2|true|cheer Great Day!|bloom|3|false|cheer Quest XP+60Quests3 of 3|Great Day!|" ] && step_ok "the last bud opens after the Great Day reward, and a tap on the plant shows it again" || step_fail "the last bud opens after the Great Day reward, and a tap on the plant shows it again (got '$PLANT')"
+
+# The island shows one plant for each Great Day that the server sends.
+playwright-cli route "**/api/garden" --body='{"plants":[{"date":"'"$TEST_DATE"'","spot":2,"domains":["nutrition","wellbeing","movement"]}]}' --content-type=application/json >/dev/null 2>&1
+playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
+GARDEN="$(playwright-cli --raw eval "[document.querySelectorAll('.garden-plant').length, document.querySelectorAll('.garden-heart').length, document.querySelector('#garden-note').textContent].join('|')" 2>&1 | tr -d '"')"
+playwright-cli unroute "**/api/garden" >/dev/null 2>&1
+[ "$GARDEN" = "1|3|The flowers at the front are from your last Great Day." ] && step_ok "the plant of a Great Day grows on the island" || step_fail "the plant of a Great Day grows on the island (got '$GARDEN')"
 playwright-cli unroute "**/api/quests" >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
 # ---- 5.25 weight-display radio toggle (auto-save, no Save button) -----------

@@ -417,7 +417,7 @@
   function questReward(previous, current) {
     const done = new Set(questStatusChanged(previous, current).map((d) => d.questId));
     if (done.size === 0) return null;
-    const greatDay = pathState(current).chestOpen;
+    const greatDay = plantState(current).inBloom;
     const quests = greatDay ? current : current.filter((q) => done.has(q.id));
     return {
       type: "quest_done",
@@ -443,7 +443,7 @@
     const stats = [[ev.greatDay ? "Quest XP" : "XP earned", `+${ev.xp}`]];
     if (ev.greatDay) stats.push(["Quests", `${ev.done} of ${ev.total}`]);
     if (streak != null) stats.push(["Day streak", String(streak)]);
-    if (ev.greatDay) return { tone: "gold", pose: "cheer", title: "Great Day!", text: "You completed every quest today.", stats };
+    if (ev.greatDay) return { tone: "gold", pose: "cheer", title: "Great Day!", text: "Your plant is in full bloom. It grows on your island now.", stats };
     const several = ev.titles.length > 1;
     return { tone: "accent", pose: "thumb", title: several ? `${ev.titles.length} quests complete!` : "Quest complete!", text: ev.titles.join(" · "), stats };
   }
@@ -527,22 +527,19 @@
     return rows.slice(0, limit).map(({ kind, entry, label, note }) => ({ kind, date: entry.date, label, note }));
   }
 
-  /* ---- Quest path (interface redesign) ------------------------------------ */
-  /** What the Today path shows for today's quests: the index of the next open
-   * quest (null when none is open), whether the Great Day chest is open (every
-   * quest done; a skipped quest blocks it, as in momentum.py), the fox's line
+  /* ---- Today's plant ------------------------------------------------------- */
+  /** Today's plant: each quest is one bud, in no order. Returns whether every
+   * bud is open (a skipped quest blocks it, as in momentum.py), the fox's line
    * and the fox's pose. */
-  function pathState(quests) {
+  function plantState(quests) {
     const open = quests.filter((q) => q.status === "open").length;
     const done = quests.filter((q) => q.status === "done").length;
-    const chestOpen = quests.length > 0 && done === quests.length;
-    let say = `${open} to go. You are doing well!`;
-    if (open === quests.length) say = `${open} quests today. Where do we start?`;
-    if (open === 0) say = chestOpen ? "Great Day! Every quest is done." : "That is all for today. See you tomorrow!";
-    let pose = "wave"; // hello at the start, goodbye at the end
-    if (chestOpen) pose = "cheer";
-    else if (open > 0 && open < quests.length) pose = "point";
-    return { next: open ? quests.findIndex((q) => q.status === "open") : null, chestOpen, say, pose };
+    const inBloom = quests.length > 0 && done === quests.length;
+    if (inBloom) return { inBloom, say: "Full bloom! It grows on your island now.", pose: "cheer" };
+    if (open === 0) return { inBloom, say: "That is all for today. See you tomorrow!", pose: "wave" };
+    if (open === quests.length) return { inBloom, say: `${open} buds today. Which one first?`, pose: "wave" };
+    if (open === 1) return { inBloom, say: "One more bud to go!", pose: "thumb" };
+    return { inBloom, say: done ? `${done} of ${quests.length} in bloom. Pick any bud!` : `${open} buds left. Pick any one!`, pose: "thumb" };
   }
 
   /** One press of a − or + button: never below one step, no float noise.
@@ -631,7 +628,7 @@
     return lostKg > 0 ? `${kg} kg lost` : `${kg} kg above the start`;
   }
 
-  const api = { tellRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState };
+  const api = { tellRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

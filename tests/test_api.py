@@ -1322,6 +1322,32 @@ async def test_momentum_api_isolation(app, pair):
     assert bob_data["window_days"] == 21
 
 
+@pytest.mark.asyncio
+async def test_garden_shows_only_the_users_own_great_days(app, client, pair):
+    """Alice finished every quest today, so her island gets today's plant. Bob
+    left one quest open, so his does not."""
+    assert (await client.get("/api/garden")).status_code == 401
+    alice, bob = pair
+    db = app.state.db
+    today = date.today()
+    domains: list[str] = []
+    for name, left_open in (("alice", 0), ("bob", 1)):
+        user = db.get_user_by_username(name)
+        rows = db.insert_quests(
+            user.id,
+            today.isoformat(),
+            quests.generate_quests(user.id, today, AppSettings(reminder_weekday=0)),
+        )
+        for row in rows[left_open:]:
+            db.update_quest_status(user.id, row.id, "done")
+        if name == "alice":
+            domains = [row.domain for row in rows]
+    assert (await alice.get("/api/garden")).json() == {
+        "plants": [{"date": today.isoformat(), "spot": 0, "domains": domains}]
+    }
+    assert (await bob.get("/api/garden")).json() == {"plants": []}
+
+
 # ---- achievements API (r2-achievements · S2) -----------------------------
 
 

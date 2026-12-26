@@ -624,9 +624,9 @@ main {
 .tell-card input:invalid { border-color: var(--danger); }
 .tell-estimate { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
-/* Quest path (interface redesign step 2): Today fills the screen between the
+/* Today's plant: Today fills the screen between the
  * two bars. The scene uses the island tokens, so it follows the theme. */
-.quest-path {
+.daily-plant {
   position: relative;
   left: 50%;
   transform: translateX(-50%);
@@ -637,56 +637,45 @@ main {
   overflow: hidden;
   background: var(--island-sea);
 }
-#path-map { display: block; width: 100%; height: 100%; }
-.path-sky-top { stop-color: var(--island-sky); }
-.path-sky-low { stop-color: var(--island-sky-low); }
-.path-sun { fill: var(--island-sun); }
-.path-cloud { fill: var(--island-cloud); }
-.path-sea { fill: var(--island-sea); }
-.path-sea-deep { fill: var(--island-sea-deep); }
-.path-sand { fill: var(--island-sand); }
-.path-ground { fill: var(--island-ground); }
-.path-ground-shade { fill: var(--island-ground-shade); }
-.path-ground-light { fill: var(--island-ground-light); }
-.path-road,
-.path-road-edge { fill: none; stroke: var(--island-sand); stroke-width: 46; stroke-linecap: round; }
-.path-road-edge { stroke: color-mix(in srgb, var(--island-sand) 78%, var(--island-trunk)); stroke-width: 50; }
-.path-trunk { fill: var(--island-trunk); }
-.path-leaf { fill: var(--island-foliage); }
-.path-leaf-dark { fill: var(--island-foliage-shade); }
-.path-stem { fill: none; stroke: var(--island-foliage-shade); stroke-width: 4; stroke-linecap: round; }
-.path-petal { fill: var(--island-flower); }
-.path-shadow { fill: black; opacity: 0.16; }
+#garden-map { display: block; width: 100%; height: 100%; }
+.garden-sky-top { stop-color: var(--island-sky); }
+.garden-sky-low { stop-color: var(--island-sky-low); }
+.garden-sun { fill: var(--island-sun); }
+.garden-cloud { fill: var(--island-cloud); }
+.garden-sea { fill: var(--island-sea); }
+.garden-sea-deep { fill: var(--island-sea-deep); }
+.garden-sand { fill: var(--island-sand); }
+.garden-ground { fill: var(--island-ground); }
+.garden-ground-shade { fill: var(--island-ground-shade); }
+.garden-ground-light { fill: var(--island-ground-light); }
+.garden-trunk { fill: var(--island-trunk); }
+.garden-leaf { fill: var(--island-foliage); }
+.garden-leaf-dark { fill: var(--island-foliage-shade); }
+.garden-stem { fill: none; stroke: var(--island-foliage-shade); stroke-width: 4; stroke-linecap: round; }
+.garden-petal { fill: var(--island-flower); }
+.garden-shadow { fill: black; opacity: 0.16; }
 
-.path-stop { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
-.path-stop:focus-visible { outline: 4px solid var(--text); outline-offset: 4px; border-radius: var(--radius-lg); }
-.path-stop:active > svg { translate: 0 4px; }
-.path-stop[data-status="done"] .qi [fill="currentColor"] { fill: var(--gold); }
-.path-stop[data-status="skipped"] .qi [fill="currentColor"] { fill: var(--muted); }
-.path-ring { fill: none; stroke: white; stroke-width: 7; transform-box: fill-box; transform-origin: center; animation: path-ring 1.8s ease-in-out infinite; }
-@keyframes path-ring { 50% { transform: scale(1.1); opacity: 0.55; } }
-.path-tick circle { fill: var(--accent); stroke: white; stroke-width: 3; }
-.path-tick path { fill: none; stroke: white; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.garden-tap { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.garden-tap:focus-visible { outline: 4px solid var(--text); outline-offset: 4px; border-radius: var(--radius-lg); }
+.garden-tap:active > svg { translate: 0 4px; }
+.garden-tap[data-status="done"] .qi [fill="currentColor"] { fill: var(--gold); }
+.garden-tap[data-status="skipped"] .qi [fill="currentColor"] { fill: var(--muted); }
+.garden-tick circle { fill: var(--accent); stroke: white; stroke-width: 3; }
+.garden-tick path { fill: none; stroke: white; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 
-/* The lid hides the gold until it lifts. */
-.chest-inside { fill: color-mix(in srgb, var(--island-trunk-shade) 45%, black); }
-.chest-gold { fill: var(--gold); stroke: var(--gold-deep); stroke-width: 2; }
-.chest-top { transition: transform 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
-[data-state="open"] > .chest-top { transform: translate(0, -25px) rotate(-7deg); }
-.chest-body { fill: var(--island-rock); }
-.chest-lid,
-.chest-lock { fill: var(--island-rock-light); }
-.chest-band { fill: var(--muted); }
-[data-state="open"] > .chest-body { fill: var(--island-trunk-shade); }
-[data-state="open"] .chest-lid { fill: var(--island-trunk); }
-[data-state="open"] .chest-band,
-[data-state="open"] .chest-lock { fill: var(--gold); }
+.plant-stem { fill: none; stroke: var(--island-foliage-shade); stroke-width: 11; stroke-linecap: round; }
+.plant-soil { fill: black; opacity: 0.13; }
+.bud-leaf { fill: var(--island-foliage); }
+.garden-tap[data-status="skipped"] .bud-leaf { fill: var(--island-plant-locked); }
+.bud-petals { fill: currentColor; transition: transform 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.bud-petals-edge { filter: brightness(0.8); }
+[data-fresh] .bud-petals { transform: scale(0); }
 
-#path-fox { pointer-events: none; transition: transform 0.9s cubic-bezier(0.45, 0, 0.4, 1); }
-.path-fox-body { transform-box: fill-box; transform-origin: 50% 100%; animation: path-bob 1.6s ease-in-out infinite; }
-@keyframes path-bob { 50% { transform: scale(1.03, 0.96); } }
+#garden-fox { pointer-events: none; }
+.garden-fox-body { transform-box: fill-box; transform-origin: 50% 100%; animation: garden-bob 1.6s ease-in-out infinite; }
+@keyframes garden-bob { 50% { transform: scale(1.03, 0.96); } }
 
-#path-say {
+#garden-say {
   position: absolute;
   top: 12px;
   left: 50%;
@@ -707,7 +696,7 @@ main {
   position: absolute;
   left: 16px;
   right: 16px;
-  bottom: 10px; /* app.js moves it next to the chosen stop */
+  bottom: 10px; /* app.js moves it next to the chosen bud */
   z-index: 2;
   overflow-y: auto;
   padding: 6px 16px 14px;
@@ -718,6 +707,9 @@ main {
   animation: quest-pop 0.18s ease-out;
 }
 @keyframes quest-pop { from { transform: scale(0.94); opacity: 0; } }
+
+.garden-sprig { fill: none; stroke: var(--island-foliage-shade); stroke-width: 1.1; stroke-linecap: round; }
+.garden-heart { fill: var(--gold); }
 
 /* World island (r2-world-xp-island S2): the XP island card replaces the R0
  * placeholder. One accessible inline SVG (#world-island) carries five
@@ -1980,7 +1972,7 @@ a:focus-visible,
   [data-streak-active="true"] .flame {
     animation: none !important;
   }
-  .chest-top { transition: none !important; }
+  .bud-petals { transition: none !important; }
   .fox-arm-wave { animation: none !important; }
   /* S6: the reward screen stays static (reduced motion) */
   #reward[open],

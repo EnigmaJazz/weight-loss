@@ -20,6 +20,7 @@ import pytest
 from constants import (
     ACCENT_COLORS,
     COLLECTIBLE_CATALOG,
+    DAILY_PLANT_SPOTS,
     EXERCISE_TYPES,
     HABIT_TYPES,
     QUEST_POOL,
@@ -2098,23 +2099,30 @@ async def test_every_fox_pose_has_arms(client):
 
 
 @pytest.mark.asyncio
-async def test_today_is_only_the_path(client):
+async def test_today_is_only_the_plant(client):
     html = (await client.get("/")).text
     today = html[html.index('id="tab-today"') : html.index('id="tab-journey"')]
     assert today.count("<section") == 1 and "<form" not in today
-    path = today[today.index('id="quest-path"') : today.index("</section>")]
-    assert 'id="quests-card"' in path and 'id="path-say" role="status"' in path
-    assert 'id="path-chest"' in path and 'role="button" tabindex="0"' in path
+    plant = today[today.index('id="daily-plant"') : today.index("</section>")]
+    assert 'id="quests-card"' in plant and 'id="garden-say" role="status"' in plant
+    assert 'id="plant-root"' in plant and 'role="button" tabindex="0"' in plant
     body = (await client.get("/static/app.js")).text
     # Quest titles are text, never markup.
-    assert "quest.title" not in re.sub(r'setAttribute\("aria-label"[^\n]*', "", _js_fn_body(body, "buildPathStop"))
-    # Each save closes the steps and goes back to the path, only after the server accepts it.
+    assert "quest.title" not in re.sub(r'setAttribute\("aria-label"[^\n]*', "", _js_fn_body(body, "buildBud"))
+    # Each save closes the steps and goes back to the plant, only after the server accepts it.
     for save in ("addEntry", "addExercise", "addMeal"):
         assert "return saveLog(" in _js_fn_body(body, save), save
     for save in ("saveLog", "submitMood", "logHabit"):
         fn = _js_fn_body(body, save)
         assert fn.index("await fetchJson(") < fn.index("closeLog()"), save
     assert 'switchTab("today")' in _js_fn_body(body, "closeLog")
+
+
+@pytest.mark.asyncio
+async def test_the_island_has_a_spot_for_every_daily_plant(client):
+    body = (await client.get("/static/app.js")).text
+    spots = re.search(r"const GARDEN_SPOTS = \[(.*)\];", body)
+    assert spots and spots.group(1).count("[") == DAILY_PLANT_SPOTS
 
 
 @pytest.mark.asyncio

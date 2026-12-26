@@ -421,6 +421,10 @@ LEVEL_TITLES: tuple[tuple[int, str], ...] = (
 
 SCHEDULER_INTERVAL_SECONDS = 60
 
+# The island shows the plants of this many Great Days (momentum.daily_plants).
+# static/app.js GARDEN_SPOTS has one place for each.
+DAILY_PLANT_SPOTS = 7
+
 # ---- authentication (user-accounts-auth) ----
 
 # scrypt password-hashing parameters (memory-hard, stdlib-only).
