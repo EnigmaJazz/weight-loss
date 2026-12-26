@@ -308,7 +308,7 @@ header h1 {
 .mascot-tile { fill: var(--brand-green); }
 /* The theme toggle is for the login and set-up screens; Me has the choice after that. */
 #theme-toggle { margin-left: auto; }
-.tagline { margin: 0.25rem 0 0; opacity: 0.9; font-size: 0.9rem; }
+.tagline { margin: 0.25rem 0 0; text-align: left; opacity: 0.9; font-size: 0.9rem; }
 
 main {
   max-width: 920px;

@@ -74,6 +74,7 @@ Approved mock-up: a quest path on the island, one large task per screen, bright 
 - [x] Step 3, logging: full-screen steps for each kind of entry, with large buttons and amounts
 - [x] Step 4, Journey and Me: small cards that open the full view
 - [x] Step 5, rewards: full-screen quest and level celebrations
+- [x] New name: Thrivefox, with the line "Small steps. Steady growth." The repository, the service and the setting names keep `weight-loss`
 - [x] Daily plant: Today shows one plant with a bud for each quest, in no order, in place of the path and the chest. The plants of the last seven Great Days grow on the Island
 
 Public access without Tailscale is live (`docs/public-access.md`).

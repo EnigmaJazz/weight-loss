@@ -1,15 +1,15 @@
 "use strict";
 
 self.addEventListener("push", (event) => {
-  let data = { title: "Weight Loss Tracker", body: "" };
+  let data = { title: "Thrivefox", body: "" };
   if (event.data) {
     try {
       data = event.data.json();
     } catch (_e) {
-      data = { title: "Weight Loss Tracker", body: event.data.text() };
+      data = { title: "Thrivefox", body: event.data.text() };
     }
   }
-  const title = data.title || "Weight Loss Tracker";
+  const title = data.title || "Thrivefox";
   const body = data.body || "";
   const tag = data.tag || "weight-loss-tracker";
   event.waitUntil(
