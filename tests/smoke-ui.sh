@@ -1482,6 +1482,33 @@ sleep 2
 TELL_SAVED="$(tell_eval "(async () => { const walks = (await fetchJson('/api/exercise')).entries.filter(e => e.duration_min === 20 || e.duration_min === 45).map(e => e.exercise_type).sort(); const meal = [...document.querySelectorAll('#meal-list .entry-row')].find(r => r.querySelector('.entry-description')); return [document.querySelector('#log-flow').open, walks.join(), meal.querySelector('.entry-calories').textContent, meal.querySelector('.entry-description').textContent].join('|'); })()")"
 [ "$TELL_SAVED" = "false|gym,walk|400.0 kcal|cheese <b>sandwich</b>" ] && step_ok "the second save sends only the failed entry, and the history shows the food" || step_fail "the second save sends only the failed entry, and the history shows the food (got '$TELL_SAVED')"
 
+# A meal can be kept by its name. It is then a button, and the fox knows it.
+open_log meal
+playwright-cli click "#meal-keep" >/dev/null 2>&1
+playwright-cli click '#meal-form [type=submit]' >/dev/null 2>&1
+KEEP_BLOCKED="$(tell_eval "document.querySelector('#log-flow').open + '|' + document.activeElement.id")"
+playwright-cli fill "#meal-name" "Breakfast <i>" >/dev/null 2>&1
+playwright-cli fill "#meal-calories" "420" >/dev/null 2>&1
+playwright-cli click '#meal-form [type=submit]' >/dev/null 2>&1
+sleep 2
+open_log meal
+playwright-cli click '#saved-meal-picks button' >/dev/null 2>&1
+KEPT="$(tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#saved-meal-picks').textContent, document.querySelector('#saved-meal-list').textContent].join('|')")"
+playwright-cli press Escape >/dev/null 2>&1
+[ "$KEEP_BLOCKED $KEPT" = "true|meal-name 420|Breakfast <i>|Breakfast <i>, 420 kcal|Breakfast <i>, 420 kcal×" ] && step_ok "a kept meal needs a name, and is then a button and a row" || step_fail "a kept meal needs a name, and is then a button and a row (got '$KEEP_BLOCKED $KEPT')"
+
+playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
+tell_route --body='{"enabled":true,"entries":[{"kind":"meal","date":"'"$TEST_DATE"'","calories":420,"calories_estimated":false,"description":"Breakfast","saved_meal":"Breakfast"}]}'
+open_log tell
+playwright-cli fill "#tell-text" "had breakfast" >/dev/null 2>&1
+playwright-cli click "#tell-read" >/dev/null 2>&1
+sleep 1
+TELL_KEPT="$(tell_eval "document.querySelector('.tell-card [data-field=calories]').value + '|' + document.querySelector('.tell-estimate').textContent")"
+playwright-cli click "#tell-save" >/dev/null 2>&1
+sleep 2
+TELL_KEPT="$TELL_KEPT|$(tell_eval "document.querySelector('#meal-list .entry-calories').textContent + '|' + document.querySelector('#meal-list .entry-description').textContent")"
+[ "$TELL_KEPT" = "420|The calories are from your saved meal.|420.0 kcal|Breakfast" ] && step_ok "one sentence logs a saved meal" || step_fail "one sentence logs a saved meal (got '$TELL_KEPT')"
+
 playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 tell_route --status=503 --body='{"detail":"not available"}'
 open_log tell

@@ -2116,9 +2116,9 @@ async def test_today_is_only_the_plant(client):
     # Each save closes the steps and goes back to the plant, only after the server accepts it.
     for save in ("addEntry", "addExercise", "addMeal"):
         assert "return saveLog(" in _js_fn_body(body, save), save
-    for save in ("saveLog", "submitMood", "logHabit"):
+    for save, send in (("saveLog", "postJson"), ("submitMood", "fetchJson"), ("logHabit", "fetchJson")):
         fn = _js_fn_body(body, save)
-        assert fn.index("await fetchJson(") < fn.index("closeLog()"), save
+        assert fn.index(f"await {send}(") < fn.index("closeLog()"), save
     assert 'switchTab("today")' in _js_fn_body(body, "closeLog")
 
 

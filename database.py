@@ -13,6 +13,7 @@ from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
 from constants import (
     DEFAULT_SETTINGS,
     HABIT_TYPES,
+    SAVED_MEALS_MAX,
     WALK_QUEST_ACTIVE_DAYS,
     get_logger,
 )
@@ -36,6 +37,7 @@ from models import (
     Quest,
     QuestDetectionFacts,
     ResetToken,
+    SavedMeal,
     Session,
     User,
     WeeklySnapshot,
@@ -92,6 +94,17 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         calories REAL NOT NULL,
         description TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    """,
+    # Meals that a user repeats. ``name_key`` is saved_meals.meal_key(name).
+    """
+    CREATE TABLE IF NOT EXISTS saved_meals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL,
+        calories REAL NOT NULL,
+        UNIQUE (user_id, name_key)
     );
     """,
     # Mood and habit logging (r1-quests-xp S3a): multiple entries per user
@@ -721,6 +734,48 @@ class Database:
         if row is None:
             return None
         return _meal_from_row(row)
+
+    # ---- saved meals ----
+
+    def list_saved_meals(self, user_id: int) -> list[SavedMeal]:
+        with self._tx() as conn:
+            rows = conn.execute(
+                "SELECT id, name, calories FROM saved_meals"
+                " WHERE user_id = ? ORDER BY name_key",
+                (user_id,),
+            ).fetchall()
+        return [_saved_meal_from_row(row) for row in rows]
+
+    def save_meal(
+        self, user_id: int, name: str, name_key: str, calories: float
+    ) -> Optional[SavedMeal]:
+        """Add a saved meal, or give the one with this key the new name and
+        calories. None means that the user has no room for another one."""
+        with self._tx() as conn:
+            others = conn.execute(
+                "SELECT COUNT(*) FROM saved_meals WHERE user_id = ? AND name_key != ?",
+                (user_id, name_key),
+            ).fetchone()[0]
+            if others >= SAVED_MEALS_MAX:
+                return None
+            row = conn.execute(
+                "INSERT INTO saved_meals (user_id, name, name_key, calories)"
+                " VALUES (?, ?, ?, ?)"
+                " ON CONFLICT (user_id, name_key)"
+                " DO UPDATE SET name = excluded.name, calories = excluded.calories"
+                " RETURNING id, name, calories",
+                (user_id, name, name_key, calories),
+            ).fetchone()
+        return _saved_meal_from_row(row)
+
+    def delete_saved_meal(self, user_id: int, meal_id: int) -> bool:
+        # Ownership check inside the DELETE: a cross-user id deletes nothing.
+        with self._tx() as conn:
+            cursor = conn.execute(
+                "DELETE FROM saved_meals WHERE id = ? AND user_id = ?",
+                (meal_id, user_id),
+            )
+            return cursor.rowcount > 0
 
     # ---- mood entries (r1-quests-xp S3a) ----
 
@@ -2256,6 +2311,10 @@ def _meal_from_row(row: sqlite3.Row) -> MealEntry:
         description=row["description"],
         created_at=row["created_at"],
     )
+
+
+def _saved_meal_from_row(row: sqlite3.Row) -> SavedMeal:
+    return SavedMeal(id=row["id"], name=row["name"], calories=row["calories"])
 
 
 def _mood_from_row(row: sqlite3.Row) -> MoodEntry:

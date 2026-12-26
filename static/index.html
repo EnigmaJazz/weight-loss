@@ -379,6 +379,12 @@
             <h2>Meal history</h2>
             <ul class="entry-list" id="meal-list"></ul>
           </section>
+
+          <section class="card">
+            <h2>Saved meals</h2>
+            <p class="hint">Say “had breakfast” to the fox, or press the meal when you add one. To change the calories, save the same name again.</p>
+            <ul class="entry-list" id="saved-meal-list"></ul>
+          </section>
           </div>
           <div class="view" id="view-steps" data-title="Steps" hidden>
           <!-- imported health data (R4): app.js shows each card once it has data. -->
@@ -1207,6 +1213,7 @@
     <section class="log-kind" id="log-meal" hidden>
       <form id="meal-form" autocomplete="off">
         <div class="log-step" data-ask="About how many calories?">
+          <div class="log-chips" id="saved-meal-picks" role="group" aria-label="Saved meals" hidden></div>
           <div class="log-number">
             <input type="number" id="meal-calories" aria-label="Calories" min="1" step="any" inputmode="numeric" required>
             <span aria-hidden="true">calories</span>
@@ -1216,6 +1223,9 @@
               </div>
               <div class="log-chips"><button type="button" class="secondary" data-set="meal-calories" data-value="300" aria-label="300 calories">300</button><button type="button" class="secondary" data-set="meal-calories" data-value="500" aria-label="500 calories">500</button><button type="button" class="secondary" data-set="meal-calories" data-value="700" aria-label="700 calories">700</button><button type="button" class="secondary" data-set="meal-calories" data-value="900" aria-label="900 calories">900</button></div>
           </div>
+          <label for="meal-name">Food (optional)</label>
+          <input type="text" id="meal-name" maxlength="60" autocomplete="off">
+          <label class="radio-option"><input type="checkbox" id="meal-keep"> Keep as a saved meal</label>
             <details class="log-when">
               <summary>When: today</summary>
               <label for="meal-date">Date</label>

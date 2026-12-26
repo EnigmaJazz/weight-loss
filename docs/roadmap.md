@@ -30,7 +30,7 @@ Done. The art pass shipped in PRs #69–#76. The plant mapping gate, the island 
 - [x] Quest-row "Check in" button that moves to the quick check-in card
 - [x] Check-in history card on Journey (newest 10 moods and habits)
 - [x] Browser theme-color follows the accent
-- [ ] Per-accent favicon and manifest: static files, so this needs per-user routes (owner decision)
+- Per-accent favicon and manifest: dropped (owner decision, 2026-12-26)
 
 ## R3 rules-based personalisation (shipped)
 
@@ -89,6 +89,8 @@ Plan and decisions: `docs/plans/2026-12-25-001-feat-r5-natural-language-logging-
 - [x] Decisions D1–D4: all recommendations approved (2026-12-25)
 - [x] Slice 1, server: text to proposed entries with the local model
 - [x] Slice 2, screen: "Tell the fox", check the entries, save
+- [x] Check on the real model: 27 of 30 sentences right, which meets the target (2026-12-26)
+- [ ] Calories: saved meals, recipe photos and plate photos (`docs/plans/2026-12-26-001-feat-meal-calories-plan.md`, saved meals built; the photos are open)
 - [ ] Weekly AI summaries: a separate plan after two weeks of use
 
 ## Future releases (not yet planned)

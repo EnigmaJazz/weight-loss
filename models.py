@@ -68,6 +68,15 @@ class MealEntry:
 
 
 @dataclass
+class SavedMeal:
+    """A meal that the user repeats, with the calories that the user set."""
+
+    id: int
+    name: str
+    calories: float
+
+
+@dataclass
 class MoodEntry:
     """One logged mood check-in row; multiple rows per user per date are
     allowed. ``mood`` is an integer from 1 through 5 and ``note`` an optional
@@ -482,6 +491,7 @@ class ProposedEntry:
     calories: Optional[float] = None
     calories_estimated: bool = False
     description: Optional[str] = None
+    saved_meal: Optional[str] = None  # the saved meal that gave the calories
     weight_kg: Optional[float] = None
     mood: Optional[int] = None
     habit_type: Optional[str] = None

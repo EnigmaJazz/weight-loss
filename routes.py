@@ -43,6 +43,7 @@ from constants import (
     IMPORT_MAX_BODY_BYTES,
     INVITE_CODE,
     MEAL_DESCRIPTION_MAX,
+    NL_MAX_KCAL,
     NL_MAX_TEXT,
     NL_TIMEOUT_S,
     NOTIFICATION_TYPES,
@@ -54,6 +55,8 @@ from constants import (
     REST_DAYS_PER_SPAN,
     REST_MAX_DAYS_AHEAD,
     REST_SPAN_DAYS,
+    SAVED_MEAL_NAME_MAX,
+    SAVED_MEALS_MAX,
     SESSION_COOKIE_NAME,
     SESSION_COOKIE_PATH,
     SESSION_COOKIE_SAMESITE,
@@ -92,6 +95,7 @@ import quests
 import recommend
 import records
 import rest
+import saved_meals
 import xp
 from rewards import (
     compute_baseline,
@@ -416,6 +420,20 @@ class MealIn(BaseModel):
                 f"description must be at most {MEAL_DESCRIPTION_MAX} characters"
             )
         return value or None
+
+
+class SavedMealIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(max_length=SAVED_MEAL_NAME_MAX)
+    calories: float = Field(gt=0, le=NL_MAX_KCAL)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        if not saved_meals.meal_key(value):
+            raise ValueError("the name needs a letter or a number")
+        return value
 
 
 class ParseIn(BaseModel):
@@ -1358,6 +1376,45 @@ async def delete_meal(
     return {"deleted": True}
 
 
+# ---- saved meals --------------------------------------------------------------
+
+
+@router.get("/api/saved-meals")
+async def get_saved_meals(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    meals = await run_db(db.list_saved_meals, user.id)
+    return {"meals": [asdict(meal) for meal in meals]}
+
+
+@router.post("/api/saved-meals", status_code=201)
+async def add_saved_meal(
+    payload: SavedMealIn,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Save a meal. A meal with the same name gets the new calories."""
+    key = saved_meals.meal_key(payload.name)
+    meal = await run_db(db.save_meal, user.id, payload.name, key, payload.calories)
+    if meal is None:
+        raise HTTPException(
+            status_code=409, detail=f"you can save at most {SAVED_MEALS_MAX} meals"
+        )
+    return asdict(meal)
+
+
+@router.delete("/api/saved-meals/{meal_id}")
+async def delete_saved_meal(
+    meal_id: int,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, bool]:
+    # Ownership is enforced in the DELETE, as for logged meals.
+    if not await run_db(db.delete_saved_meal, user.id, meal_id):
+        raise HTTPException(status_code=404, detail="saved meal not found")
+    return {"deleted": True}
+
+
 # ---- natural-language logging (R5) ------------------------------------------
 
 
@@ -1371,13 +1428,20 @@ async def get_parse_state(
 
 @router.post("/api/log/parse")
 async def parse_log(
-    payload: ParseIn, request: Request, user: User = Depends(require_user)
+    payload: ParseIn,
+    request: Request,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
 ) -> dict[str, Any]:
     """Propose entries for one sentence. This stores nothing, and the sentence
     must never reach the log."""
     state = request.app.state
     if not state.ai_url:
         raise HTTPException(status_code=503, detail="not available")
+    saved = await run_db(db.list_saved_meals, user.id)
+    match = saved_meals.whole_text_match(payload.text, saved, date.today())
+    if match:
+        return {"entries": [asdict(match)]}
     _refuse_wait(state.parse_limit.take(user.id, time.monotonic()))
     try:
         # One request at a time: other programs share the model. The time limit
@@ -1391,6 +1455,7 @@ async def parse_log(
         reason = str(exc) if isinstance(exc, ai_client.ModelError) else type(exc).__name__
         logger.warning("the language model gave no entries: %s", reason)
         raise HTTPException(status_code=503, detail="not available") from exc
+    entries = saved_meals.use_saved_meals(entries, saved)
     return {"entries": [asdict(entry) for entry in entries]}
 
 

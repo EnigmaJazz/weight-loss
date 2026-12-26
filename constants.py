@@ -498,6 +498,8 @@ NL_HABIT_WORDS: dict[str, str] = {
     "sleep_routine": r"sleep|slept|\bbed",
 }
 MEAL_DESCRIPTION_MAX = NL_MAX_TEXT
+SAVED_MEAL_NAME_MAX = 60
+SAVED_MEALS_MAX = 50  # per user
 
 # ---- email password reset (password-reset) ----
 
