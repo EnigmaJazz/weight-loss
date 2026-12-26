@@ -62,7 +62,8 @@ Requirements and phone setup: `docs/brainstorms/2026-12-25-r4-health-import-requ
 - [x] Steps and sleep charts on Journey
 - [x] "Walk 5,000 steps" quest that completes from phone data
 - [x] Android phone and Pixel Watch connected and checked with real data (2026-12-25)
-- [ ] iPhone connected and checked with real data (owner decision: paid app or free Shortcut)
+- [x] The server reads the format of the Life Dashboard iPhone app (owner decision: this app, with Sleep Cycle for sleep)
+- [ ] iPhone connected and checked with real data
 - [x] Personal records and active days per week on Journey; no sleep or weight record, no XP
 
 ## Interface redesign (done)

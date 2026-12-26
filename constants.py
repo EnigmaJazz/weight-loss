@@ -351,7 +351,8 @@ WALK_QUEST_STEPS = 5000
 WALK_QUEST_ACTIVE_DAYS = 7
 
 # Health Connect ExerciseSessionRecord.EXERCISE_TYPE_* codes, which the export
-# app sends as text. A code without an entry becomes "other".
+# app sends as text, and the HealthKit names that the iPhone app sends. A type
+# without an entry becomes "other".
 IMPORT_EXERCISE_TYPES: dict[str, str] = {
     "8": "cycling",  # biking
     "9": "cycling",  # stationary bike
@@ -363,9 +364,21 @@ IMPORT_EXERCISE_TYPES: dict[str, str] = {
     "74": "swim",  # pool
     "79": "walk",
     "81": "gym",  # weightlifting
+    "walking": "walk",
+    "hiking": "walk",
+    "running": "run",
+    "traditional_strength_training": "gym",
+    "functional_strength_training": "gym",
+    "core_training": "gym",
+    "cycling": "cycling",
+    "swimming": "swim",
 }
 # SleepSessionRecord.STAGE_TYPE_*: awake, out of bed, awake in bed.
 IMPORT_SLEEP_AWAKE_STAGES: tuple[str, ...] = ("1", "3", "7")
+# The stage names of the iPhone app that are not sleep. "in_bed" is the time
+# around the other stages, so it overlaps them.
+IMPORT_SLEEP_AWAKE_NAMES: tuple[str, ...] = ("awake", "awake_in_bed", "out_of_bed")
+IMPORT_SLEEP_IN_BED = "in_bed"
 
 # ---- achievements (r2-achievements) ----
 
