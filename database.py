@@ -1125,6 +1125,23 @@ class Database:
             )
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
 
+    def change_user_password(
+        self, user_id: int, password_hash: str, salt: str, keep_session: str
+    ) -> None:
+        """Atomic password change: update the scrypt hash/salt, drop every open
+        reset token, and revoke every session except ``keep_session`` (the
+        token hash of the device that made the change)."""
+        with self._tx() as conn:
+            conn.execute(
+                "UPDATE users SET password_hash = ?, salt = ? WHERE id = ?",
+                (password_hash, salt, user_id),
+            )
+            conn.execute("DELETE FROM reset_tokens WHERE user_id = ?", (user_id,))
+            conn.execute(
+                "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+                (user_id, keep_session),
+            )
+
     # ---- settings ----
 
     def get_settings(self, user_id: int) -> AppSettings:

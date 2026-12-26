@@ -220,6 +220,7 @@ function setSignedInFrame(signedIn) {
 }
 
 function showAuthScreen() {
+  $("password-form").reset();
   authScreen.hidden = false;
   onboardingScreen.hidden = true;
   trackerEl.hidden = true;
@@ -3589,6 +3590,7 @@ function setRadio(name, value) {
 
 function renderSettings(s, me) {
   $("account-email").value = me?.email ?? "";
+  $("password-username").defaultValue = me?.username ?? "";
   $("target-weight").value = s.target_weight ?? "";
   $("height-cm").value = s.height_cm ?? "";
   $("tip-time").value = s.tip_time ?? "";
@@ -3676,6 +3678,32 @@ async function saveAccount(ev) {
     await loadData();
   } catch (err) {
     toast(`Save failed: ${err.message}`);
+  }
+}
+
+async function changePassword(ev) {
+  ev.preventDefault();
+  const form = ev.target;
+  const password = $("password-new").value;
+  const problem = validatePassword(password) ?? (password === $("password-confirm").value ? null : "Passwords do not match");
+  if (problem) {
+    toast(problem);
+    return;
+  }
+  const button = form.querySelector("button");
+  button.disabled = true;
+  try {
+    await fetchJson("/api/auth/password", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: $("password-current").value, new_password: password }),
+    });
+    form.reset();
+    toast("Password changed");
+  } catch (err) {
+    toast(`Password not changed: ${err.message.replace(/^\d+: /, "")}`);
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -4089,6 +4117,7 @@ async function init() {
   $("exercise-form").addEventListener("submit", addExercise);
   $("meal-form").addEventListener("submit", addMeal);
   $("account-form").addEventListener("submit", saveAccount);
+  $("password-form").addEventListener("submit", changePassword);
   $("goal-form").addEventListener("submit", saveGoal);
   $("goals-lifestyle-settings-form").addEventListener("submit", saveGoalsLifestyle);
   $("reminders-form").addEventListener("submit", saveReminders);

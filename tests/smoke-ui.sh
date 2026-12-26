@@ -1494,6 +1494,14 @@ playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 echo "-- logout"
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
 playwright-cli click "[data-view=account]" >/dev/null 2>&1
+change_password() { # current, new, confirm -> the last toast
+  playwright-cli fill "#password-current" "$1" >/dev/null 2>&1; playwright-cli fill "#password-new" "$2" >/dev/null 2>&1; playwright-cli fill "#password-confirm" "$3" >/dev/null 2>&1
+  playwright-cli click "#password-form button" >/dev/null 2>&1; sleep 1
+  playwright-cli --raw eval "[...document.querySelectorAll('.toast')].at(-1)?.textContent" 2>&1 | tr -d '"'
+}
+CHANGED="$(change_password "$TEST_PASSWORD" "${TEST_PASSWORD}4" "${TEST_PASSWORD}5")|$(change_password wrong-one "${TEST_PASSWORD}4" "${TEST_PASSWORD}4")|$(change_password "$TEST_PASSWORD" "${TEST_PASSWORD}4" "${TEST_PASSWORD}4")"
+CHANGED="$CHANGED|$(playwright-cli --raw eval "[...document.querySelectorAll('#password-form [type=password]')].every(f => f.value === '')" 2>&1 | tr -d '"')"
+[ "$CHANGED" = "Passwords do not match|Password not changed: the current password is wrong|Password changed|true" ] && step_ok "Account changes the password after a check of the current one" || step_fail "Account changes the password after a check of the current one (got '$CHANGED')"
 playwright-cli click "#logout-btn" >/dev/null 2>&1
 sleep 1
 

@@ -34,9 +34,9 @@
 
   /** Returns an error message string, or null when the password is valid.
    * Password is NOT trimmed: trailing spaces count as characters, exactly
-   * like the backend's `len(value) < 8` check. */
+   * like the backend's `len(value) < 8` check. An emoji is one character. */
   function validatePassword(value) {
-    if (String(value ?? "").length < PASSWORD_MIN) {
+    if ([...String(value ?? "")].length < PASSWORD_MIN) {
       return `Password must be at least ${PASSWORD_MIN} characters`;
     }
     return null;
