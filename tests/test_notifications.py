@@ -8,11 +8,16 @@ from typing import Any, Iterable
 import pytest
 import requests
 
-from constants import DAILY_NOTIFICATION_TYPES, NOTIFICATION_TYPES, WEEKLY_NOTIFICATION_TYPES
+from constants import (
+    DAILY_NOTIFICATION_TYPES, MOVE_QUEST_KEYS, NOTIFICATION_TYPES, QUEST_MESSAGE_DAYS,
+    QUEST_POOL, WEEKLY_NOTIFICATION_TYPES,
+)
 import notifications as notifications_module
 from database import Database
-from messages import CELEBRATION_MESSAGES, NOTIFICATION_MESSAGES
-from models import PushResult, PushSubscription
+from messages import (
+    CELEBRATION_MESSAGES, LAST_QUEST_MESSAGES, NOTIFICATION_MESSAGES, OPEN_QUESTS_MESSAGES,
+)
+from models import NotificationDay, PushResult, PushSubscription, Quest, QuestDetectionFacts
 from notifications import _vapid_from_payload, load_or_generate_vapid
 from py_vapid import Vapid
 from pywebpush import WebPushException
@@ -147,6 +152,73 @@ def test_users_get_different_messages_on_the_same_day():
         [notifications_module.message_for_day("tip", user, day) for day in days] for user in (1, 2)
     )
     assert first != second
+
+
+# ---- messages that fit the day ----
+
+QUEST_DAY = date.fromordinal(date(2026, 12, 27).toordinal() // QUEST_MESSAGE_DAYS * QUEST_MESSAGE_DAYS)
+OTHER_DAY = QUEST_DAY + timedelta(days=1)
+
+
+def _day(
+    day: date = OTHER_DAY, keys: tuple[str, ...] = (), rests: bool = False, **facts: Any
+) -> NotificationDay:
+    open_quests = [
+        Quest(n, day.isoformat(), key, domain, title, text, xp, "open", size, "manual", "")
+        for n, (key, domain, title, text, xp, size) in enumerate(QUEST_POOL)
+        if key in keys
+    ]
+    return NotificationDay(day, QuestDetectionFacts(day.isoformat(), **facts), rests, open_quests)
+
+
+@pytest.mark.parametrize(
+    ("notif_type", "today", "sent"),
+    [
+        ("exercise", _day(), True),
+        ("exercise", _day(exercise_min=5), False),
+        ("exercise", _day(rests=True), False),
+        ("exercise", _day(has_weight=True), True),
+        ("reminder", _day(), True),
+        ("reminder", _day(has_weight=True), False),
+        ("reminder", _day(rests=True), True),
+        ("tip", _day(rests=True, has_weight=True, exercise_min=30), True),
+    ],
+)
+def test_no_message_asks_for_something_that_is_done(notif_type, today, sent):
+    message = notifications_module.choose_message(notif_type, 1, today)
+    assert (message is not None) is sent
+
+
+def test_every_third_day_a_message_names_an_open_quest():
+    keys = ("log_meal", "exercise_10", "mood_checkin")
+    choose = notifications_module.choose_message
+    for start in range(10):  # every text and every quest has its turn
+        day = QUEST_DAY + timedelta(days=start * QUEST_MESSAGE_DAYS)
+        for kind in DAILY_NOTIFICATION_TYPES:
+            message = choose(kind, 1, _day(day, keys))
+            assert message is not None
+            title, body = message
+            assert "{" not in title + body
+            titles = [text for key, _, text, *_ in QUEST_POOL if key in keys]
+            assert any(text in body for text in titles)
+            assert kind == "tip" or "Move for 10 minutes" in body
+        last = choose("tip", 1, _day(day, ("log_meal",)))
+        assert last is not None and "Log a meal" in last[1]
+    usual = notifications_module.message_for_day
+    assert choose("tip", 1, _day(OTHER_DAY, keys)) == usual("tip", 1, OTHER_DAY)
+    assert choose("tip", 1, _day(QUEST_DAY)) == usual("tip", 1, QUEST_DAY)
+    assert choose("tip", 1, _day(QUEST_DAY, keys, rests=True)) == usual("tip", 1, QUEST_DAY)
+    assert choose("exercise", 1, _day(QUEST_DAY, ("log_meal",))) == usual("exercise", 1, QUEST_DAY)
+    assert choose("reminder", 1, _day(QUEST_DAY, keys)) == usual("reminder", 1, QUEST_DAY)
+
+
+def test_quest_messages_leave_no_usual_message_out():
+    for kind in DAILY_NOTIFICATION_TYPES:
+        assert len(NOTIFICATION_MESSAGES[kind]) % QUEST_MESSAGE_DAYS
+    assert set(MOVE_QUEST_KEYS) <= {quest[0] for quest in QUEST_POOL}
+    for title, body in (*LAST_QUEST_MESSAGES, *OPEN_QUESTS_MESSAGES):
+        assert "{quest}" in body
+        assert len(title) <= 40 and len(body) <= 80
 
 
 def test_pick_message_returns_pool_member():

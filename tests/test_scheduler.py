@@ -1,6 +1,6 @@
 """Tests for the scheduler's daily due-check + dedupe logic."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 
@@ -9,7 +9,8 @@ from messages import NOTIFICATION_MESSAGES
 import notifications as notifications_module
 from main import create_app, init_app_state
 from models import PushResult
-from scheduler import run_due_checks
+import quests
+from scheduler import _read_day, run_due_checks
 from tests.conftest import auth_user_id
 
 # Allowed titles come from the message pools so scheduler tests stay green as
@@ -486,3 +487,53 @@ async def test_expired_subscriptions_are_deleted_and_do_not_use_up_the_day(tmp_p
     assert await run_due_checks(app.state, now) == 1
     assert [s.endpoint for s in db.list_subscriptions(user.id)] == ["https://push.example.com/live"]
     assert await run_due_checks(app.state, now) == 0
+
+
+@pytest.mark.asyncio
+async def test_a_done_thing_sends_nothing_that_day(tmp_path, monkeypatch):
+    sent = []
+
+    async def fake_send_to_all(subscriptions, title, body, vapid, notif_type="test"):
+        sent.append((notif_type, body))
+        return PushResult(sent=1)
+
+    monkeypatch.setattr(notifications_module, "send_to_all", fake_send_to_all)
+
+    db_path = str(tmp_path / "sched.db")
+    vapid_path = str(tmp_path / "vapid_keys.json")
+    app = create_app(db_path=db_path, vapid_path=vapid_path, start_scheduler=False)
+    init_app_state(app, db_path=db_path, vapid_path=vapid_path)
+    db = app.state.db
+    user, other = _make_user(db, "tester"), _make_user(db, "other")
+    for owner in (user, other):
+        db.update_settings(owner.id, {"tip_time": "", "reminder_time": "", "exercise_time": "17:00"})
+        db.add_subscription(owner.id, f"https://push.example.com/{owner.username}", "p", "a")
+    entry = db.insert_exercise(user.id, "2026-08-03", "walk", 10)
+
+    now = datetime(2026, 8, 3, 18, 0)
+    assert await run_due_checks(app.state, now) == 1  # only the other user
+    assert [kind for kind, _ in sent] == ["exercise"]
+
+    db.delete_exercise(user.id, entry.id)
+    assert await run_due_checks(app.state, now) == 0  # no late message
+
+
+@pytest.mark.asyncio
+async def test_a_quest_that_the_log_proves_is_not_open(tmp_path, monkeypatch):
+    db_path = str(tmp_path / "sched.db")
+    vapid_path = str(tmp_path / "vapid_keys.json")
+    app = create_app(db_path=db_path, vapid_path=vapid_path, start_scheduler=False)
+    init_app_state(app, db_path=db_path, vapid_path=vapid_path)
+    db = app.state.db
+    user = _make_user(db, "tester")
+    day = date(2026, 8, 3)
+    drafts = quests.generate_quests(user.id, day, db.get_settings(user.id))
+    db.insert_quests(user.id, day.isoformat(), drafts)
+    before = await _read_day(db, user.id, day)
+    assert len(before.open_quests) == len(drafts) and not before.rests
+
+    db.insert_mood_entry(user.id, day.isoformat(), 4, None)
+    db.add_rest_day(user.id, day)
+    after = await _read_day(db, user.id, day)
+    assert "mood_checkin" not in {quest.quest_key for quest in after.open_quests}
+    assert len(after.open_quests) == len(drafts) - 1 and after.rests

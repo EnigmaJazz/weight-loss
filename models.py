@@ -1,6 +1,7 @@
 """Dataclasses for the weight-loss tracker's structured state."""
 
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Optional
 
 
@@ -235,6 +236,16 @@ class QuestDetectionFacts:
     has_habit: bool = False
     has_any_entry: bool = False
     steps: int = 0
+
+
+@dataclass
+class NotificationDay:
+    """What the scheduler knows about one user's day when it picks a message."""
+
+    day: date
+    facts: QuestDetectionFacts
+    rests: bool = False
+    open_quests: list[Quest] = field(default_factory=list)
 
 
 @dataclass

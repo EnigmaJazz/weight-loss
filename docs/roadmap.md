@@ -92,7 +92,7 @@ Plan and decisions: `docs/plans/2026-12-25-001-feat-r5-natural-language-logging-
 - [x] Check on the real model: 27 of 30 sentences right, which meets the target (2026-12-26)
 - [x] Calories: saved meals, recipe photos and plate photos (`docs/plans/2026-12-26-001-feat-meal-calories-plan.md`)
 - [x] Dictation: a Speak button in "Tell the fox"
-- [x] Notifications: a large set of messages, and no repeat before all are shown
+- [x] Notifications: a large set of messages, and no repeat before all are shown. They fit the day: nothing asks for a thing that is done, and some name an open quest
 - [ ] Weekly AI summaries: a separate plan after two weeks of use
 
 ## Future releases (not yet planned)

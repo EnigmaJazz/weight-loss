@@ -86,6 +86,11 @@ WEEKLY_NOTIFICATION_TYPES: tuple[str, ...] = ("reminder",)
 
 NOTIFICATION_TYPES: tuple[str, ...] = ("tip", "reminder", "exercise")
 
+# A daily notification names an open quest once in this number of days. The
+# exercise notification names only the quests that need movement.
+QUEST_MESSAGE_DAYS = 3
+MOVE_QUEST_KEYS: tuple[str, ...] = ("exercise_10", "walk_5000")
+
 # Exercise-type allowlist: drives both server validation (routes.py) and the
 # SPA's <select> (kept in sync by the drift-guard test). Mirrors the
 # NOTIFICATION_TYPES allowlist pattern.
