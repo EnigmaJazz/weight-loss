@@ -14,7 +14,13 @@ from datetime import date, timedelta
 
 import momentum
 from database import Database
-from models import MomentumDayFacts, MomentumState
+from models import (
+    AchievementFacts,
+    AchievementQuestFact,
+    DailyPlant,
+    MomentumDayFacts,
+    MomentumState,
+)
 from tests.conftest import make_user
 import quests
 
@@ -302,3 +308,36 @@ class TestMomentumFactsPersistence:
             assert state.window_days == 21
         finally:
             db.close()
+
+
+class TestDailyPlants:
+    @staticmethod
+    def _history(days: list[tuple[int, int]]) -> AchievementFacts:
+        """Facts for (day offset, done quests of 3)."""
+        dates = [(TODAY + timedelta(days=offset), done) for offset, done in days]
+        return AchievementFacts(
+            done_quests=[
+                AchievementQuestFact(day.isoformat(), "log_meal", "nutrition")
+                for day, done in dates
+                for _ in range(done)
+            ],
+            momentum_days=[_facts(day, assigned=3, done=done) for day, done in dates],
+        )
+
+    def test_only_great_days_give_a_plant(self) -> None:
+        plants = momentum.daily_plants(self._history([(0, 3), (1, 2), (2, 3)]), 7)
+        assert plants == [
+            DailyPlant(TODAY.isoformat(), 0, ["nutrition"] * 3),
+            DailyPlant((TODAY + timedelta(days=2)).isoformat(), 1, ["nutrition"] * 3),
+        ]
+
+    def test_a_new_plant_takes_the_spot_of_the_oldest_and_moves_no_other(self) -> None:
+        history = [(offset, 3) for offset in range(9)]
+        before = {p.date: p.spot for p in momentum.daily_plants(self._history(history[:-1]), 7)}
+        after = {p.date: p.spot for p in momentum.daily_plants(self._history(history), 7)}
+        assert len(after) == 7 and sorted(after.values()) == list(range(7))
+        kept = before.keys() & after.keys()
+        assert len(kept) == 6 and all(before[day] == after[day] for day in kept)
+
+    def test_no_history_gives_no_plants(self) -> None:
+        assert momentum.daily_plants(self._history([]), 7) == []

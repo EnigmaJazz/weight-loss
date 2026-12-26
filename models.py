@@ -245,6 +245,16 @@ class MomentumDayFacts:
 
 
 @dataclass
+class DailyPlant:
+    """The plant of one Great Day for the island: the domain of each finished
+    quest and a fixed ``spot``, which the plant keeps until a new one takes it."""
+
+    date: str
+    spot: int
+    domains: list[str]
+
+
+@dataclass
 class MomentumState:
     """Derived 21-day momentum state for one user (never persisted), mirroring
     the derived-not-persisted pattern of StreakState/RewardState."""

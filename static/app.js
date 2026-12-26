@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
 const {
   normalizeUsername,
   validateUsername,
@@ -78,11 +78,11 @@ async function flushCelebrationQueue() {
   try {
     while (celebrationQueue.length) {
       celebrationQueue = enqueueCelebrations(celebrationQueue);
-      if (celebrationQueue.length && !fillsScreen(celebrationQueue[0])) releaseChest();
+      if (celebrationQueue.length && !fillsScreen(celebrationQueue[0])) openFreshBuds();
       await showCelebration(celebrationQueue.shift());
     }
   } finally {
-    releaseChest();
+    openFreshBuds();
     celebrationProcessing = false;
   }
 }
@@ -232,7 +232,7 @@ function showAuthScreen() {
  * between two accounts. */
 function forgetProgress() {
   celebrationQueue = [];
-  chestWaits = false;
+  freshBuds.clear();
   prevEarned = prevWorldStage = prevLevel = pendingLevelUp = null;
   prevQuestStatus = prevAchievementKeys = prevCollectibleKeys = null;
 }
@@ -1830,7 +1830,7 @@ async function loadQuestsAndXp() {
  * (spec 'Journey Data Loading'). Weekly joins the same allSettled batch so it
  * refreshes after every relevant UI reload (r2-completion S3). */
 async function loadJourneyCards(questsPayload, xpPayload) {
-  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes] = await Promise.allSettled([
+  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes, gardenRes] = await Promise.allSettled([
     fetchJson("/api/momentum"),
     fetchJson("/api/achievements"),
     fetchJson("/api/weekly"),
@@ -1838,6 +1838,7 @@ async function loadJourneyCards(questsPayload, xpPayload) {
     fetchJson("/api/mood"),
     fetchJson("/api/habits"),
     fetchJson("/api/records"),
+    fetchJson("/api/garden"),
   ]);
   renderJourneyXp(xpPayload);
   renderQuestHistory(questsPayload);
@@ -1856,6 +1857,7 @@ async function loadJourneyCards(questsPayload, xpPayload) {
   renderCollectibles(collRes);
   renderCheckinHistory(moodRes, habitRes);
   renderRecords(recordsRes);
+  renderGarden(gardenRes);
   journeyData = {
     xp: xpPayload,
     records: recordsRes.value,
@@ -2554,8 +2556,8 @@ function renderQuests(data) {
   }
   const reward = questReward(prevQuestStatus, data.quests);
   if (reward) enqueueCelebrationEvents([reward]);
-  if (reward?.greatDay) chestWaits = true;
-  renderPath(data.quests);
+  if (reward) for (const { questId } of questStatusChanged(prevQuestStatus, data.quests)) freshBuds.add(questId);
+  renderPlant(data.quests);
   prevQuestStatus = data.quests.map((q) => ({ id: q.id, status: q.status }));
 }
 
@@ -3031,106 +3033,115 @@ async function onLogClosed() {
   }
 }
 
-/* ---- quest path --------------------------------------------------------- */
+/* ---- today's plant ------------------------------------------------------ */
 
-/* Centre of each stop on the 400 x 620 map, from the bottom up, then the chest.
- * The server assigns three quests a day. */
-const PATH_STOPS = [[128, 492], [268, 400], [136, 305]];
-const PATH_CHEST = [262, 216];
+/* Centre of each bud on the 400 x 620 map. The three quests have no order, so
+ * no bud is marked as the next one. The server assigns three quests a day. */
+const BUD_SPOTS = [[108, 372], [200, 300], [292, 372]];
 const SVG_NS = "http://www.w3.org/2000/svg";
 let selectedQuestId = null;
 
-let pathQuests = [];
-// True from the last quest of the day until its full-screen rewards are
-// closed, so that the user sees the lid lift.
-let chestWaits = false;
+let plantQuests = [];
+// The finished quests whose full-screen reward is still open. Their buds wait,
+// so that the user sees them open.
+const freshBuds = new Set();
 
-function drawChest() {
-  const chest = $("path-chest");
-  chest.dataset.state = pathState(pathQuests).chestOpen && !chestWaits ? "open" : "locked";
-  chest.setAttribute("aria-label", `Great Day chest, ${chest.dataset.state}`);
+function drawPlantState() {
+  const state = plantState(plantQuests);
+  const done = plantQuests.filter((q) => q.status === "done").length;
+  $("plant-root").dataset.state = state.inBloom && !freshBuds.size ? "bloom" : "growing";
+  $("plant-root").setAttribute("aria-label", `Today's plant, ${done} of ${plantQuests.length} buds in bloom`);
+  $("garden-fox").dataset.pose = state.pose;
+  $("garden-say").textContent = state.say;
 }
 
-function releaseChest() {
-  chestWaits = false;
-  drawChest();
+function openFreshBuds() {
+  freshBuds.clear();
+  for (const bud of document.querySelectorAll("#plant-buds [data-fresh]")) delete bud.dataset.fresh;
+  drawPlantState();
 }
 
-function renderPath(quests) {
-  pathQuests = quests;
-  const state = pathState(quests);
-  const focused = document.activeElement?.closest?.("#path-stops .path-stop")?.dataset.stop;
-  $("path-stops").replaceChildren(...quests.map((q, i) => buildPathStop(q, PATH_STOPS[i], i === state.next)));
-  drawChest();
-  const [x, y] = state.next === null ? PATH_CHEST : PATH_STOPS[state.next];
-  const foxIsLeft = x > 200;
-  $("path-fox").style.transform = `translate(${x + (foxIsLeft ? -84 : 42)}px, ${y - 60}px)`;
-  // The fox points at the next quest.
-  $("path-fox").dataset.pose = state.pose === "point" ? (foxIsLeft ? "right" : "left") : state.pose;
-  $("path-say").textContent = state.say;
-  if (focused) pathStop(focused)?.focus({ preventScroll: true });
+function renderPlant(quests) {
+  plantQuests = quests;
+  const focused = document.activeElement?.closest?.("#plant-buds .garden-tap")?.dataset.bud;
+  $("plant-buds").replaceChildren(...quests.map((q, i) => buildBud(q, BUD_SPOTS[i])));
+  drawPlantState();
+  if (focused) budOf(focused)?.focus({ preventScroll: true });
   selectQuest(selectedQuestId);
 }
 
-const pathStop = (id) => document.querySelector(`.path-stop[data-stop="${id}"]`);
-
-/* A stop is the quest's domain badge, drawn large: gold when done, grey when skipped. */
-function buildPathStop(quest, [x, y], isNext) {
-  const stop = document.createElementNS(SVG_NS, "g");
-  stop.setAttribute("class", "path-stop");
-  stop.setAttribute("transform", `translate(${x} ${y})`);
-  stop.setAttribute("role", "button");
-  stop.setAttribute("tabindex", "0");
-  stop.setAttribute("aria-label", `${quest.title}, ${questStatusLabel(quest)}`);
-  stop.dataset.stop = String(quest.id);
-  stop.dataset.status = quest.status;
-  stop.innerHTML = `${isNext ? '<ellipse class="path-ring" cy="3" rx="51" ry="49"/>' : ""}${iconForDomain(quest.domain)}`;
-  const badge = stop.querySelector("svg");
-  for (const [name, value] of [["x", -42], ["y", -42], ["width", 84], ["height", 84]]) badge.setAttribute(name, String(value));
-  if (quest.status === "done") {
-    stop.insertAdjacentHTML("beforeend", '<g class="path-tick"><circle cx="28" cy="-26" r="15"/><path d="m21 -26 5 5 9 -10"/></g>');
-  }
-  return stop;
+/* Eight petals around 0,0 with a darker layer below, in the colour of the quest's domain. */
+function petals(domain) {
+  const ring = [...Array(8).keys()].map((i) => {
+    const angle = (i * Math.PI) / 4;
+    return `<circle cx="${(34 * Math.sin(angle)).toFixed(1)}" cy="${(-34 * Math.cos(angle)).toFixed(1)}" r="18"/>`;
+  }).join("");
+  return `<g class="bud-petals qi-${domain}"><g class="bud-petals-edge" transform="translate(0 5)">${ring}</g><g>${ring}</g></g>`;
 }
 
-/* Show the pop-up for one quest on the side of its stop with more room; null closes it. */
+const budOf = (id) => document.querySelector(`.garden-tap[data-bud="${id}"]`);
+
+/* A bud holds the quest's domain badge. A finished quest is a flower with a gold
+ * centre; the bud of a skipped quest stays closed and grey. */
+function buildBud(quest, [x, y]) {
+  const done = quest.status === "done";
+  const bud = document.createElementNS(SVG_NS, "g");
+  bud.setAttribute("class", "garden-tap");
+  bud.setAttribute("transform", `translate(${x} ${y})`);
+  bud.setAttribute("role", "button");
+  bud.setAttribute("tabindex", "0");
+  bud.setAttribute("aria-label", `${quest.title}, ${questStatusLabel(quest)}`);
+  bud.dataset.bud = String(quest.id);
+  bud.dataset.status = quest.status;
+  if (freshBuds.has(quest.id)) bud.dataset.fresh = "";
+  bud.innerHTML = `<path class="bud-leaf" d="M-46-6C-45 30-22 50 0 52C22 50 45 30 46-6C34 8 18 14 0 14C-18 14-34 8-46-6Z"/>${done ? petals(quest.domain) : ""}${iconForDomain(quest.domain)}`;
+  const badge = bud.querySelector("svg");
+  const size = done ? 68 : 84;
+  for (const [name, value] of [["x", -size / 2], ["y", -size / 2], ["width", size], ["height", size]]) badge.setAttribute(name, String(value));
+  if (done) {
+    bud.insertAdjacentHTML("beforeend", '<g class="garden-tick"><circle cx="30" cy="-28" r="14"/><path d="m23.5 -28 4.5 5 8.5 -9.5"/></g>');
+  }
+  return bud;
+}
+
+/* Show the pop-up for one quest on the side of its bud with more room; null closes it. */
 function selectQuest(questId) {
   selectedQuestId = questId;
   const card = $("quests-card");
   card.hidden = questId === null;
   if (questId === null) return;
   for (const row of card.querySelectorAll(".quest-row")) row.hidden = row.dataset.questId !== String(questId);
-  const map = $("quest-path").getBoundingClientRect();
-  const stop = pathStop(questId).getBoundingClientRect();
-  const above = stop.top - map.top;
-  const below = map.bottom - stop.bottom;
+  const map = $("daily-plant").getBoundingClientRect();
+  const bud = budOf(questId).getBoundingClientRect();
+  const above = bud.top - map.top;
+  const below = map.bottom - bud.bottom;
   card.style.top = below > above ? `${map.height - below + 10}px` : "auto";
   card.style.bottom = below > above ? "auto" : `${map.height - above + 10}px`;
   card.style.maxHeight = `${Math.max(above, below) - 18}px`;
 }
 
-function onPathStop(stop) {
-  if (!stop) return selectQuest(null);
-  if (stop.dataset.stop === "chest") {
+function onGardenTap(bud) {
+  if (!bud) return selectQuest(null);
+  if (bud.dataset.bud === "plant") {
     selectQuest(null);
-    if (stop.dataset.state !== "open") {
-      $("path-say").textContent = "Finish every quest to open the chest.";
+    if (bud.dataset.state !== "bloom") {
+      $("garden-say").textContent = "Open every bud, and I plant it on your island.";
       return;
     }
-    // The open chest shows the Great Day again: every quest counts as new.
-    const reward = questReward(pathQuests.map((q) => ({ id: q.id, status: "open" })), pathQuests);
+    // The plant in bloom shows the Great Day again: every quest counts as new.
+    const reward = questReward(plantQuests.map((q) => ({ id: q.id, status: "open" })), plantQuests);
     void showReward(rewardScreen(reward, journeyData.records?.current_streak));
     return;
   }
   $("quests-error").hidden = true;
-  selectQuest(Number(stop.dataset.stop));
+  selectQuest(Number(bud.dataset.bud));
   $("quests-card").querySelector(".quest-row:not([hidden]) button")?.focus({ preventScroll: true });
 }
 
 function closeQuest() {
-  const stop = pathStop(selectedQuestId);
+  const bud = budOf(selectedQuestId);
   selectQuest(null);
-  stop?.focus({ preventScroll: true });
+  bud?.focus({ preventScroll: true });
 }
 
 /* The "+" sheet: each tile opens the steps for one kind of entry. */
@@ -3474,6 +3485,33 @@ function renderIslandPlants(stageKeys, earnedSet) {
     );
     layer.append(clone);
   }
+}
+
+/* The plants of the last Great Days grow at the front of the island. The server
+ * gives each one a fixed spot, so a new plant never moves the others. */
+const GARDEN_SPOTS = [[48, 146], [72, 148], [96, 146], [120, 148], [144, 146], [168, 148], [192, 146]];
+const GARDEN_BLOOMS = [[-6, -9], [0, -14], [6, -9]];
+
+function renderGarden(result) {
+  if (result.status !== "fulfilled") {
+    $("island-garden").replaceChildren(); // they can be from another account
+    $("garden-note").textContent = "Could not load your daily plants.";
+    return;
+  }
+  const { plants } = result.value;
+  $("island-garden").innerHTML = plants.map(({ spot, domains }) => {
+    const [x, y] = GARDEN_SPOTS[spot];
+    const blooms = domains.slice(0, GARDEN_BLOOMS.length).map((domain, i) => {
+      const [bx, by] = GARDEN_BLOOMS[i];
+      const flower = [[0, -2.2], [2.1, -0.7], [1.3, 1.8], [-1.3, 1.8], [-2.1, -0.7]].map(([dx, dy]) => `<circle cx="${bx + dx}" cy="${by + dy}" r="1.7"/>`).join("");
+      return `<path class="garden-sprig" d="M0 0Q${bx * 0.2} ${by * 0.6} ${bx} ${by}"/><g class="bud-petals qi-${domain}">${flower}</g><circle class="garden-heart" cx="${bx}" cy="${by}" r="1.5"/>`;
+    }).join("");
+    return `<g class="garden-plant" transform="translate(${x} ${y})">${blooms}</g>`;
+  }).join("");
+  const count = plants.length;
+  $("garden-note").textContent = count
+    ? `The flowers at the front are from your last ${count === 1 ? "Great Day" : `${count} Great Days`}.`
+    : "Finish every quest of a day, and its plant grows here.";
 }
 
 /* Recolour plants for the stage renderWorld last drew (used after a successful
@@ -4032,13 +4070,13 @@ async function init() {
   for (const kind of ["entry", "exercise", "meal"]) {
     for (const part of ["date", "time"]) $(`${kind}-${part}`).addEventListener("input", () => showLogWhen(kind));
   }
-  $("path-map").addEventListener("click", (ev) => onPathStop(ev.target.closest(".path-stop")));
-  $("path-map").addEventListener("keydown", (ev) => {
+  $("garden-map").addEventListener("click", (ev) => onGardenTap(ev.target.closest(".garden-tap")));
+  $("garden-map").addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" && ev.key !== " ") return;
     ev.preventDefault();
-    onPathStop(ev.target.closest(".path-stop"));
+    onGardenTap(ev.target.closest(".garden-tap"));
   });
-  $("quest-path").addEventListener("keydown", (ev) => {
+  $("daily-plant").addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && selectedQuestId !== null) closeQuest();
   });
   window.addEventListener("resize", () => {

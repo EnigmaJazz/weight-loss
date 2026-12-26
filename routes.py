@@ -35,6 +35,7 @@ from constants import (
     ACHIEVEMENTS,
     ACTIVITY_LEVELS,
     COLLECTIBLE_CATALOG,
+    DAILY_PLANT_SPOTS,
     DEFAULT_QUEST_LEVEL,
     EXERCISE_TYPES,
     HABIT_TYPES,
@@ -1785,6 +1786,16 @@ async def get_momentum(
     start = momentum.window_start(today, rest_days).isoformat()
     facts = await run_db(db.momentum_facts, user.id, start, today.isoformat())
     return asdict(momentum.momentum_state(facts, today, rest_days))
+
+
+@router.get("/api/garden")
+async def get_garden(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """The plants of this user's last Great Days, for the island."""
+    facts = await run_db(db.achievement_facts, user.id)
+    plants = momentum.daily_plants(facts, DAILY_PLANT_SPOTS)
+    return {"plants": [asdict(plant) for plant in plants]}
 
 
 # ---- streaks -------------------------------------------------------------
