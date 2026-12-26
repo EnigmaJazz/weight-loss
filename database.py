@@ -1673,10 +1673,11 @@ class Database:
                 (user_id, date_str),
             ).fetchone()
             exercise = conn.execute(
-                "SELECT COALESCE(SUM(duration_min), 0) AS total, COUNT(*) AS n"
-                " FROM exercise_entries WHERE user_id = ? AND date = ?",
+                "SELECT exercise_type, COALESCE(SUM(duration_min), 0) AS total"
+                " FROM exercise_entries WHERE user_id = ? AND date = ?"
+                " GROUP BY exercise_type",
                 (user_id, date_str),
-            ).fetchone()
+            ).fetchall()
             meal = conn.execute(
                 "SELECT 1 FROM meal_entries WHERE user_id = ? AND date = ? LIMIT 1",
                 (user_id, date_str),
@@ -1685,30 +1686,34 @@ class Database:
                 "SELECT 1 FROM mood_entries WHERE user_id = ? AND date = ? LIMIT 1",
                 (user_id, date_str),
             ).fetchone()
-            habit = conn.execute(
-                f"SELECT 1 FROM habit_entries WHERE user_id = ? AND date = ?"
-                f" AND habit_type IN ({habit_placeholders}) LIMIT 1",
+            habits = conn.execute(
+                f"SELECT DISTINCT habit_type FROM habit_entries"
+                f" WHERE user_id = ? AND date = ?"
+                f" AND habit_type IN ({habit_placeholders})",
                 (user_id, date_str, *HABIT_TYPES),
-            ).fetchone()
+            ).fetchall()
             steps = conn.execute(
                 "SELECT COALESCE(SUM(value), 0) AS total FROM health_samples"
                 " WHERE user_id = ? AND kind = 'steps' AND date = ?",
                 (user_id, date_str),
             ).fetchone()
+        minutes = {row["exercise_type"]: int(row["total"]) for row in exercise}
         return QuestDetectionFacts(
             date=date_str,
             steps=int(steps["total"]),
+            habits=frozenset(row["habit_type"] for row in habits),
+            exercise_by_type=minutes,
             has_weight=weight is not None,
-            exercise_min=int(exercise["total"]),
+            exercise_min=sum(minutes.values()),
             has_meal=meal is not None,
             has_mood=mood is not None,
-            has_habit=habit is not None,
+            has_habit=bool(habits),
             has_any_entry=(
                 weight is not None
-                or int(exercise["n"]) > 0
+                or bool(exercise)
                 or meal is not None
                 or mood is not None
-                or habit is not None
+                or bool(habits)
             ),
         )
 

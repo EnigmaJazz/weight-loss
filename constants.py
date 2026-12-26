@@ -89,7 +89,6 @@ NOTIFICATION_TYPES: tuple[str, ...] = ("tip", "reminder", "exercise")
 # A daily notification names an open quest once in this number of days. The
 # exercise notification names only the quests that need movement.
 QUEST_MESSAGE_DAYS = 3
-MOVE_QUEST_KEYS: tuple[str, ...] = ("exercise_10", "walk_5000")
 
 # Exercise-type allowlist: drives both server validation (routes.py) and the
 # SPA's <select> (kept in sync by the drift-guard test). Mirrors the
@@ -110,113 +109,17 @@ HABIT_TYPES: tuple[str, ...] = (
 TEST_NOTIFICATION_TITLE = APP_NAME
 TEST_NOTIFICATION_BODY = "Test notification — push works!"
 
-# ---- daily quests (r1-quests-xp) ----
-
-# Quest catalogue as (key, domain, title, description, xp_value, size) tuples.
-# Order is normative: the five rotating keys first (catalogue order doubles
-# as the rotation tie-break; walk_5000 only for users with imported steps), then
-# the mandatory daily mood check-in and the
-# weekly weigh-in quest. ``size`` maps to the quests.difficulty column.
-# Values are pinned by tests/test_quests.py.
-QUEST_POOL: tuple[tuple[str, str, str, str, int, str], ...] = (
-    (
-        "exercise_10",
-        "exercise",
-        "Move for 10 minutes",
-        "Log exercise totalling at least 10 minutes today.",
-        40,
-        "normal",
-    ),
-    (
-        "log_meal",
-        "nutrition",
-        "Log a meal",
-        "Record a meal and its calories today.",
-        20,
-        "small",
-    ),
-    (
-        "streak_alive",
-        "movement",
-        "Keep the streak alive",
-        "Log any weight, exercise, or meal entry today.",
-        20,
-        "small",
-    ),
-    (
-        "habit_checkin",
-        "routine",
-        "Check in a habit",
-        "Record a healthy habit for today.",
-        20,
-        "small",
-    ),
-    (
-        "walk_5000",
-        "movement",
-        "Walk 5,000 steps",
-        "Your phone sends your steps. This completes by itself at 5,000.",
-        40,
-        "normal",
-    ),
-    (
-        "mood_checkin",
-        "wellbeing",
-        "Mood check-in",
-        "Tell us how you're feeling today.",
-        20,
-        "small",
-    ),
-    (
-        "log_weight",
-        "weight",
-        "Weigh in",
-        "Log today's weight.",
-        20,
-        "small",
-    ),
-    (
-        "recovery_log",
-        "recovery",
-        "Welcome back: log anything",
-        "Log anything today: a mood, a habit, a meal, exercise or your weight.",
-        20,
-        "small",
-    ),
-)
-
-# Assigned by fixed rules, never by the rotation: the daily mood check-in, the
-# weekly weigh-in and the recovery quest after missed days.
-MANDATORY_QUEST_KEYS: tuple[str, ...] = ("mood_checkin", "log_weight", "recovery_log")
-
-# Levels of a rotating quest as (level, minutes, xp_value), easiest first. The
-# quest row stores the level in quests.difficulty; the "normal" level repeats
-# the QUEST_POOL values. A quest without an entry has one fixed level.
-QUEST_LEVELS: dict[str, tuple[tuple[str, int, int], ...]] = {
-    "exercise_10": (("easy", 5, 20), ("normal", 10, 40), ("challenge", 20, 60)),
-}
-DEFAULT_QUEST_LEVEL = "normal"
-
 # ---- quest recommendation (R3, recommend.py) ----
-
-# Rotating quests that serve each PRIMARY_GOALS value and each health domain
-# offered by the settings form. A goal or domain without an entry is neutral.
-GOAL_QUESTS: dict[str, tuple[str, ...]] = {
-    "weight_loss": ("exercise_10", "log_meal", "walk_5000"),
-    "fitness": ("exercise_10", "streak_alive", "walk_5000"),
-    "wellbeing": ("habit_checkin",),
-}
-DOMAIN_QUESTS: dict[str, tuple[str, ...]] = {
-    "nutrition": ("log_meal",),
-    "exercise": ("exercise_10", "walk_5000"),
-    "sleep": ("habit_checkin",),
-    "hydration": ("habit_checkin",),
-}
 
 RECOMMEND_HISTORY_DAYS = 28  # how far back the score looks
 RECOMMEND_RELEVANCE_STEP = 0.5  # added per matching goal and per matching domain
 RECOMMEND_LOW_FACTOR = 0.5  # rejected category, or a levelled quest often missed
-RECOMMEND_REPEAT_FACTOR = 0.7  # assigned yesterday
+RECOMMEND_REPEAT_FACTOR = 0.7  # a staple quest that was assigned yesterday
+# A quest that is not a staple waits this many days. The factor leaves it as
+# the last choice, so a day never has too few quests.
+RECOMMEND_REST_DAYS = 7
+RECOMMEND_REST_FACTOR = 1e-9
+RECOMMEND_STAPLE_WEIGHT = 8.0  # keeps the levels of exercise_10 moving
 RECOMMEND_REJECTIONS = 3
 RECOMMEND_FAILURE_RUN = 3  # misses in a row at one level: one level easier
 RECOMMEND_SUCCESS_RUN = 5  # completions in a row at one level: one level harder

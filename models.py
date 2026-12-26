@@ -222,6 +222,32 @@ class Quest:
     completed_at: Optional[str] = None
 
 
+@dataclass(frozen=True)
+class QuestSpec:
+    """One row of the quest catalogue (quest_catalogue.py).
+
+    ``effort`` is 0 (easy) to 2 (hard). ``moves`` marks a quest that needs body
+    movement. ``habit`` or ``exercise_types`` name the entry that completes the
+    quest by itself: that habit, or ``minutes`` of those types of exercise.
+    ``staple`` marks a quest that must come often, because its levels or an
+    achievement need it."""
+
+    key: str
+    domain: str
+    title: str
+    description: str
+    xp_value: int
+    size: str
+    effort: int = 0
+    minutes: int = 1
+    moves: bool = False
+    goals: tuple[str, ...] = ()
+    health_domains: tuple[str, ...] = ()
+    habit: Optional[str] = None
+    exercise_types: tuple[str, ...] = ()
+    staple: bool = False
+
+
 @dataclass
 class QuestDetectionFacts:
     """Detection-relevant facts for one user+date gathered from the log
@@ -236,6 +262,8 @@ class QuestDetectionFacts:
     has_habit: bool = False
     has_any_entry: bool = False
     steps: int = 0
+    habits: frozenset[str] = frozenset()
+    exercise_by_type: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass

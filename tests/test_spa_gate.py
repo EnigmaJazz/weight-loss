@@ -24,10 +24,10 @@ from constants import (
     DAILY_PLANT_SPOTS,
     EXERCISE_TYPES,
     HABIT_TYPES,
-    QUEST_POOL,
     REST_DAYS_PER_SPAN,
     REST_SPAN_DAYS,
 )
+from quest_catalogue import CATALOGUE, MANDATORY_QUEST_KEYS
 
 
 @pytest.mark.asyncio
@@ -1634,7 +1634,7 @@ async def test_island_plant_mapping_matches_collectible_catalogue(client):
 # ---- r2-completion S1 gate additions (quest-icons spec R1/R4) ------------
 # The format.js QUEST_DOMAIN_ICONS array-of-pairs literal (ast.literal_eval
 # drift-guard, mirroring the EXERCISE_TYPES/HABIT_TYPES convention) pins the
-# nine-domain catalogue and the stored QUEST_POOL subset; the app.js
+# nine-domain catalogue and the domains of the quest catalogue; the app.js
 # renderers place the decorative icon via iconForDomain with aria-hidden.
 
 _QUEST_ICON_DOMAINS = (
@@ -1657,9 +1657,9 @@ async def test_format_js_ships_quest_domain_icons_drift_guard(client):
     domains = [d for d, _ in pairs]
     assert domains == list(_QUEST_ICON_DOMAINS), f"keys must pin the nine domains: {domains}"
     assert all(svg.strip() and "<svg" in svg and "</svg>" in svg for _, svg in pairs)
-    stored = sorted({q[1] for q in QUEST_POOL})
+    stored = sorted({s.domain for s in CATALOGUE})
     assert sorted(set(domains) & set(stored)) == stored, (
-        f"icons must cover every stored QUEST_POOL domain: {stored}"
+        f"icons must cover every stored quest domain: {stored}"
     )
 
 
@@ -2076,8 +2076,12 @@ async def test_start_opens_a_form_for_every_quest_that_an_entry_completes(client
     declared = re.search(r"const QUEST_TARGETS = (\{[^}]*\});", body)
     assert declared is not None, "app.js must declare QUEST_TARGETS"
     targets = dict(re.findall(r'(\w+): "([\w-]+)"', declared.group(1)))
-    # The phone sends steps, so no form completes walk_5000.
-    assert set(targets) == {entry[0] for entry in QUEST_POOL} - {"walk_5000"}
+    # The phone sends steps, and no entry proves the quests without a target.
+    first = {"exercise_10", "log_meal", "streak_alive", "habit_checkin"}
+    own_entry = {s.key: "habit-quicklog" if s.habit else "log-exercise"
+                 for s in CATALOGUE if s.habit or s.exercise_types}
+    assert set(targets) == {*first, *MANDATORY_QUEST_KEYS, *own_entry}
+    assert own_entry.items() <= targets.items()
     for section_id in targets.values():
         assert f'id="{section_id}"' in html
     # A navigation control, so it stays outside the mutation controls.

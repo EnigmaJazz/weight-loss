@@ -23,6 +23,7 @@ project-specific.
 - `units.py` — pure conversions: `kg_to_lb`, `kg_to_stone`, `calculate_bmi`, `weight_display` (returns raw values; rounding for display is the SPA's job)
 - `rewards.py` — checkpoint rewards: `CHECKPOINTS` (10/25/50/75/100), `checkpoint_thresholds`, `active_checkpoints`, `next_checkpoint`, `progress_to_next_checkpoint`, `reward_state`, `compute_baseline`/`compute_current`/`compute_lost`, `remaining_to_target`
 - `quests.py` — daily quest generation/replacement/completion (`generate_quests`, `mark_done`)
+- `quest_catalogue.py` — the fixed list of quests (`CATALOGUE`, one `QuestSpec` row for each) and the levels, data only
 - `recommend.py` — rules-based quest scoring from goals and history (`rotation_weights`)
 - `xp.py` — XP levels and titles (`level_from_xp`, `level_progress`, `title_for_level`)
 - `achievements.py` — achievement unlock-date detection from `AchievementFacts`
@@ -43,7 +44,7 @@ project-specific.
 - `mailer.py` — SMTP password-reset email (`smtp_configured`, `send_reset_email`)
 - `notifications.py` — VAPID load/generate/persist (persisted payload loads via `_vapid_from_payload`), `send_push`, `send_to_all` (pywebpush)
 - `scheduler.py` — asyncio background loop, daily due-check, dedupe via `notifications_sent`
-- `constants.py` — `.env` loading, logger factory (`get_logger`), env-driven paths/SMTP/cookie config, defaults, allowlists (`ACCENT_COLORS`, `QUEST_POOL`)
+- `constants.py` — `.env` loading, logger factory (`get_logger`), env-driven paths/SMTP/cookie config, defaults, allowlists (`ACCENT_COLORS`, `HABIT_TYPES`)
 - `models.py` — all dataclasses: users/sessions (`User`, `Session`, `ResetToken`), entries (`WeightEntry`, `ExerciseEntry`, `MealEntry`, `MoodEntry`, `HabitEntry`), `AppSettings`, and the `*Facts` / `*State` pairs feeding and returned by the pure domain modules
 - `static/` — vanilla JS SPA (index.html, app.js, auth.js, format.js, style.css, sw.js, manifest.webmanifest, icons/make_icons.py); formats the API's raw kg/lb/st/BMI values
 - `tests/` — conftest harness (`client`/`auth_client`/`onboarded_client`), per-module pytest suites, `frontend/*.test.mjs` (node --test), `smoke-ui.sh` browser smoke

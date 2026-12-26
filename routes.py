@@ -41,7 +41,6 @@ from constants import (
     ACTIVITY_LEVELS,
     COLLECTIBLE_CATALOG,
     DAILY_PLANT_SPOTS,
-    DEFAULT_QUEST_LEVEL,
     EXERCISE_TYPES,
     HABIT_TYPES,
     IMPORT_CHART_DAYS,
@@ -56,7 +55,6 @@ from constants import (
     NOTIFICATION_TYPES,
     PRIMARY_GOALS,
     PUBLIC_URL,
-    QUEST_LEVELS,
     PHOTO_MAX_BYTES,
     PHOTO_TIMEOUT_S,
     PLATE_MAX_GRAMS,
@@ -110,6 +108,7 @@ import records
 import rest
 import saved_meals
 import xp
+from quest_catalogue import DEFAULT_QUEST_LEVEL, QUEST_LEVELS
 from rewards import (
     compute_baseline,
     compute_current,

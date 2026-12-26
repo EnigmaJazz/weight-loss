@@ -2,38 +2,49 @@
 tests feed it settings and past quest rows directly. The route and database
 wiring is covered at the end through the API."""
 
+import re
+from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
 import quests
 import recommend
-from constants import DOMAIN_QUESTS, GOAL_QUESTS, PRIMARY_GOALS, QUEST_LEVELS, QUEST_POOL
+from constants import PRIMARY_GOALS, RECOMMEND_REST_FACTOR, RECOMMEND_STAPLE_WEIGHT
 from database import Database
 from models import AppSettings, Quest
+from quest_catalogue import CATALOGUE, MANDATORY_QUEST_KEYS, QUEST_LEVELS, SPECS
 from tests.conftest import auth_user_id, make_user
 
 TODAY = date(2026, 8, 12)  # a Wednesday: not a weigh-in day for Monday users
 SETTINGS = AppSettings(reminder_weekday=0)
-ROTATING = {"exercise_10", "log_meal", "streak_alive", "habit_checkin", "walk_5000"}
+ROTATING = {key for key in SPECS if key not in MANDATORY_QUEST_KEYS}
+BASE = {key: RECOMMEND_STAPLE_WEIGHT if SPECS[key].staple else 1.0 for key in ROTATING}
 
 
 def _past(key: str, days_ago: int, status: str, level: str = "normal") -> Quest:
-    entry = next(e for e in QUEST_POOL if e[0] == key)
+    spec = SPECS[key]
     day = TODAY - timedelta(days=days_ago)
     return Quest(
         id=days_ago,
         date=day.isoformat(),
         quest_key=key,
-        domain=entry[1],
-        title=entry[2],
-        description=entry[3],
-        xp_value=entry[4],
+        domain=spec.domain,
+        title=spec.title,
+        description=spec.description,
+        xp_value=spec.xp_value,
         status=status,
-        difficulty=level if key in QUEST_LEVELS else entry[5],
+        difficulty=level if key in QUEST_LEVELS else spec.size,
         source="rules",
         created_at="",
     )
+
+
+def _fit(history: list[Quest]) -> float:
+    """The weight of exercise_10 without its higher start weight."""
+    weights = recommend.rotation_weights(TODAY, SETTINGS, history)
+    return weights["exercise_10"] / RECOMMEND_STAPLE_WEIGHT
 
 
 def _share(key: str, settings: AppSettings, history: list[Quest]) -> float:
@@ -47,19 +58,15 @@ def _share(key: str, settings: AppSettings, history: list[Quest]) -> float:
     return hits / len(users)
 
 
-def test_no_goals_and_no_history_gives_equal_weights_and_the_plain_rotation() -> None:
+def test_no_goals_and_no_history_gives_the_start_weights() -> None:
     weights = recommend.rotation_weights(TODAY, SETTINGS, [])
-    assert weights == {key: 1.0 for key in ROTATING}
-    for user_id in range(1, 200):
-        assert quests.selected_keys(
-            user_id, TODAY, SETTINGS, weights
-        ) == quests.selected_keys(user_id, TODAY, SETTINGS)
+    assert weights == BASE
 
 
 def test_goals_and_domains_raise_the_matching_quests() -> None:
     fitness = AppSettings(primary_goal="fitness", health_domains=["exercise"])
     weights = recommend.rotation_weights(TODAY, fitness, [])
-    assert weights["exercise_10"] == 2.0
+    assert weights["exercise_10"] == 2.0 * RECOMMEND_STAPLE_WEIGHT
     assert weights["log_meal"] == 1.0
 
     nutrition = AppSettings(health_domains=["nutrition"])
@@ -68,20 +75,20 @@ def test_goals_and_domains_raise_the_matching_quests() -> None:
     # A secondary goal counts like the primary goal, but only once.
     secondary = AppSettings(primary_goal="fitness", secondary_goals=["weight_loss"])
     weights = recommend.rotation_weights(TODAY, secondary, [])
-    assert weights["exercise_10"] == 1.5
+    assert weights["exercise_10"] == 1.5 * RECOMMEND_STAPLE_WEIGHT
     assert weights["log_meal"] == 1.5
 
 
 def test_unknown_goal_or_domain_is_neutral() -> None:
     odd = AppSettings(primary_goal="juggling", health_domains=["astrology"])
-    assert set(recommend.rotation_weights(TODAY, odd, []).values()) == {1.0}
+    assert set(recommend.rotation_weights(TODAY, odd, []).values()) == set(BASE.values())
 
 
 @pytest.mark.parametrize("status", ["skipped", "replaced"])
 def test_three_rejections_lower_the_weight(status: str) -> None:
-    two = [_past("log_meal", d, status) for d in (3, 5)]
+    two = [_past("log_meal", d, status) for d in (9, 11)]
     assert recommend.rotation_weights(TODAY, SETTINGS, two)["log_meal"] == 1.0
-    three = two + [_past("log_meal", 7, status)]
+    three = two + [_past("log_meal", 13, status)]
     weights = recommend.rotation_weights(TODAY, SETTINGS, three)
     assert weights["log_meal"] == 0.5
     assert weights["habit_checkin"] == 1.0
@@ -89,15 +96,15 @@ def test_three_rejections_lower_the_weight(status: str) -> None:
 
 def test_three_misses_at_the_easiest_level_lower_the_weight() -> None:
     missed = [_past("exercise_10", d, "open", "easy") for d in (2, 4, 6)]
-    assert recommend.rotation_weights(TODAY, SETTINGS, missed)["exercise_10"] == 0.5
+    assert _fit(missed) == 0.5
     # A completion inside the run ends it.
     recovered = [_past("exercise_10", 2, "done", "easy"), *missed[1:]]
-    assert recommend.rotation_weights(TODAY, SETTINGS, recovered)["exercise_10"] == 1.0
+    assert _fit(recovered) == 1.0
     # At a harder level the misses lower the level, so the weight stays.
     normal = [_past("exercise_10", d, "open") for d in (2, 4, 6)]
-    assert recommend.rotation_weights(TODAY, SETTINGS, normal)["exercise_10"] == 1.0
+    assert _fit(normal) == 1.0
     # Quests without levels have no easier level to move to.
-    small = [_past("log_meal", d, "open") for d in (2, 4, 6)]
+    small = [_past("log_meal", d, "open") for d in (9, 11, 13)]
     assert recommend.rotation_weights(TODAY, SETTINGS, small)["log_meal"] == 1.0
 
 
@@ -110,11 +117,11 @@ def test_under_forty_percent_of_the_last_seven_lowers_the_harder_quest() -> None
 
     # Newest first; no run of three misses at the newest end.
     two_of_seven = rows("oodoodo")
-    assert recommend.rotation_weights(TODAY, SETTINGS, two_of_seven)["exercise_10"] == 0.5
+    assert _fit(two_of_seven) == 0.5
     three_of_seven = rows("oodoodd")
-    assert recommend.rotation_weights(TODAY, SETTINGS, three_of_seven)["exercise_10"] == 1.0
+    assert _fit(three_of_seven) == 1.0
     six_attempts = rows("oodooo")
-    assert recommend.rotation_weights(TODAY, SETTINGS, six_attempts)["exercise_10"] == 1.0
+    assert _fit(six_attempts) == 1.0
 
 
 def _level(*rows: tuple[str, str]) -> str:
@@ -158,14 +165,44 @@ def test_history_order_does_not_change_the_result() -> None:
     ]
     forward = recommend.rotation_weights(TODAY, SETTINGS, history)
     assert forward == recommend.rotation_weights(TODAY, SETTINGS, history[::-1])
-    assert forward["exercise_10"] == 1.0
+    assert _fit(history) == 1.0
 
 
-def test_a_quest_from_yesterday_is_less_likely_today() -> None:
-    yesterday = [_past("habit_checkin", 1, "done")]
-    assert recommend.rotation_weights(TODAY, SETTINGS, yesterday)["habit_checkin"] == 0.7
-    older = [_past("habit_checkin", 2, "done")]
-    assert recommend.rotation_weights(TODAY, SETTINGS, older)["habit_checkin"] == 1.0
+def test_a_quest_waits_a_week_and_a_staple_does_not() -> None:
+    def weight(key: str, days_ago: int, status: str = "done") -> float:
+        history = [_past(key, days_ago, status)]
+        return recommend.rotation_weights(TODAY, SETTINGS, history)[key]
+
+    for status in ("done", "open", "replaced"):
+        assert weight("breathe_3", 7, status) == RECOMMEND_REST_FACTOR
+        assert weight("breathe_3", 8, status) == 1.0
+    assert weight("exercise_10", 1) == 0.7 * RECOMMEND_STAPLE_WEIGHT
+    assert weight("exercise_10", 2) == RECOMMEND_STAPLE_WEIGHT
+
+
+@pytest.mark.parametrize("tracks_steps", [False, True])
+def test_twelve_weeks_are_varied_and_the_level_still_goes_up(tracks_steps) -> None:
+    """A user who finishes everything: quests do not come back within a week,
+    and exercise_10 comes often enough to reach its hardest level."""
+    for user_id in range(1, 11):
+        history: list[Quest] = []
+        for n in range(84):
+            day = TODAY + timedelta(days=n)
+            since = (day - timedelta(days=28)).isoformat()
+            past = [q for q in history if q.date >= since]
+            week = {q.quest_key for q in past if q.date >= (day - timedelta(days=7)).isoformat()}
+            today = quests.generate_quests(
+                user_id, day, SETTINGS, recommend.rotation_weights(day, SETTINGS, past),
+                recommend.quest_levels(past), tracks_steps=tracks_steps,
+            )
+            assert len(today) == 3
+            chosen = [SPECS[q.quest_key] for q in today if q.quest_key in ROTATING]
+            assert not week & {spec.key for spec in chosen if not spec.staple}
+            assert sum(spec.moves for spec in chosen) <= 1
+            assert len({spec.domain for spec in chosen}) == len(chosen)
+            history += [replace(q, status="done") for q in today]
+        assert "challenge" in {q.difficulty for q in history}
+        assert len({q.quest_key for q in history}) >= 25
 
 
 def test_weights_move_the_programme_but_never_remove_a_quest() -> None:
@@ -182,21 +219,27 @@ def test_weights_move_the_programme_but_never_remove_a_quest() -> None:
     assert unwilling > 0.05
 
 
-def test_replacement_uses_the_same_weights() -> None:
-    weights = {key: 1.0 for key in ROTATING}
-    weights["log_meal"] = 1e-9
-    assigned = {"mood_checkin", "exercise_10", "streak_alive"}
+def test_replacement_uses_the_same_weights_and_keeps_the_day_varied() -> None:
+    weights = {**dict.fromkeys(ROTATING, 1.0), "walk_10": 1e12, "breathe_3": 1e9}
     for user_id in range(1, 50):
-        assert quests.can_replace(user_id, TODAY, assigned, 0, weights) == (
-            True,
-            "habit_checkin",
-        )
+        # walk_10 is the heaviest, but the day has a quest with movement.
+        assigned = {"mood_checkin", "exercise_10", "log_meal"}
+        assert quests.can_replace(user_id, TODAY, assigned, 0, weights) == (True, "breathe_3")
+        assigned = {"mood_checkin", "log_meal"}
+        assert quests.can_replace(user_id, TODAY, assigned, 0, weights) == (True, "walk_10")
 
 
-def test_goal_and_domain_maps_use_known_values() -> None:
-    assert set(GOAL_QUESTS) <= set(PRIMARY_GOALS)
-    for keys in (*GOAL_QUESTS.values(), *DOMAIN_QUESTS.values()):
-        assert set(keys) <= ROTATING
+def test_goals_and_domains_are_values_of_the_settings_form() -> None:
+    html = Path("static/index.html").read_text()
+
+    def offered(name: str) -> set[str]:
+        return set(re.findall(rf'name="{name}" value="(\w+)"', html))
+
+    for spec in CATALOGUE:
+        assert set(spec.goals) <= {*PRIMARY_GOALS, *offered("secondary-goals")}
+        assert set(spec.health_domains) <= offered("health-domains")
+    for domain in offered("health-domains"):
+        assert any(domain in spec.health_domains for spec in CATALOGUE)
 
 
 def test_list_quests_between_is_scoped_and_bounded(tmp_path) -> None:
@@ -250,10 +293,10 @@ async def test_api_uses_goals_and_history_for_assign_and_replace(
     ) -> dict[str, float]:
         calls.append((day, settings.primary_goal, [q.date for q in history]))
         return {
+            **dict.fromkeys(ROTATING, 1e-8),
             "habit_checkin": 1e12,
             "streak_alive": 1e8,
             "log_meal": 1.0,
-            "exercise_10": 1e-8,
         }
 
     monkeypatch.setattr(recommend, "rotation_weights", weights)

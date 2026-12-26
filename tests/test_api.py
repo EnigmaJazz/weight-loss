@@ -6,9 +6,10 @@ from datetime import date, timedelta
 import pytest
 from fastapi import FastAPI
 
-from constants import COLLECTIBLE_CATALOG, QUEST_POOL
+from constants import COLLECTIBLE_CATALOG
 import database as database_module
 import quests
+from quest_catalogue import SPECS
 from models import AppSettings
 import routes as routes_module
 import weekly
@@ -1234,9 +1235,8 @@ async def test_xp_recent_completions_bounded_and_ordered(auth_client, app):
     first = recent[0]
     assert set(first) == {"id", "quest_key", "title", "xp_value", "completed_at"}
     assert first["completed_at"] is not None
-    by_key = {entry[0]: entry for entry in QUEST_POOL}
-    assert first["title"] == by_key[first["quest_key"]][2]
-    assert first["xp_value"] == by_key[first["quest_key"]][4]
+    spec = SPECS[first["quest_key"]]
+    assert (first["title"], first["xp_value"]) == (spec.title, spec.xp_value)
 
 
 @pytest.mark.asyncio

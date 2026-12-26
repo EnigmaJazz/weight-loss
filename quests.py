@@ -13,23 +13,20 @@ from hashlib import sha256
 from math import log1p
 from typing import AbstractSet, Mapping, Optional, Sequence
 
-from constants import (
+from constants import WALK_QUEST_STEPS
+from models import AppSettings, Quest, QuestDetectionFacts, QuestSpec
+from quest_catalogue import (
+    CATALOGUE,
     DEFAULT_QUEST_LEVEL,
     MANDATORY_QUEST_KEYS,
     QUEST_LEVELS,
-    QUEST_POOL,
-    WALK_QUEST_STEPS,
+    SPECS,
 )
-from models import AppSettings, Quest, QuestDetectionFacts
 
-# Every key that can fill the two non-mandatory daily slots: the five rotating
-# quests plus the weekly weigh-in and the recovery quest. mood_checkin is always
-# assigned and is never part of this pool. Rotation itself ranks only the five
-# rotating keys (see _rotating_keys); log_weight appears only on weigh-in days
-# and recovery_log only after missed days.
-ROTATION_POOL: frozenset[str] = frozenset(
-    entry[0] for entry in QUEST_POOL if entry[0] != "mood_checkin"
-)
+# Every key that can fill the two slots beside mood_checkin: the rotating quests,
+# the weekly weigh-in and the recovery quest. The rotation ranks only
+# _ROTATING_KEYS.
+ROTATION_POOL: frozenset[str] = frozenset(SPECS) - {"mood_checkin"}
 
 RECOVERY_KEY = "recovery_log"
 # Any log completes both, so they never share a day.
@@ -37,12 +34,8 @@ _RECOVERY_TWIN = "streak_alive"
 # Needs steps from the user's phone (health_import.py).
 WALK_KEY = "walk_5000"
 
-_POOL_BY_KEY: dict[str, tuple[str, str, str, str, int, str]] = {
-    entry[0]: entry for entry in QUEST_POOL
-}
-
 _ROTATING_KEYS: tuple[str, ...] = tuple(
-    entry[0] for entry in QUEST_POOL if entry[0] not in MANDATORY_QUEST_KEYS
+    key for key in SPECS if key not in MANDATORY_QUEST_KEYS
 )
 
 # DEFAULT_SETTINGS["reminder_weekday"] (Monday), used when a user's schedule
@@ -110,6 +103,16 @@ def _unavailable(assigned: AbstractSet[str], tracks_steps: bool) -> set[str]:
     return keys
 
 
+def _is_varied(key: str, assigned: AbstractSet[str]) -> bool:
+    """Whether ``key`` differs from the rotating quests in ``assigned``: a day
+    has one quest of each domain, and one quest that needs movement."""
+    spec = SPECS[key]
+    others = [SPECS[other] for other in assigned if other not in MANDATORY_QUEST_KEYS]
+    return not any(
+        other.domain == spec.domain or (other.moves and spec.moves) for other in others
+    )
+
+
 def selected_keys(
     user_id: int,
     day: date,
@@ -120,10 +123,10 @@ def selected_keys(
 ) -> list[str]:
     """The day's quest keys in assignment order: mood_checkin, then log_weight
     on weigh-in days, then the recovery quest when ``recovering``
-    (rest.needs_recovery), then the highest-ranked rotating keys to reach
-    three. The walk quest takes part only when ``tracks_steps``. Deterministic
-    for the same arguments and never duplicate within a
-    day."""
+    (rest.needs_recovery), then the highest-ranked rotating keys that keep the
+    day varied, to reach three. The walk quest takes part only when
+    ``tracks_steps``. Deterministic for the same arguments and never duplicate
+    within a day."""
     picks = ["mood_checkin"]
     if is_weigh_in_day(day, settings):
         picks.append("log_weight")
@@ -132,7 +135,9 @@ def selected_keys(
     rotating = _rotating_keys(
         user_id, day, _unavailable(set(picks), tracks_steps), weights
     )
-    picks.extend(rotating[: 3 - len(picks)])
+    for key in rotating:
+        if len(picks) < 3 and _is_varied(key, set(picks)):
+            picks.append(key)
     return picks
 
 
@@ -170,7 +175,9 @@ def draft_for_key(key: str, day: date, level: str = DEFAULT_QUEST_LEVEL) -> Ques
     key not represented by a row that day — not necessarily one of the day's
     originally selected keys — so the route builds them from this.
     ``level`` matters only for a quest in QUEST_LEVELS."""
-    _, domain, title, description, xp_value, difficulty = _POOL_BY_KEY[key]
+    spec = SPECS[key]
+    title, description = spec.title, spec.description
+    xp_value, difficulty = spec.xp_value, spec.size
     if key in QUEST_LEVELS:
         minutes, xp_value = _level_values(key, level)
         title = f"Move for {minutes} minutes"
@@ -180,7 +187,7 @@ def draft_for_key(key: str, day: date, level: str = DEFAULT_QUEST_LEVEL) -> Ques
         id=0,
         date=day.isoformat(),
         quest_key=key,
-        domain=domain,
+        domain=spec.domain,
         title=title,
         description=description,
         xp_value=xp_value,
@@ -202,7 +209,7 @@ def can_replace(
     """Whether a replacement is allowed and which key it would use. Denied
     (False, None) when the one-per-day cap is reached or every rotating key is
     already represented by a row that day; otherwise the highest-ranked
-    unassigned rotating key."""
+    unassigned rotating key, if possible one that keeps the day varied."""
     if replaced_count >= 1:
         return False, None
     ranked = _rotating_keys(
@@ -210,7 +217,8 @@ def can_replace(
     )
     if not ranked:
         return False, None
-    return True, ranked[0]
+    varied = [key for key in ranked if _is_varied(key, assigned_keys)]
+    return True, (varied or ranked)[0]
 
 
 def _with_status(
@@ -278,16 +286,24 @@ def skip_allowed(quest: Quest) -> bool:
     return quest.status in ("open", "skipped")
 
 
+def _entry_proves(spec: QuestSpec, facts: QuestDetectionFacts) -> bool:
+    """Whether the day has the entry that the catalogue row names."""
+    if spec.exercise_types:
+        logged = sum(facts.exercise_by_type.get(t, 0) for t in spec.exercise_types)
+        return logged >= spec.minutes
+    return spec.habit in facts.habits
+
+
 def detect(
     facts: QuestDetectionFacts, exercise_level: str = DEFAULT_QUEST_LEVEL
 ) -> set[str]:
-    """The quest keys whose completion the given facts prove. Every catalogue
-    key maps to a fact: weight row, exercise sum at the minutes of
-    ``exercise_level``, meal row, mood row, habit row, step total, or any
-    qualifying entry row (streak_alive and recovery_log). The mood/habit facts are gathered by database.py; has_habit is HABIT_TYPES-driven there,
-    so a catalogue change propagates to detection without touching this
-    mapping."""
-    detected: set[str] = set()
+    """The quest keys whose completion the given facts prove. A catalogue row
+    can name its own entry (QuestSpec.habit, QuestSpec.exercise_types). The
+    first quests map to a fact here: weight row, exercise sum at the minutes of
+    ``exercise_level``, meal row, mood row, any habit row, step total, or any
+    entry row (streak_alive and recovery_log). No fact proves the other quests,
+    so the user completes them by hand."""
+    detected = {spec.key for spec in CATALOGUE if _entry_proves(spec, facts)}
     if facts.has_weight:
         detected.add("log_weight")
     if facts.exercise_min >= _level_values("exercise_10", exercise_level)[0]:

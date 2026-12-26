@@ -12,7 +12,6 @@ from constants import (
     LEVEL_TITLES,
     LEVEL_XP_PER_LEVEL,
     LEVEL_XP_STEP,
-    QUEST_POOL,
 )
 from database import Database
 from models import AppSettings
@@ -26,11 +25,6 @@ SUNDAY = date(2026, 8, 9)
 
 # Four past quest-days for recent-completion ordering tests (all Mondays).
 RECENT_DAYS = (date(2026, 7, 6), date(2026, 7, 13), date(2026, 7, 20), date(2026, 7, 27))
-
-
-def _pool_by_key() -> dict[str, tuple[str, str, str, str, int, str]]:
-    """Pool entries keyed by quest key: (key, domain, title, desc, xp, size)."""
-    return {entry[0]: entry for entry in QUEST_POOL}
 
 
 class TestLevelConstants:

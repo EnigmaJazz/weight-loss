@@ -8,11 +8,11 @@ import pytest
 
 import quests
 import recommend
-from constants import QUEST_LEVELS
+from quest_catalogue import QUEST_LEVELS, SPECS
 from routes import QuestLevelIn
 from tests.conftest import auth_user_id
 
-HEAVY = {"exercise_10": 1e12, "log_meal": 1.0, "streak_alive": 1.0, "habit_checkin": 1.0}
+HEAVY = {**dict.fromkeys(SPECS, 1.0), "exercise_10": 1e12}
 
 
 @pytest.fixture
@@ -53,7 +53,8 @@ async def test_misses_assign_the_easy_level(auth_client, app, exercise_day) -> N
 
 @pytest.mark.asyncio
 async def test_replacement_gets_the_level_too(auth_client, app, monkeypatch) -> None:
-    light = {**HEAVY, "exercise_10": 1e-12}
+    # Two quests without movement, so the exercise quest stays possible.
+    light = {**HEAVY, "exercise_10": 1e-12, "log_meal": 1e12, "habit_checkin": 1e12}
     monkeypatch.setattr(recommend, "rotation_weights", lambda *_: light)
     _miss(app.state.db, auth_user_id(app), (2, 4, 6))
     rows = (await auth_client.get("/api/quests")).json()["quests"]
