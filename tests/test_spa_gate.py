@@ -673,7 +673,7 @@ async def test_every_add_tile_opens_a_kind_of_entry(client):
     html = (await client.get("/")).text
     flow = _log_flow(html)
     targets = re.findall(r'class="add-tile" data-add="[a-z]+" data-target="([^"]+)"', html)
-    assert len(targets) == 6
+    assert len(targets) == 7
     for target in targets:
         assert f'<section class="log-kind" id="{target}"' in flow, target
 
@@ -1916,11 +1916,12 @@ async def test_log_flow_ships_one_section_per_kind(client):
     flow = _log_flow((await client.get("/")).text)
     kinds = re.findall(r'<section class="log-kind" id="([^"]+)"( hidden)?>', flow)
     assert [kind for kind, _ in kinds] == [
-        "log-weight", "log-exercise", "log-meal", "mood-checkin", "habit-quicklog", "rest-card",
+        "log-weight", "log-exercise", "log-meal", "mood-checkin", "habit-quicklog",
+        "log-tell", "rest-card",
     ]
     assert all(hidden for _, hidden in kinds)
     # The fox asks one question in each step.
-    assert len(re.findall(r'class="log-step" data-ask="[^"]+"', flow)) == flow.count('class="log-step"') == 7
+    assert len(re.findall(r'class="log-step" data-ask="[^"]+"', flow)) == flow.count('class="log-step"') == 9
 
 
 @pytest.mark.asyncio

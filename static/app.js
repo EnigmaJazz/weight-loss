@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, pathState, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
 const {
   normalizeUsername,
   validateUsername,
@@ -743,6 +743,7 @@ async function loadData() {
   renderStreaks(streaks);
   // S4a payloads feed both Today (quests card + chip) and the Journey cards;
   // the journey momentum fetch is separate and failure-scoped (S4b).
+  void loadTell();
   const r1 = await loadQuestsAndXp();
   await loadJourneyCards(r1.quests, r1.xp);
   await loadRestDays();
@@ -1122,6 +1123,12 @@ function renderMealHistory(entries) {
     del.title = "Delete entry";
     del.addEventListener("click", () => deleteMeal(e.id));
     li.append(date, calories, edit, del);
+    if (e.description) {
+      const description = document.createElement("span");
+      description.className = "entry-description";
+      description.textContent = e.description;
+      li.append(description);
+    }
     list.append(li);
   }
 }
@@ -1141,6 +1148,12 @@ function editMealRow(li, entry) {
   calories.min = "1";
   calories.step = "any";
   calories.value = entry.calories;
+  const description = document.createElement("input");
+  description.type = "text";
+  description.maxLength = 300;
+  description.placeholder = "Food (optional)";
+  description.setAttribute("aria-label", "Food");
+  description.value = entry.description || "";
   const save = document.createElement("button");
   save.type = "submit";
   save.textContent = "Save";
@@ -1154,9 +1167,10 @@ function editMealRow(li, entry) {
       date: date.value,
       time: time.value || null,
       calories: Number(calories.value),
+      description: description.value,
     });
   });
-  form.append(date, time, calories, save, cancel);
+  form.append(date, time, calories, description, save, cancel);
   li.append(form);
 }
 
@@ -2639,7 +2653,9 @@ function resetLogFields() {
   $("mood-submit").disabled = true;
   for (const btn of document.querySelectorAll("#exercise-types button, .checkin-mood")) btn.setAttribute("aria-pressed", "false");
   for (const details of document.querySelectorAll(".log-when")) details.open = false;
-  for (const id of ["log-error", "mood-error", "habit-error"]) $(id).hidden = true;
+  for (const id of ["log-error", "mood-error", "habit-error", "tell-manual"]) $(id).hidden = true;
+  $("tell-text").value = "";
+  $("tell-cards").replaceChildren();
 }
 
 /* The closed "When" line always names a date or time that is not the default. */
@@ -2743,6 +2759,275 @@ function onLogClick(ev) {
   } else if (btn.dataset.exerciseType) {
     for (const b of document.querySelectorAll("#exercise-types button")) b.setAttribute("aria-pressed", String(b === btn));
     showLogStep(1);
+  }
+}
+
+/* ---- tell the fox (R5) --------------------------------------------------- */
+
+/* The server proposes entries for one sentence and stores nothing. The user
+ * checks the cards, and each card is saved with the endpoint of its kind. */
+const TELL_KINDS = {
+  exercise: "Exercise",
+  meal: "Meal",
+  weight: "Weight",
+  mood: "Mood",
+  habit: "Habit",
+};
+let tellRead = null; // the AbortController of the sentence that the model reads
+let tellSaving = false;
+let tellStale = false; // entries were saved, and the page does not show them yet
+let tellCount = 0; // makes the ids of the card fields unique
+
+async function loadTell() {
+  let enabled = false;
+  try {
+    ({ enabled } = await fetchJson("/api/log/parse"));
+  } catch (_) {
+    /* the other tiles still work */
+  }
+  document.querySelector('[data-add="tell"]').hidden = !enabled;
+}
+
+function setTellReading(reading) {
+  $("log-flow").setAttribute("aria-busy", String(reading));
+  $("tell-read").disabled = reading;
+  $("tell-text").readOnly = reading;
+  $("log-question").textContent = reading ? "Let me think…" : logSteps[logStep].dataset.ask;
+}
+
+async function readTell(ev) {
+  ev.preventDefault();
+  const text = $("tell-text").value.trim();
+  if (!text || tellRead) return;
+  const read = new AbortController();
+  tellRead = read;
+  showLogError("");
+  $("tell-manual").hidden = true;
+  setTellReading(true);
+  $("log-question").focus();
+  let entries = [];
+  let error = "I found nothing to log. Name the food, the exercise, the weight or the feeling.";
+  try {
+    ({ entries } = await fetchJson("/api/log/parse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+      signal: read.signal,
+    }));
+  } catch (err) {
+    error = err.message.startsWith("429: ")
+      ? `I need a rest: ${err.message.slice(5)}.`
+      : "I cannot read sentences at the moment.";
+  }
+  if (read.signal.aborted) return; // the user closed the steps
+  tellRead = null;
+  setTellReading(false);
+  if (!entries.length) {
+    showLogError(error);
+    $("tell-manual").hidden = false;
+    return;
+  }
+  $("tell-cards").replaceChildren(...entries.map(buildTellCard));
+  showTellCount();
+  showLogStep(1);
+}
+
+function tellField(label, control, name) {
+  const wrap = document.createElement("label");
+  control.dataset.field = name;
+  wrap.append(label, control);
+  return wrap;
+}
+
+function tellInput(type, value, attributes = {}) {
+  const input = document.createElement("input");
+  input.type = type;
+  for (const [name, setting] of Object.entries(attributes)) input.setAttribute(name, setting);
+  input.value = value ?? "";
+  return input;
+}
+
+function tellSelect(options, value) {
+  const select = document.createElement("select");
+  for (const [key, label] of options) select.append(new Option(label, key));
+  select.value = value;
+  return select;
+}
+
+/* A number with − and + buttons, and quick amounts when the text gave none. */
+function tellAmount(label, name, value, by, amounts) {
+  const id = `tell-amount-${++tellCount}`;
+  const input = tellInput("number", value, { id, min: by < 1 ? "0.1" : "1", step: by < 1 ? "any" : "1", inputmode: by < 1 ? "decimal" : "numeric", required: "" });
+  const button = (text, spoken, data) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = text;
+    btn.setAttribute("aria-label", spoken);
+    Object.assign(btn.dataset, data);
+    return btn;
+  };
+  const row = document.createElement("div");
+  row.className = "tell-amount";
+  row.append(
+    button("−", `Less: ${label}`, { step: id, by: -by }),
+    tellField(label, input, name),
+    button("+", `More: ${label}`, { step: id, by }),
+  );
+  if (value != null) return [row];
+  const chips = document.createElement("div");
+  chips.className = "log-chips";
+  for (const amount of amounts) {
+    const chip = button(String(amount), `${label}: ${amount}`, { set: id, value: amount });
+    chip.className = "secondary";
+    chips.append(chip);
+  }
+  return [row, chips];
+}
+
+function tellWeight(kg) {
+  if (checkedRadio("weight-unit") !== "st-lb") {
+    return tellAmount("Kilograms", "weight_kg", kg == null ? null : fmt1(kg), 0.1, []);
+  }
+  const { stone, lb } = kg == null ? { stone: "", lb: "" } : stoneAndLb(kgToImperial(kg).lb);
+  const row = document.createElement("div");
+  row.className = "tell-pair";
+  row.append(
+    tellField("Stone", tellInput("number", stone, { min: "1", step: "1", inputmode: "numeric", required: "" }), "stone"),
+    tellField("Pounds", tellInput("number", lb, { min: "0", max: "14", step: "any", inputmode: "decimal", required: "" }), "lb"),
+  );
+  return [row];
+}
+
+function tellFields(entry) {
+  switch (entry.kind) {
+    case "exercise":
+      return [
+        tellField("Type", tellSelect(EXERCISE_TYPES.map((type) => [type, `${type[0].toUpperCase()}${type.slice(1)}`]), entry.exercise_type), "exercise_type"),
+        ...tellAmount("Minutes", "duration_min", entry.duration_min, 5, [10, 20, 30, 45]),
+      ];
+    case "meal": {
+      const fields = [
+        tellField("Food", tellInput("text", entry.description, { maxlength: "300" }), "description"),
+        ...tellAmount("Calories", "calories", entry.calories == null ? null : Math.round(entry.calories), 50, [300, 500, 700, 900]),
+      ];
+      if (entry.calories_estimated) {
+        const note = document.createElement("p");
+        note.className = "tell-estimate";
+        note.textContent = "The calories are an estimate.";
+        fields.push(note);
+      }
+      return fields;
+    }
+    case "weight":
+      return tellWeight(entry.weight_kg);
+    case "mood":
+      return [tellField("You feel", tellSelect(MOOD_LABELS.map((label, i) => [i + 1, label]).reverse(), entry.mood), "mood")];
+    case "habit":
+      return [tellField("Which one", tellSelect(HABIT_TYPES.map((type) => [type, habitLabel(type)]), entry.habit_type), "habit_type")];
+    default:
+      throw new Error(`Unknown entry kind: ${entry.kind}`);
+  }
+}
+
+function buildTellCard(entry) {
+  const title = TELL_KINDS[entry.kind];
+  const card = document.createElement("li");
+  card.className = "tell-card";
+  card.dataset.kind = entry.kind;
+  const head = document.createElement("div");
+  head.className = "tell-head";
+  const tileIcon = document.querySelector(`.add-tile[data-add="${entry.kind}"] .line-icon`).cloneNode(true);
+  const name = document.createElement("h3");
+  name.textContent = title;
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "secondary tell-remove";
+  remove.textContent = "Remove";
+  remove.setAttribute("aria-label", `Remove: ${title}`);
+  head.append(tileIcon, name, remove);
+  const error = document.createElement("p");
+  error.className = "hint error";
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  card.append(head, ...tellFields(entry), tellField("Day", tellInput("date", entry.date, { required: "" }), "date"), error);
+  return card;
+}
+
+function showTellCount() {
+  const count = $("tell-cards").children.length;
+  $("tell-save").textContent = count > 1 ? `Save all ${count}` : "Save";
+}
+
+function onTellCards(ev) {
+  const card = ev.target.closest(".tell-card");
+  if (!card) return;
+  if (ev.target.closest(".tell-remove")) {
+    card.remove();
+    showTellCount();
+    if ($("tell-cards").children.length) $("log-question").focus();
+    else if (tellStale) closeLog();
+    else showLogStep(0);
+  } else if (ev.target.closest("[data-step]") || (ev.type === "input" && ev.target.dataset.field === "calories")) {
+    // The number is the user's own now.
+    card.querySelector(".tell-estimate")?.remove();
+  }
+}
+
+/* Save the cards one by one. A saved card leaves the list, so a second press
+ * sends only the ones that failed. */
+async function saveTell(ev) {
+  ev.preventDefault();
+  if (tellSaving) return;
+  tellSaving = true;
+  $("tell-fields").disabled = true;
+  $("log-close").disabled = true;
+  showLogError("");
+  let saved = 0;
+  for (const card of [...$("tell-cards").children]) {
+    const error = card.querySelector(".error");
+    error.hidden = true;
+    const values = Object.fromEntries([...card.querySelectorAll("[data-field]")].map((field) => [field.dataset.field, field.value]));
+    const { url, body } = tellRequest(card.dataset.kind, values);
+    try {
+      await fetchJson(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      saved += 1;
+      tellStale = true;
+      card.remove();
+    } catch (err) {
+      error.textContent = `Save failed: ${err.message}`;
+      error.hidden = false;
+    }
+  }
+  tellSaving = false;
+  $("tell-fields").disabled = false;
+  $("log-close").disabled = false;
+  showTellCount();
+  const failed = $("tell-cards").children.length;
+  if (failed) {
+    showLogError(`${saved} saved, ${failed} not saved. Try again.`);
+    return;
+  }
+  closeLog();
+  toast(saved === 1 ? "Entry saved" : `${saved} entries saved`);
+}
+
+/* The page loads once, after the steps close, so the rewards show once. */
+async function onLogClosed() {
+  if (tellRead) {
+    tellRead.abort();
+    tellRead = null;
+    setTellReading(false);
+  }
+  if (!tellStale) return;
+  tellStale = false;
+  try {
+    await loadData();
+  } catch (err) {
+    toast(`The entries are saved, but the page could not refresh: ${err.message}`);
   }
 }
 
@@ -2854,6 +3139,7 @@ function onAddTile(ev) {
   if (!tile) return;
   $("add-sheet").close();
   openLog(tile.dataset.target);
+  if (tile.dataset.add === "tell") $("tell-text").focus();
 }
 
 function buildQuestActions(quest) {
@@ -3721,6 +4007,23 @@ async function init() {
     else $("log-flow").close();
   });
   $("log-flow").addEventListener("click", onLogClick);
+  $("log-flow").addEventListener("close", onLogClosed);
+  $("log-flow").addEventListener("cancel", (ev) => {
+    if (tellSaving) ev.preventDefault();
+  });
+  $("tell-form").addEventListener("submit", readTell);
+  $("tell-text").addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || ev.isComposing) return;
+    ev.preventDefault();
+    $("tell-form").requestSubmit();
+  });
+  $("tell-manual").addEventListener("click", () => {
+    $("log-flow").close();
+    $("add-sheet").showModal();
+  });
+  $("tell-check").addEventListener("submit", saveTell);
+  $("tell-cards").addEventListener("click", onTellCards);
+  $("tell-cards").addEventListener("input", onTellCards);
   // The browser can only show a field error when the field is visible.
   $("log-flow").addEventListener("invalid", (ev) => {
     const details = ev.target.closest("details");

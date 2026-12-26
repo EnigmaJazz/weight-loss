@@ -1406,6 +1406,55 @@ done
 [ "$RECORD_TOAST" = "New record: most steps in a day, 9,300 steps" ] && step_ok "a new record shows a message" || step_fail "a new record shows a message (got '$RECORD_TOAST')"
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1; sleep 1
 
+# ---- 6.95 tell the fox (R5) --------------------------------------------------
+# The model is faked: one URL gives the state (GET) and the proposals (POST).
+echo "-- tell the fox"
+tell_eval() { playwright-cli --raw eval "$1" 2>&1 | tr -d '"'; }
+tell_route() { playwright-cli route "**/api/log/parse" "$@" --content-type=application/json >/dev/null 2>&1; }
+TELL_TILE="$(tell_eval "document.querySelector('[data-add=tell]').hidden")"
+[ "$TELL_TILE" = "true" ] && step_ok "the tell tile is hidden when the server has no model" || step_fail "the tell tile is hidden when the server has no model (got '$TELL_TILE')"
+
+TELL_WALK='{"kind":"exercise","date":"'"$TEST_DATE"'","exercise_type":"walk","duration_min":20}'
+TELL_GYM='{"kind":"exercise","date":"'"$TEST_DATE"'","exercise_type":"gym","duration_min":null}'
+TELL_MEAL='{"kind":"meal","date":"'"$TEST_DATE"'","calories":350,"calories_estimated":true,"description":"cheese <b>sandwich</b>"}'
+tell_route --body='{"enabled":true,"entries":['"$TELL_WALK,$TELL_MEAL,$TELL_GYM"']}'
+tell_eval "loadData()" >/dev/null; sleep 1
+open_log tell
+playwright-cli fill "#tell-text" "20 minute walk, a cheese sandwich and the gym" >/dev/null 2>&1
+playwright-cli press Enter >/dev/null 2>&1
+sleep 1
+TELL_CARDS="$(tell_eval "[document.querySelector('#log-question').textContent, ...[...document.querySelectorAll('.tell-card')].map(c => c.dataset.kind + ':' + (c.querySelector('[type=number]').value || 'empty')), document.querySelector('.tell-estimate') !== null, document.querySelector('.tell-card [data-field=description]').value, document.querySelector('#tell-save').textContent].join('|')")"
+[ "$TELL_CARDS" = "Is this right?|exercise:20|meal:350|exercise:empty|true|cheese <b>sandwich</b>|Save all 3" ] && step_ok "one sentence gives three cards to check" || step_fail "one sentence gives three cards to check (got '$TELL_CARDS')"
+
+# A missing number stops the save. Then: correct the meal, fill in the gym, and refuse the meal once.
+playwright-cli click "#tell-save" >/dev/null 2>&1
+TELL_BLOCKED="$(tell_eval "document.querySelectorAll('.tell-card').length + '|' + document.activeElement.dataset.field")"
+playwright-cli click '.tell-card[data-kind="meal"] [data-by="50"]' >/dev/null 2>&1
+playwright-cli click '.tell-card [data-set][data-value="45"]' >/dev/null 2>&1
+playwright-cli route "**/api/meals" --status=422 --body='{"detail":"bad meal"}' --content-type=application/json >/dev/null 2>&1
+playwright-cli click "#tell-save" >/dev/null 2>&1
+sleep 1
+TELL_FAILED="$(tell_eval "[document.querySelectorAll('.tell-card').length, document.querySelector('.tell-card .error').textContent, document.querySelector('#log-error').textContent, document.querySelector('.tell-estimate') !== null, document.querySelector('#reward').open].join('|')")"
+playwright-cli unroute "**/api/meals" >/dev/null 2>&1
+[ "$TELL_BLOCKED $TELL_FAILED" = "3|duration_min 1|Save failed: 422: bad meal|2 saved, 1 not saved. Try again.|false|false" ] && step_ok "a missing number stops the save, and a refused entry stays with its error" || step_fail "a missing number stops the save, and a refused entry stays with its error (got '$TELL_BLOCKED $TELL_FAILED')"
+playwright-cli click "#tell-save" >/dev/null 2>&1
+sleep 2
+TELL_SAVED="$(tell_eval "(async () => { const walks = (await fetchJson('/api/exercise')).entries.filter(e => e.duration_min === 20 || e.duration_min === 45).map(e => e.exercise_type).sort(); const meal = [...document.querySelectorAll('#meal-list .entry-row')].find(r => r.querySelector('.entry-description')); return [document.querySelector('#log-flow').open, walks.join(), meal.querySelector('.entry-calories').textContent, meal.querySelector('.entry-description').textContent].join('|'); })()")"
+[ "$TELL_SAVED" = "false|gym,walk|400.0 kcal|cheese <b>sandwich</b>" ] && step_ok "the second save sends only the failed entry, and the history shows the food" || step_fail "the second save sends only the failed entry, and the history shows the food (got '$TELL_SAVED')"
+
+playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
+tell_route --status=503 --body='{"detail":"not available"}'
+open_log tell
+playwright-cli fill "#tell-text" "a banana" >/dev/null 2>&1
+playwright-cli click "#tell-read" >/dev/null 2>&1
+sleep 1
+TELL_OFF="$(tell_eval "[document.querySelector('#log-error').textContent, document.querySelector('#tell-text').value, document.querySelector('#tell-read').disabled].join('|')")"
+playwright-cli click "#tell-manual" >/dev/null 2>&1
+TELL_OFF="$TELL_OFF|$(tell_eval "document.querySelector('#log-flow').open + '|' + document.querySelector('#add-sheet').open")"
+playwright-cli press Escape >/dev/null 2>&1
+playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
+[ "$TELL_OFF" = "I cannot read sentences at the moment.|a banana|false|false|true" ] && step_ok "without the model the fox says so and offers the normal buttons" || step_fail "without the model the fox says so and offers the normal buttons (got '$TELL_OFF')"
+
 # ---- 7. logout returns to the gate -----------------------------------------
 
 echo "-- logout"

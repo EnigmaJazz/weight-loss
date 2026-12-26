@@ -1103,6 +1103,8 @@
   <dialog id="add-sheet" aria-labelledby="add-title">
     <h2 id="add-title">What do you want to add?</h2>
     <div class="add-grid">
+      <!-- hidden until the server says that it has a language model (R5) -->
+      <button type="button" class="add-tile" data-add="tell" data-target="log-tell" hidden><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5c0 4-3.8 7-8.5 7-1 0-2-.1-2.9-.4L4.5 20.5l1-3.9c-1.3-1.3-2-3-2-5.1 0-4 3.8-7 8.5-7s8.5 3 8.5 7ZM8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>Tell the fox</button>
       <button type="button" class="add-tile" data-add="weight" data-target="log-weight"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 11a4.5 4.5 0 0 1 8 0ZM12 11l1.5-3"/></svg>Weight</button>
       <button type="button" class="add-tile" data-add="exercise" data-target="log-exercise"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6Z"/></svg>Exercise</button>
       <button type="button" class="add-tile" data-add="meal" data-target="log-meal"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 12v9M17 21v-7h-2.5V8c0-3 1-5 2.5-5Z"/></svg>Meal</button>
@@ -1232,6 +1234,27 @@
         <div class="log-picks" id="habit-chips" role="group" aria-label="Habits"></div>
         <p class="hint error" id="habit-error" role="alert" hidden></p>
       </div>
+    </section>
+
+    <!-- natural-language logging (R5): one sentence, then the entries that the
+         model found, for the user to check. app.js builds the cards. -->
+    <section class="log-kind" id="log-tell" hidden>
+      <form id="tell-form" autocomplete="off">
+        <div class="log-step" data-ask="What do you want to log?">
+          <textarea id="tell-text" aria-label="What you did, in one sentence" maxlength="300" rows="4" enterkeyhint="go" placeholder="20 minute walk and a cheese sandwich" required></textarea>
+          <button type="submit" id="tell-read" class="log-save">Read it</button>
+          <button type="button" class="secondary" id="tell-manual" hidden>Use the normal buttons</button>
+        </div>
+      </form>
+      <form id="tell-check" autocomplete="off">
+        <div class="log-step" data-ask="Is this right?" hidden>
+          <fieldset id="tell-fields">
+            <legend class="sr-only">Entries to save</legend>
+            <ul class="tell-cards" id="tell-cards"></ul>
+            <button type="submit" id="tell-save" class="log-save">Save</button>
+          </fieldset>
+        </div>
+      </form>
     </section>
 
     <!-- planned rest days (R3): app.js fills the list. -->
