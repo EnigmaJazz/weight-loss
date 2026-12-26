@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -1175,6 +1175,7 @@ function renderSavedMeals(meals) {
     btn.className = "secondary";
     btn.textContent = mealLabel(meal);
     btn.addEventListener("click", () => {
+      hideRecipe();
       $("meal-calories").value = meal.calories;
       $("meal-name").value = meal.name;
     });
@@ -2738,6 +2739,7 @@ function resetLogFields() {
   $("meal-name").value = "";
   $("meal-keep").checked = false;
   $("meal-name").required = false;
+  hideRecipe();
   fillWeight(chartData.weightEntries[0]?.weight_kg);
   $("mood-note").value = "";
   $("mood-submit").disabled = true;
@@ -2882,6 +2884,7 @@ async function loadTell() {
     /* the other tiles still work */
   }
   document.querySelector('[data-add="tell"]').hidden = !enabled;
+  $("recipe").hidden = !enabled;
 }
 
 function setTellReading(reading) {
@@ -3111,8 +3114,115 @@ async function saveTell(ev) {
   toast(saved === 1 ? "Entry saved" : `${saved} entries saved`);
 }
 
+/* ---- calories from a recipe photo ---------------------------------------- */
+
+const PHOTO_SIDE = 1600; // pixels; the server refuses more than 2000
+let recipeRead = null; // the AbortController of the photo that the model reads
+let recipe = null; // what the model found in the photo
+
+/* A hidden field with a value that is not valid would stop the form without a message. */
+function hideRecipe() {
+  $("recipe-result").hidden = true;
+  $("recipe-makes").value = "";
+  $("recipe-eaten").value = "";
+}
+
+/* A smaller JPEG copy. The copy has no location or other data of the photo. */
+async function shrinkPhoto(file) {
+  const photo = await createImageBitmap(file);
+  const { width, height } = fitWithin(photo.width, photo.height, PHOTO_SIDE);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d").drawImage(photo, 0, 0, width, height);
+  photo.close();
+  const blob = await new Promise((resolve) => { canvas.toBlob(resolve, "image/jpeg", 0.85); });
+  if (!blob) throw new Error("no JPEG");
+  return blob;
+}
+
+function setRecipeReading(reading) {
+  $("log-flow").setAttribute("aria-busy", String(reading));
+  for (const control of $("meal-form").querySelectorAll("button, input")) control.disabled = reading;
+  $("log-question").textContent = reading ? "Let me read it. This can take a minute…" : logSteps[logStep].dataset.ask;
+}
+
+function photoError(err) {
+  if (err.message.startsWith("429: ")) return `I need a rest: ${err.message.slice(5)}.`;
+  return "I cannot read photos at the moment.";
+}
+
+async function readRecipe() {
+  const [file] = $("recipe-file").files;
+  $("recipe-file").value = ""; // the same photo can be chosen again
+  if (!file || recipeRead) return;
+  const read = new AbortController();
+  recipeRead = read;
+  recipe = null;
+  hideRecipe();
+  showLogError("");
+  setRecipeReading(true);
+  $("log-question").focus();
+  let error = "I found no recipe in this photo. Make sure that the ingredients are in it.";
+  try {
+    const photo = await shrinkPhoto(file).catch(() => null);
+    if (photo) {
+      ({ recipe } = await fetchJson("/api/recipe/read", {
+        method: "POST",
+        headers: { "Content-Type": "image/jpeg" },
+        body: photo,
+        signal: read.signal,
+      }));
+    } else {
+      error = "I cannot open this photo. Try a different one.";
+    }
+  } catch (err) {
+    error = photoError(err);
+  }
+  if (read.signal.aborted) return; // the user closed the steps
+  recipeRead = null;
+  setRecipeReading(false);
+  if (recipe) showRecipe();
+  else showLogError(error);
+}
+
+function showRecipe() {
+  const { title, servings, printed_kcal: printed, ingredients, left_out: leftOut } = recipe;
+  $("meal-name").value = title;
+  $("recipe-makes-label").hidden = Boolean(printed);
+  $("recipe-makes").value = servings ?? "";
+  $("recipe-eaten").value = 1;
+  const notes = [printed
+    ? `The recipe says ${Math.round(printed)} kcal for one portion.`
+    : "This is an estimate from the ingredients. Check them below."];
+  if (!printed && leftOut) notes.push(`I could not use ${leftOut} of them, so the number is too low.`);
+  const uncounted = ingredients.filter((item) => !item.grams).map((item) => item.name);
+  if (!printed && uncounted.length) notes.push(`Not counted, because the recipe gives no amount: ${uncounted.join(", ")}.`);
+  if (!printed && !servings) notes.push("How many portions does the recipe make?");
+  $("recipe-note").textContent = notes.join(" ");
+  $("recipe-details").hidden = Boolean(printed);
+  $("recipe-details").open = false;
+  $("recipe-ingredients").replaceChildren(...ingredients.filter((item) => item.grams).map((item) => {
+    const li = document.createElement("li");
+    li.textContent = `${item.name}, ${item.grams} g: ${item.kcal} kcal`;
+    return li;
+  }));
+  $("recipe-result").hidden = false;
+  fillRecipeCalories();
+}
+
+/* Without the number of portions there is no sum, so the field stays empty. */
+function fillRecipeCalories() {
+  $("meal-calories").value = recipeCalories(recipe, Number($("recipe-makes").value), Number($("recipe-eaten").value)) ?? "";
+}
+
 /* The page loads once, after the steps close, so the rewards show once. */
 async function onLogClosed() {
+  if (recipeRead) {
+    recipeRead.abort();
+    recipeRead = null;
+    setRecipeReading(false);
+  }
   if (tellRead) {
     tellRead.abort();
     tellRead = null;
@@ -4287,6 +4397,9 @@ async function init() {
   $("entry-form").addEventListener("submit", addEntry);
   $("exercise-form").addEventListener("submit", addExercise);
   $("meal-form").addEventListener("submit", addMeal);
+  $("recipe-pick").addEventListener("click", () => $("recipe-file").click());
+  $("recipe-file").addEventListener("change", readRecipe);
+  for (const id of ["recipe-makes", "recipe-eaten"]) $(id).addEventListener("input", fillRecipeCalories);
   $("meal-keep").addEventListener("change", () => { $("meal-name").required = $("meal-keep").checked; });
   $("account-form").addEventListener("submit", saveAccount);
   $("password-form").addEventListener("submit", changePassword);

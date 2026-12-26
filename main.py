@@ -17,6 +17,7 @@ from constants import (
     DB_PATH,
     INDEX_HTML_PATH,
     NL_REQUESTS_PER_HOUR,
+    RECIPE_REQUESTS_PER_HOUR,
     STATIC_DIR,
     SW_PATH,
     THROTTLE_FREE_PER_ACCOUNT,
@@ -90,6 +91,7 @@ def init_app_state(
     app.state.ai_url = AI_URL
     app.state.ai_lock = asyncio.Lock()
     app.state.parse_limit = RateLimit(NL_REQUESTS_PER_HOUR, 60 * 60)
+    app.state.recipe_limit = RateLimit(RECIPE_REQUESTS_PER_HOUR, 60 * 60)
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.
     app.state.version = _cache_stamp()

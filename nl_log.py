@@ -91,7 +91,7 @@ _ENTRY_FIELDS: dict[str, Any] = {
 }
 
 
-def _object(properties: dict[str, Any]) -> dict[str, Any]:
+def json_object(properties: dict[str, Any]) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": properties,
@@ -100,29 +100,36 @@ def _object(properties: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_request(text: str) -> dict[str, Any]:
-    """The chat request that asks the model for the entries in ``text``."""
-    entries = {
-        "type": "array", "maxItems": NL_MAX_ENTRIES, "items": _object(_ENTRY_FIELDS),
-    }
+def json_request(
+    prompt: str, content: Any, name: str, schema: dict[str, Any], max_tokens: int
+) -> dict[str, Any]:
+    """The chat request for an answer that has the shape of ``schema``."""
     return {
         "temperature": 0,
-        "max_tokens": NL_MAX_TOKENS,
+        "max_tokens": max_tokens,
         "messages": [
-            {"role": "system", "content": _PROMPT},
-            {"role": "user", "content": text},
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": content},
         ],
         "response_format": {
             "type": "json_schema",
-            "json_schema": {
-                "name": "entries", "strict": True, "schema": _object({"entries": entries}),
-            },
+            "json_schema": {"name": name, "strict": True, "schema": schema},
         },
         "chat_template_kwargs": {"enable_thinking": False},
     }
 
 
-def _number(value: Any, low: float, high: float) -> Optional[float]:
+def build_request(text: str) -> dict[str, Any]:
+    """The chat request that asks the model for the entries in ``text``."""
+    entries = {
+        "type": "array", "maxItems": NL_MAX_ENTRIES, "items": json_object(_ENTRY_FIELDS),
+    }
+    return json_request(
+        _PROMPT, text, "entries", json_object({"entries": entries}), NL_MAX_TOKENS
+    )
+
+
+def number(value: Any, low: float, high: float) -> Optional[float]:
     """``value`` if it is a number from ``low`` to ``high``, else None."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
@@ -171,7 +178,7 @@ def _minutes(text: str, raw: dict[str, Any]) -> Optional[int]:
         return None
     stated = _stated_numbers(text)
     hours, minutes = (
-        _number(raw.get(key) or 0, 0, NL_MAX_MINUTES) for key in ("hours", "minutes")
+        number(raw.get(key) or 0, 0, NL_MAX_MINUTES) for key in ("hours", "minutes")
     )
     if hours is None or minutes is None:
         return None
@@ -183,8 +190,8 @@ def _minutes(text: str, raw: dict[str, Any]) -> Optional[int]:
 
 
 def _weight_kg(text: str, raw: dict[str, Any]) -> Optional[float]:
-    value = _number(raw.get("weight"), 0, 1000)
-    extra_lb = _number(raw.get("extra_lb") or 0, 0, 14)
+    value = number(raw.get("weight"), 0, 1000)
+    extra_lb = number(raw.get("extra_lb") or 0, 0, 14)
     unit = raw.get("weight_unit")
     if value is None or extra_lb is None or unit not in tuple(WEIGHT_UNITS):
         return None
@@ -192,7 +199,7 @@ def _weight_kg(text: str, raw: dict[str, Any]) -> Optional[float]:
         return None
     if not {value, extra_lb} <= _stated_numbers(text) | {0}:
         return None
-    return _number(to_kg(value, unit, extra_lb), NL_MIN_WEIGHT_KG, NL_MAX_WEIGHT_KG)
+    return number(to_kg(value, unit, extra_lb), NL_MIN_WEIGHT_KG, NL_MAX_WEIGHT_KG)
 
 
 def _description(text: str, words: Any) -> Optional[str]:
@@ -230,7 +237,7 @@ def _entry(text: str, raw: Any, today: date) -> Optional[ProposedEntry]:
             duration_min=_minutes(text, raw),
         )
     if kind == "meal":
-        calories = _number(raw.get("calories"), 1, NL_MAX_KCAL)
+        calories = number(raw.get("calories"), 1, NL_MAX_KCAL)
         stated = calories is not None and bool(
             _CALORIE_WORDS.search(text) and calories in _stated_numbers(text)
         )
@@ -243,7 +250,7 @@ def _entry(text: str, raw: Any, today: date) -> Optional[ProposedEntry]:
     if kind == "weight":
         return ProposedEntry(kind, day, weight_kg=_weight_kg(text, raw))
     if kind == "mood":
-        mood = _number(raw.get("mood"), 1, 5)
+        mood = number(raw.get("mood"), 1, 5)
         if mood is not None and mood == int(mood):
             return ProposedEntry(kind, day, mood=int(mood))
     if kind == "habit" and raw.get("habit") in HABIT_TYPES:

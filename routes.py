@@ -1,11 +1,12 @@
 """HTTP API routes for the weight-loss tracker."""
 
 import asyncio
-import asyncio
 import hmac
 import json
 import re
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal, Optional
@@ -13,6 +14,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.datastructures import State
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from py_vapid import Vapid
@@ -50,6 +52,8 @@ from constants import (
     PRIMARY_GOALS,
     PUBLIC_URL,
     QUEST_LEVELS,
+    RECIPE_MAX_BYTES,
+    RECIPE_TIMEOUT_S,
     RECOMMEND_HISTORY_DAYS,
     RESET_TOKEN_EXPIRY_SECONDS,
     REST_DAYS_PER_SPAN,
@@ -92,6 +96,7 @@ import momentum
 import nl_log
 import notifications
 import quests
+import recipe
 import recommend
 import records
 import rest
@@ -1418,6 +1423,25 @@ async def delete_saved_meal(
 # ---- natural-language logging (R5) ------------------------------------------
 
 
+async def _ask_model(state: State, body: dict[str, Any], limit_s: float) -> str:
+    """The model's answer. One request at a time: other programs share the
+    model. The time limit includes the wait for the lock."""
+    async with asyncio.timeout(limit_s), state.ai_lock:
+        return await ai_client.complete(state.ai_url, body)
+
+
+@contextmanager
+def _model_faults() -> Iterator[None]:
+    """503 when the model does not answer, or when its answer is not usable.
+    The reason in the log never holds what the user sent."""
+    try:
+        yield
+    except (ai_client.ModelError, TimeoutError, ValueError) as exc:
+        reason = str(exc) if isinstance(exc, ai_client.ModelError) else type(exc).__name__
+        logger.warning("the language model gave no usable answer: %s", reason)
+        raise HTTPException(status_code=503, detail="not available") from exc
+
+
 @router.get("/api/log/parse")
 async def get_parse_state(
     request: Request, _user: User = Depends(require_user)
@@ -1443,20 +1467,30 @@ async def parse_log(
     if match:
         return {"entries": [asdict(match)]}
     _refuse_wait(state.parse_limit.take(user.id, time.monotonic()))
-    try:
-        # One request at a time: other programs share the model. The time limit
-        # includes the wait for the lock.
-        async with asyncio.timeout(NL_TIMEOUT_S), state.ai_lock:
-            answer = await ai_client.complete(
-                state.ai_url, nl_log.build_request(payload.text)
-            )
+    with _model_faults():
+        answer = await _ask_model(state, nl_log.build_request(payload.text), NL_TIMEOUT_S)
         entries = nl_log.read_answer(answer, payload.text, date.today())
-    except (ai_client.ModelError, TimeoutError, ValueError) as exc:
-        reason = str(exc) if isinstance(exc, ai_client.ModelError) else type(exc).__name__
-        logger.warning("the language model gave no entries: %s", reason)
-        raise HTTPException(status_code=503, detail="not available") from exc
     entries = saved_meals.use_saved_meals(entries, saved)
     return {"entries": [asdict(entry) for entry in entries]}
+
+
+@router.post("/api/recipe/read")
+async def read_recipe(
+    request: Request, user: User = Depends(require_user)
+) -> dict[str, Any]:
+    """Read the recipe in one JPEG photo, sent as the request body. This stores
+    nothing: the photo goes only to the model at WEIGHT_LOSS_AI_URL."""
+    state = request.app.state
+    if not state.ai_url:
+        raise HTTPException(status_code=503, detail="not available")
+    photo = await _read_body(request, RECIPE_MAX_BYTES)
+    if not recipe.is_small_jpeg(photo):
+        raise HTTPException(status_code=422, detail="the photo must be a small JPEG")
+    _refuse_wait(state.recipe_limit.take(user.id, time.monotonic()))
+    with _model_faults():
+        answer = await _ask_model(state, recipe.build_request(photo), RECIPE_TIMEOUT_S)
+        reading = recipe.read_answer(answer)
+    return {"recipe": asdict(reading) if reading else None}
 
 
 # ---- mood and habit logging (r1-quests-xp S3a) -------------------------------
@@ -2025,12 +2059,12 @@ async def delete_import_key(
     return await _import_key_view(db, user)
 
 
-async def _read_import_body(request: Request) -> bytes:
+async def _read_body(request: Request, most: int) -> bytes:
     """The request body, or 413 as soon as it passes the size limit."""
     body = bytearray()
     async for chunk in request.stream():
         body += chunk
-        if len(body) > IMPORT_MAX_BODY_BYTES:
+        if len(body) > most:
             raise HTTPException(status_code=413, detail="payload is too large")
     return bytes(body)
 
@@ -2057,7 +2091,7 @@ async def import_health(
     same payload again changes nothing. The body is read here and not as a
     model, so the key is checked before anything is parsed. A payload with
     ``"test": true`` is checked but not stored."""
-    body = await _read_import_body(request)
+    body = await _read_body(request, IMPORT_MAX_BODY_BYTES)
     batch, is_test = await asyncio.to_thread(
         _parse_import, body, datetime.now(timezone.utc)
     )
