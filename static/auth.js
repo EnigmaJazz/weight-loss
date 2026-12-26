@@ -1,4 +1,4 @@
-/* Weight Loss Tracker — auth-gate form validation, shared by the SPA and
+/* Thrivefox — auth-gate form validation, shared by the SPA and
  * node:test. Classic-script UMD: assigns `AuthForm` on globalThis for the
  * browser and `module.exports` for node:test. static/index.html loads this
  * BEFORE app.js.

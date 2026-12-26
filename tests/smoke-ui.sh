@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# smoke-ui.sh — Browser smoke test for the Weight Loss Tracker SPA.
+# smoke-ui.sh — Browser smoke test for the Thrivefox SPA.
 #
 # Drives the real browser UI via playwright-cli (installed globally, skill at
 # ~/.claude/skills/playwright-cli). Verifies the full user loop:
@@ -101,7 +101,7 @@ trap cleanup EXIT
 command -v playwright-cli >/dev/null || { echo "error: playwright-cli not installed"; exit 1; }
 curl -s -o /dev/null "$BASE_URL/" || { echo "error: app not reachable at $BASE_URL (is the service running?)"; exit 1; }
 
-echo "== Weight Loss Tracker UI smoke test"
+echo "== Thrivefox UI smoke test"
 echo "   target: $BASE_URL  (user: $TEST_USER, entry: $TEST_DATE $TEST_WEIGHT kg)"
 
 # ---- 1. page loads: gate first ---------------------------------------------
@@ -110,10 +110,10 @@ echo "-- page load (unauthenticated gate)"
 playwright-cli open "$BASE_URL" --browser="$BROWSER" >/dev/null 2>&1 || { echo "error: could not open browser ($BROWSER)"; exit 1; }
 
 TITLE="$(playwright-cli --raw eval 'document.title' 2>&1 | tr -d '"')"
-if [ "$TITLE" = "Weight Loss Tracker" ]; then
-  step_ok "page title is 'Weight Loss Tracker'"
+if [ "$TITLE" = "Thrivefox" ]; then
+  step_ok "page title is 'Thrivefox'"
 else
-  step_fail "page title is 'Weight Loss Tracker' (got '$TITLE')"
+  step_fail "page title is 'Thrivefox' (got '$TITLE')"
 fi
 # game-appearance: the fox mascot must render visibly in the header lockup
 # (visual selector only — no text pin).

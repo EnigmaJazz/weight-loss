@@ -13,6 +13,7 @@ from starlette.responses import Response
 
 from constants import (
     AI_URL,
+    APP_NAME,
     DB_PATH,
     INDEX_HTML_PATH,
     NL_REQUESTS_PER_HOUR,
@@ -118,7 +119,7 @@ def create_app(
             logger.info("scheduler stopped")
         app.state.db.close()
 
-    app = FastAPI(title="Weight Loss Tracker", lifespan=lifespan)
+    app = FastAPI(title=APP_NAME, lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
     app.include_router(router)
 

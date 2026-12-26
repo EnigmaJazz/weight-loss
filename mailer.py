@@ -23,6 +23,7 @@ import smtplib
 from email.message import EmailMessage
 
 from constants import (
+    APP_NAME,
     SMTP_FROM,
     SMTP_HOST,
     SMTP_PASS,
@@ -33,9 +34,9 @@ from constants import (
 
 logger = get_logger("mailer")
 
-RESET_SUBJECT = "Weight Loss Tracker — password reset"
+RESET_SUBJECT = f"{APP_NAME} — password reset"
 RESET_BODY_TEMPLATE = (
-    "A password reset was requested for your Weight Loss Tracker account.\n"
+    f"A password reset was requested for your {APP_NAME} account.\n"
     "\n"
     "Open this link to choose a new password:\n"
     "{reset_url}\n"

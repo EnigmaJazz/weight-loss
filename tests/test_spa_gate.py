@@ -19,6 +19,7 @@ import pytest
 
 from constants import (
     ACCENT_COLORS,
+    APP_NAME,
     COLLECTIBLE_CATALOG,
     DAILY_PLANT_SPOTS,
     EXERCISE_TYPES,
@@ -2225,3 +2226,15 @@ async def test_every_card_of_journey_and_me_opens_its_view(client):
     # A new load, for example after a save on Me, must not leave the open view.
     assert "switchTab(" not in _js_fn_body(body, "loadData")
     assert "closeViews()" in _js_fn_body(body, "switchTab")
+
+
+@pytest.mark.asyncio
+async def test_the_app_has_one_name_everywhere(client):
+    html = (await client.get("/")).text
+    manifest = (await client.get("/static/manifest.webmanifest")).json()
+    worker = (await client.get("/sw.js")).text
+    assert f"<title>{APP_NAME}</title>" in html and f"<h1>{APP_NAME}</h1>" in html
+    assert manifest["name"] == manifest["short_name"] == APP_NAME
+    assert f'data.title || "{APP_NAME}"' in worker
+    for text in (html, worker, str(manifest)):
+        assert "Weight Loss Tracker" not in text

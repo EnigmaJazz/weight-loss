@@ -1,4 +1,4 @@
-/* Weight Loss Tracker — pure display formatters shared by the SPA and tests.
+/* Thrivefox — pure display formatters shared by the SPA and tests.
  * Classic-script UMD: assigns `WeightFormat` on globalThis for the browser and
  * `module.exports` for node:test. static/index.html loads this BEFORE app.js. */
 "use strict";

@@ -1,4 +1,4 @@
-/* Weight Loss Tracker — vanilla JS SPA.
+/* Thrivefox — vanilla JS SPA.
  * Formats the API's raw values (kg + lb + stone + BMI) for display.
  * Rounding to one decimal is done here, never in the API. */
 "use strict";

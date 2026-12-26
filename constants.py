@@ -22,7 +22,7 @@ STATIC_DIR = str(BASE_DIR / "static")
 INDEX_HTML_PATH = str(BASE_DIR / "static" / "index.html")
 SW_PATH = str(BASE_DIR / "static" / "sw.js")
 
-APP_NAME = "Weight Loss Tracker"
+APP_NAME = "Thrivefox"
 
 VAPID_SUBJECT = "mailto:weight-tracker@localhost"
 
@@ -182,7 +182,7 @@ NOTIFICATION_MESSAGES: dict[str, tuple[tuple[str, str], ...]] = {
     ),
 }
 
-TEST_NOTIFICATION_TITLE = "Weight Loss Tracker"
+TEST_NOTIFICATION_TITLE = APP_NAME
 TEST_NOTIFICATION_BODY = "Test notification — push works!"
 
 # Celebration message pool for checkpoint-earn pushes (checkpoint-celebrations).

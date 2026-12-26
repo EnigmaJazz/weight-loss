@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate PWA icons for the Weight Loss Tracker (pure stdlib, no deps).
+"""Generate PWA icons for the Thrivefox (pure stdlib, no deps).
 
 Draws the island fox mascot on the app's green background by parsing the
 shared <symbol id="island-fox-symbol"> straight out of static/index.html, so
