@@ -13,12 +13,12 @@ from fastapi import FastAPI
 import ai_client
 import recipe
 from constants import (
-    RECIPE_MAX_BYTES,
+    PHOTO_MAX_BYTES,
     RECIPE_MAX_INGREDIENTS,
-    RECIPE_MAX_SIDE,
-    RECIPE_REQUESTS_PER_HOUR,
+    PHOTO_MAX_SIDE,
+    PHOTO_REQUESTS_PER_HOUR,
 )
-from models import RecipeIngredient, RecipeReading
+from models import PhotoFood, RecipeReading
 from tests.test_nl_log import FAKE_URL
 
 Pair = tuple[httpx.AsyncClient, httpx.AsyncClient]
@@ -51,8 +51,8 @@ def _answer(**fields: Any) -> str:
     [
         (_jpeg(), True),
         (_jpeg(marker=0xC2), True),  # progressive
-        (_jpeg(RECIPE_MAX_SIDE, RECIPE_MAX_SIDE), True),
-        (_jpeg(RECIPE_MAX_SIDE + 1, 10), False),
+        (_jpeg(PHOTO_MAX_SIDE, PHOTO_MAX_SIDE), True),
+        (_jpeg(PHOTO_MAX_SIDE + 1, 10), False),
         (_jpeg(10, 65_535), False),
         (_jpeg(0, 10), False),
         (_jpeg(marker=0xC4), False),  # no segment with a size
@@ -72,7 +72,7 @@ def test_only_a_jpeg_of_a_limited_size_is_accepted(data: bytes, accepted: bool) 
 def test_our_code_calculates_the_calories() -> None:
     assert recipe.read_answer(_answer()) == RecipeReading(
         title="Chilli", servings=4, printed_kcal=None,
-        ingredients=[RecipeIngredient("beef mince", 500, 870), RecipeIngredient("oil", 15, 135)],
+        ingredients=[PhotoFood("beef mince", 500, 870), PhotoFood("oil", 15, 135)],
     )
 
 
@@ -81,7 +81,7 @@ def test_a_food_without_an_amount_is_kept_so_that_the_page_can_name_it() -> None
     rice = {"name": "rice", "amount": None, "grams": 300, "kcal_per_100g": 130}
     reading = recipe.read_answer(_answer(ingredients=[oil, rice]))
     assert reading and reading.left_out == 0
-    assert reading.ingredients == [RecipeIngredient("oil", 100, 900), RecipeIngredient("rice", 0, 0)]
+    assert reading.ingredients == [PhotoFood("oil", 100, 900), PhotoFood("rice", 0, 0)]
 
 
 def test_printed_calories_need_no_ingredients() -> None:
@@ -107,7 +107,7 @@ def test_values_that_are_not_possible_are_left_out(bad: Any) -> None:
         _answer(title=bad, servings=bad, printed_kcal=bad, ingredients=items)
     )
     assert reading
-    assert reading.ingredients == [RecipeIngredient("oil", 100, 900)]
+    assert reading.ingredients == [PhotoFood("oil", 100, 900)]
     assert reading.left_out == len(items) - 1
     assert reading.servings is None and reading.printed_kcal is None
 
@@ -199,7 +199,7 @@ async def test_a_bad_photo_does_not_reach_the_model(
 ) -> None:
     assert (await _read(auth_client, b"GIF89a")).status_code == 422
     assert (await _read(auth_client, _jpeg(9000, 9000))).status_code == 422
-    big = _jpeg() + bytes(RECIPE_MAX_BYTES)
+    big = _jpeg() + bytes(PHOTO_MAX_BYTES)
     assert (await _read(auth_client, big)).status_code == 413
     assert reader.photos == []
 
@@ -217,7 +217,7 @@ async def test_a_bad_answer_is_503_and_is_not_logged(
 @pytest.mark.asyncio
 async def test_photos_have_a_limit_for_each_user(pair: Pair, reader: FakeReader) -> None:
     alice, bob = pair
-    for _ in range(RECIPE_REQUESTS_PER_HOUR):
+    for _ in range(PHOTO_REQUESTS_PER_HOUR):
         assert (await _read(alice, _jpeg())).status_code == 200
     assert (await _read(alice, _jpeg())).status_code == 429
     assert (await _read(bob, _jpeg())).status_code == 200

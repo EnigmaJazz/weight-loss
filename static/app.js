@@ -1175,7 +1175,7 @@ function renderSavedMeals(meals) {
     btn.className = "secondary";
     btn.textContent = mealLabel(meal);
     btn.addEventListener("click", () => {
-      hideRecipe();
+      hidePhoto();
       $("meal-calories").value = meal.calories;
       $("meal-name").value = meal.name;
     });
@@ -2739,7 +2739,7 @@ function resetLogFields() {
   $("meal-name").value = "";
   $("meal-keep").checked = false;
   $("meal-name").required = false;
-  hideRecipe();
+  hidePhoto();
   fillWeight(chartData.weightEntries[0]?.weight_kg);
   $("mood-note").value = "";
   $("mood-submit").disabled = true;
@@ -2884,7 +2884,7 @@ async function loadTell() {
     /* the other tiles still work */
   }
   document.querySelector('[data-add="tell"]').hidden = !enabled;
-  $("recipe").hidden = !enabled;
+  $("meal-photo").hidden = !enabled;
 }
 
 function setTellReading(reading) {
@@ -3114,17 +3114,22 @@ async function saveTell(ev) {
   toast(saved === 1 ? "Entry saved" : `${saved} entries saved`);
 }
 
-/* ---- calories from a recipe photo ---------------------------------------- */
+/* ---- calories from a photo of a recipe or a plate ------------------------ */
 
 const PHOTO_SIDE = 1600; // pixels; the server refuses more than 2000
-let recipeRead = null; // the AbortController of the photo that the model reads
-let recipe = null; // what the model found in the photo
+let photoRead = null; // the AbortController of the photo that the model reads
+let recipe = null; // what the model found in the photo of a recipe
+
+function showPlateAsk(open) {
+  $("plate-ask").hidden = !open;
+  $("plate-pick").setAttribute("aria-expanded", String(open));
+}
 
 /* A hidden field with a value that is not valid would stop the form without a message. */
-function hideRecipe() {
-  $("recipe-result").hidden = true;
-  $("recipe-makes").value = "";
-  $("recipe-eaten").value = "";
+function hidePhoto() {
+  showPlateAsk(false);
+  $("photo-result").hidden = true;
+  for (const id of ["plate-name", "plate-weight", "recipe-makes", "recipe-eaten"]) $(id).value = "";
 }
 
 /* A smaller JPEG copy. The copy has no location or other data of the photo. */
@@ -3141,10 +3146,10 @@ async function shrinkPhoto(file) {
   return blob;
 }
 
-function setRecipeReading(reading) {
+function setPhotoReading(reading) {
   $("log-flow").setAttribute("aria-busy", String(reading));
   for (const control of $("meal-form").querySelectorAll("button, input")) control.disabled = reading;
-  $("log-question").textContent = reading ? "Let me read it. This can take a minute…" : logSteps[logStep].dataset.ask;
+  $("log-question").textContent = reading ? "Let me look at it. This can take a minute…" : logSteps[logStep].dataset.ask;
 }
 
 function photoError(err) {
@@ -3152,27 +3157,25 @@ function photoError(err) {
   return "I cannot read photos at the moment.";
 }
 
-async function readRecipe() {
-  const [file] = $("recipe-file").files;
-  $("recipe-file").value = ""; // the same photo can be chosen again
-  if (!file || recipeRead) return;
+/* Send the photo from a file input. `send` gives the request for the small
+ * photo, `show` returns false when the model found nothing. */
+async function readPhoto(input, { send, show, nothing }) {
+  const [file] = input.files;
+  input.value = ""; // the same photo can be chosen again
+  if (!file || photoRead) return;
   const read = new AbortController();
-  recipeRead = read;
-  recipe = null;
-  hideRecipe();
+  photoRead = read;
+  $("photo-result").hidden = true;
   showLogError("");
-  setRecipeReading(true);
+  setPhotoReading(true);
   $("log-question").focus();
-  let error = "I found no recipe in this photo. Make sure that the ingredients are in it.";
+  let answer = null;
+  let error = nothing;
   try {
     const photo = await shrinkPhoto(file).catch(() => null);
     if (photo) {
-      ({ recipe } = await fetchJson("/api/recipe/read", {
-        method: "POST",
-        headers: { "Content-Type": "image/jpeg" },
-        body: photo,
-        signal: read.signal,
-      }));
+      const { url, type, body } = await send(photo);
+      answer = await fetchJson(url, { method: "POST", headers: { "Content-Type": type }, body, signal: read.signal });
     } else {
       error = "I cannot open this photo. Try a different one.";
     }
@@ -3180,15 +3183,69 @@ async function readRecipe() {
     error = photoError(err);
   }
   if (read.signal.aborted) return; // the user closed the steps
-  recipeRead = null;
-  setRecipeReading(false);
-  if (recipe) showRecipe();
-  else showLogError(error);
+  photoRead = null;
+  setPhotoReading(false);
+  if (!answer || !show(answer)) showLogError(error);
 }
 
-function showRecipe() {
+function readRecipe() {
+  hidePhoto();
+  return readPhoto($("recipe-file"), {
+    send: (photo) => ({ url: "/api/recipe/read", type: "image/jpeg", body: photo }),
+    show: showRecipe,
+    nothing: "I found no recipe in this photo. Make sure that the ingredients are in it.",
+  });
+}
+
+function base64Of(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(",") + 1));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+function readPlate() {
+  const name = $("plate-name").value.trim();
+  const weight = Number($("plate-weight").value) || null;
+  return readPhoto($("plate-file"), {
+    send: async (photo) => ({ url: "/api/plate/read", type: "application/json", body: JSON.stringify({ photo: await base64Of(photo), name, weight_g: weight }) }),
+    show: ({ plate }) => showPlate(plate, name),
+    nothing: "I see no food in this photo. Try a different one.",
+  });
+}
+
+function showPhoto(notes, foods) {
+  $("photo-note").textContent = notes.join(" ");
+  $("photo-details").hidden = !foods.length;
+  $("photo-details").open = false;
+  $("photo-foods").replaceChildren(...foods.map((item) => {
+    const li = document.createElement("li");
+    li.textContent = `${item.name}, ${item.grams} g: ${item.kcal} kcal`;
+    return li;
+  }));
+  $("photo-result").hidden = false;
+}
+
+/* The boxes for the name and the weight stay open, so that the user can try again. */
+function showPlate(plate, name) {
+  if (!plate) return false;
+  $("recipe-portions").hidden = true;
+  if (name) $("meal-name").value = name;
+  $("meal-calories").value = Math.max(1, plate.foods.reduce((sum, item) => sum + item.kcal, 0));
+  showPhoto([plate.weighed
+    ? "This is an estimate from the photo and your weight. Check the foods below."
+    : "This is a rough estimate, because I had to guess the weight. Check the foods below."], plate.foods);
+  return true;
+}
+
+function showRecipe(answer) {
+  ({ recipe } = answer);
+  if (!recipe) return false;
   const { title, servings, printed_kcal: printed, ingredients, left_out: leftOut } = recipe;
   $("meal-name").value = title;
+  $("recipe-portions").hidden = false;
   $("recipe-makes-label").hidden = Boolean(printed);
   $("recipe-makes").value = servings ?? "";
   $("recipe-eaten").value = 1;
@@ -3199,16 +3256,9 @@ function showRecipe() {
   const uncounted = ingredients.filter((item) => !item.grams).map((item) => item.name);
   if (!printed && uncounted.length) notes.push(`Not counted, because the recipe gives no amount: ${uncounted.join(", ")}.`);
   if (!printed && !servings) notes.push("How many portions does the recipe make?");
-  $("recipe-note").textContent = notes.join(" ");
-  $("recipe-details").hidden = Boolean(printed);
-  $("recipe-details").open = false;
-  $("recipe-ingredients").replaceChildren(...ingredients.filter((item) => item.grams).map((item) => {
-    const li = document.createElement("li");
-    li.textContent = `${item.name}, ${item.grams} g: ${item.kcal} kcal`;
-    return li;
-  }));
-  $("recipe-result").hidden = false;
+  showPhoto(notes, printed ? [] : ingredients.filter((item) => item.grams));
   fillRecipeCalories();
+  return true;
 }
 
 /* Without the number of portions there is no sum, so the field stays empty. */
@@ -3218,10 +3268,10 @@ function fillRecipeCalories() {
 
 /* The page loads once, after the steps close, so the rewards show once. */
 async function onLogClosed() {
-  if (recipeRead) {
-    recipeRead.abort();
-    recipeRead = null;
-    setRecipeReading(false);
+  if (photoRead) {
+    photoRead.abort();
+    photoRead = null;
+    setPhotoReading(false);
   }
   if (tellRead) {
     tellRead.abort();
@@ -4399,6 +4449,11 @@ async function init() {
   $("meal-form").addEventListener("submit", addMeal);
   $("recipe-pick").addEventListener("click", () => $("recipe-file").click());
   $("recipe-file").addEventListener("change", readRecipe);
+  $("plate-pick").addEventListener("click", () => showPlateAsk($("plate-ask").hidden));
+  $("plate-choose").addEventListener("click", () => {
+    if ($("plate-weight").reportValidity()) $("plate-file").click();
+  });
+  $("plate-file").addEventListener("change", readPlate);
   for (const id of ["recipe-makes", "recipe-eaten"]) $(id).addEventListener("input", fillRecipeCalories);
   $("meal-keep").addEventListener("change", () => { $("meal-name").required = $("meal-keep").checked; });
   $("account-form").addEventListener("submit", saveAccount);
