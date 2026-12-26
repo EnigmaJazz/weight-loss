@@ -1,6 +1,6 @@
 """The words of the push notifications: (title, body) pairs, one pool for each type.
 
-A message goes out without a look at the user's day, so it must be true for
+A message from NOTIFICATION_MESSAGES goes out without a look at the user's day, so it must be true for
 everybody: it never says that something is missing, late or lost. It never
 judges food, weight or a day off. The health facts follow the public NHS advice."""
 
@@ -188,6 +188,23 @@ NOTIFICATION_MESSAGES: dict[str, tuple[Message, ...]] = {
     "reminder": _WEIGH_IN,
     "exercise": _EXERCISE,
 }
+
+# For a day with open quests. choose_message puts the name of an open quest in
+# place of {quest} and the number of open quests in place of {count}.
+LAST_QUEST_MESSAGES: tuple[Message, ...] = (
+    ("One bud left", "It opens with this quest: {quest}."),
+    ("Your plant is nearly in bloom", "One quest to go: {quest}."),
+    ("The last bud is waiting", "{quest}. Then the whole plant is in flower."),
+    ("So close to a Great Day", "Only this one is open: {quest}."),
+    ("The fox is looking at one bud", "{quest}. Shall we open it?"),
+)
+OPEN_QUESTS_MESSAGES: tuple[Message, ...] = (
+    ("{count} buds to open", "Here is one to start with: {quest}."),
+    ("Pick a bud", "{count} are waiting. How about this one: {quest}?"),
+    ("The fox has a suggestion", "{quest}. It is one of your {count} open quests."),
+    ("Your plant has {count} buds", "This one could open today: {quest}."),
+    ("A quest for you", "{quest}. One small step, one flower."),
+)
 
 # Sent when the user earns a checkpoint. pick_celebration puts the percentage
 # of the goal in place of {percent}.

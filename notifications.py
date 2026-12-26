@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import random
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Literal
 
@@ -13,12 +14,21 @@ from py_vapid import Vapid, b64urlencode
 from pywebpush import WebPushException, webpush
 
 from constants import (
+    DAILY_NOTIFICATION_TYPES,
+    MOVE_QUEST_KEYS,
+    QUEST_MESSAGE_DAYS,
     VAPID_SUBJECT,
     get_logger,
 )
 from database import Database, run_db
-from messages import CELEBRATION_MESSAGES, NOTIFICATION_MESSAGES, Message
-from models import PushResult, PushSubscription
+from messages import (
+    CELEBRATION_MESSAGES,
+    LAST_QUEST_MESSAGES,
+    NOTIFICATION_MESSAGES,
+    OPEN_QUESTS_MESSAGES,
+    Message,
+)
+from models import NotificationDay, PushResult, PushSubscription, Quest
 
 logger = get_logger("notifications")
 
@@ -107,6 +117,34 @@ def message_for_day(notif_type: str, user_id: int, day: date) -> Message:
     pool = list(NOTIFICATION_MESSAGES[notif_type])
     random.Random(f"{user_id}:{notif_type}").shuffle(pool)
     return pool[day.toordinal() % len(pool)]
+
+
+def _quest_message(quests: Sequence[Quest], count: int, turn: int) -> Message:
+    """A message that names one of ``quests``; ``count`` is all the open quests."""
+    pool = LAST_QUEST_MESSAGES if count == 1 else OPEN_QUESTS_MESSAGES
+    title, body = pool[turn % len(pool)]
+    quest = quests[turn % len(quests)].title
+    return title.format(count=count), body.format(count=count, quest=quest)
+
+
+def choose_message(notif_type: str, user_id: int, today: NotificationDay) -> Message | None:
+    """The scheduled message that fits the user's day, or None when the user
+    already did what it asks for, or rests. Each third day it names an open
+    quest; the size of a daily pool must not be a multiple of three, or some of
+    its messages would never be shown."""
+    if notif_type == "reminder" and today.facts.has_weight:
+        return None
+    if notif_type == "exercise" and (today.rests or today.facts.exercise_min):
+        return None
+    turn, offset = divmod(today.day.toordinal(), QUEST_MESSAGE_DAYS)
+    if notif_type in DAILY_NOTIFICATION_TYPES and not offset and not today.rests:
+        named = [
+            quest for quest in today.open_quests
+            if notif_type == "tip" or quest.quest_key in MOVE_QUEST_KEYS
+        ]
+        if named:
+            return _quest_message(named, len(today.open_quests), turn)
+    return message_for_day(notif_type, user_id, today.day)
 
 
 def pick_celebration(percent: int, rng: random.Random | None = None) -> tuple[str, str]:

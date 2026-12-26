@@ -1,7 +1,7 @@
 """Background scheduler: fires daily/weekly notifications once per period."""
 
 import asyncio
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from constants import (
@@ -10,7 +10,9 @@ from constants import (
     get_logger,
 )
 from database import Database, run_db
+from models import NotificationDay
 import notifications
+import quests
 
 logger = get_logger("scheduler")
 
@@ -35,6 +37,20 @@ def _due_this_week(now: datetime, scheduled_time: str, weekday: int | None) -> b
     return now.weekday() == weekday
 
 
+async def _read_day(db: Database, user_id: int, day: date) -> NotificationDay:
+    """The user's day so far. It makes no quests: a user who did not open the app
+    today has none, and then no message names one."""
+    day_str = day.isoformat()
+    facts = await run_db(db.quest_detection_facts, user_id, day_str)
+    rows = quests.reconcile(await run_db(db.list_quests_for_date, user_id, day_str), facts)
+    return NotificationDay(
+        day=day,
+        facts=facts,
+        rests=day_str in await run_db(db.list_rest_days, user_id),
+        open_quests=[quest for quest in rows if quest.status == "open"],
+    )
+
+
 async def run_due_checks(app_state: Any, now: datetime) -> int:
     """Send any notification types whose period has arrived for every user.
     Returns the aggregated send count across all users."""
@@ -52,7 +68,6 @@ async def run_due_checks(app_state: Any, now: datetime) -> int:
                 continue
             if await run_db(db.is_notification_sent, user.id, today, notif_type):
                 continue
-            title, body = notifications.message_for_day(notif_type, user.id, now.date())
             subscriptions = await run_db(db.list_subscriptions, user.id)
             if not subscriptions:
                 # Nothing was delivered, so do NOT consume the period's dedupe
@@ -66,6 +81,20 @@ async def run_due_checks(app_state: Any, now: datetime) -> int:
                     today,
                 )
                 continue
+            message = notifications.choose_message(
+                notif_type, user.id, await _read_day(db, user.id, now.date())
+            )
+            if message is None:
+                # The day is settled: a deleted entry must not cause a late message.
+                await run_db(
+                    db.mark_notification_sent, user.id, today, notif_type, tick_time
+                )
+                logger.info(
+                    "no %s notification needed for user %s on %s",
+                    notif_type, user.username, today,
+                )
+                continue
+            title, body = message
             result = await notifications.send_to_user(
                 db, user.id, subscriptions, title, body, app_state.vapid, notif_type=notif_type
             )
