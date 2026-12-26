@@ -5,8 +5,9 @@ import pytest
 from fastapi import FastAPI
 
 from auth import hash_reset_token
-from constants import THROTTLE_FREE_PER_ACCOUNT
+from constants import THROTTLE_FREE_PER_ACCOUNT, THROTTLE_FREE_PER_ADDRESS
 from tests.conftest import AUTH_USERNAME, DEFAULT_PASSWORD, auth_user_id, register_user
+from throttle import Throttle
 
 NEW_PASSWORD = "new-password1"
 
@@ -98,6 +99,16 @@ async def test_guesses_are_limited_and_do_not_lock_the_login(
     for _ in range(THROTTLE_FREE_PER_ACCOUNT):
         assert (await _change(auth_client, current="wrong")).status_code == 403
     assert (await _change(auth_client)).status_code == 429
+    assert await _login(client, DEFAULT_PASSWORD) == 200
+
+
+@pytest.mark.asyncio
+async def test_guesses_do_not_use_the_address_limit_of_the_login(
+    auth_client: httpx.AsyncClient, client: httpx.AsyncClient, app: FastAPI
+) -> None:
+    app.state.account_throttle = Throttle(THROTTLE_FREE_PER_ADDRESS * 2)
+    for _ in range(THROTTLE_FREE_PER_ADDRESS + 1):
+        assert (await _change(auth_client, current="wrong")).status_code == 403
     assert await _login(client, DEFAULT_PASSWORD) == 200
 
 

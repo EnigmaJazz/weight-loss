@@ -220,6 +220,7 @@ function setSignedInFrame(signedIn) {
 }
 
 function showAuthScreen() {
+  $("password-form").reset();
   authScreen.hidden = false;
   onboardingScreen.hidden = true;
   trackerEl.hidden = true;
@@ -354,7 +355,6 @@ async function logout() {
   $("auth-username").value = "";
   $("auth-password").value = "";
   $("import-header").value = "";
-  $("password-form").reset();
   showAuthScreen();
 }
 
@@ -3701,7 +3701,7 @@ async function changePassword(ev) {
     form.reset();
     toast("Password changed");
   } catch (err) {
-    toast(`Password not changed: ${err.message}`);
+    toast(`Password not changed: ${err.message.replace(/^\d+: /, "")}`);
   } finally {
     button.disabled = false;
   }

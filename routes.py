@@ -1008,9 +1008,10 @@ async def change_password(
     """Set a new password after a check of the current one. This device stays
     logged in; every other session and open reset link ends.
 
-    A wrong password is a 403: the SPA reads a 401 as an ended session."""
+    A wrong password is a 403: the SPA reads a 401 as an ended session. Only the
+    account counts the guesses, because the login shares the address limit."""
     account = account_key("password", user.username)
-    address = _count_attempt(request, account)
+    _refuse_wait(request.app.state.account_throttle.take(account, time.monotonic()))
     correct = await asyncio.to_thread(
         verify_password, payload.current_password, user.salt, user.password_hash
     )
@@ -1021,7 +1022,6 @@ async def change_password(
     session = hash_session_token(request.cookies.get(SESSION_COOKIE_NAME, ""))
     await run_db(db.change_user_password, user.id, password_hash, salt, session)
     request.app.state.account_throttle.clear(account)
-    request.app.state.address_throttle.give_back(address)
     logger.info("password changed for user %s", user.username)
     return {"ok": True}
 

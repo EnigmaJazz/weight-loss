@@ -131,3 +131,8 @@ test("validateEmail rejects empty and null input", () => {
   assert.match(validateEmail(""), /email/);
   assert.match(validateEmail(null), /email/);
 });
+
+test("validatePassword counts an emoji as one character, like the server", () => {
+  assert.equal(validatePassword("seven77🦊"), null);
+  assert.equal(validatePassword("six666🦊"), "Password must be at least 8 characters");
+});
