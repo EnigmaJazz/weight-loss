@@ -307,6 +307,12 @@
               <g id="garden-fox" class="fox-walker" data-pose="wave" aria-hidden="true" transform="translate(262 480) scale(0.977)"><g class="fox-walker-body"><ellipse class="garden-shadow" cx="32" cy="79" rx="25.6" ry="6.4"/><use href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
             </svg>
             <p id="garden-say" role="status"></p>
+            <!-- a light day that began after the quests: nothing changes without a tap. -->
+            <div id="day-offer" role="group" aria-label="Easier quests" hidden>
+              <p id="day-offer-text"></p>
+              <button type="button" id="day-ease">Yes, make it easier</button>
+              <button type="button" id="day-keep" class="secondary">Keep my quests</button>
+            </div>
             <div id="quests-card" role="group" aria-label="Quest" hidden>
               <ul class="quest-list" id="quests-list"></ul>
               <p class="hint error" id="quests-error" role="alert" hidden></p>
@@ -1323,6 +1329,8 @@
           </form>
         </details>
         <ul class="entry-list" id="rest-list"></ul>
+        <p>Unwell, or a hard day? A quiet day gives you gentle quests, and no exercise or weigh-in message. It has no limit.</p>
+        <button type="button" id="quiet-today" class="secondary">Make today a quiet day</button>
         <p class="hint error" id="rest-error" role="alert" hidden></p>
         <button type="button" id="rest-today" class="log-save">Rest today</button>
       </div>

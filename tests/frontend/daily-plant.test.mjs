@@ -10,6 +10,12 @@ test("a new day has closed buds", () => {
   assert.deepEqual(day("open", "open", "open"), { inBloom: false, say: "3 buds today. Which one first?", pose: "wave" });
 });
 
+test("a light or quiet day has its own first line only", () => {
+  const quests = (...statuses) => statuses.map((status) => ({ status }));
+  assert.equal(plantState(quests("open", "open", "open"), "Today is light.").say, "Today is light.");
+  assert.equal(plantState(quests("done", "open", "open"), "Today is light.").say, "1 of 3 in bloom. Pick any bud!");
+});
+
 test("the state depends on how many quests are done, not on which", () => {
   const first = day("done", "open", "open");
   assert.deepEqual(first, { inBloom: false, say: "1 of 3 in bloom. Pick any bud!", pose: "thumb" });

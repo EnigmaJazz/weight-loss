@@ -133,6 +133,22 @@ REST_SPAN_DAYS = 7
 REST_MAX_DAYS_AHEAD = 90
 RECOVERY_MISSED_DAYS = 3  # missed days before the recovery quest appears
 
+# ---- light day and quiet day (R6, day_limit.py) ----
+
+MAX_QUEST_EFFORT = 2
+LIGHT_DAY_EFFORT = 1  # the highest effort that the app gives on a light day
+SHORT_SLEEP_MIN = 6 * 60
+HARD_EXERCISE_MIN = 45  # yesterday, all types together
+RETURN_DAYS = 3  # light days after a gap of RECOVERY_MISSED_DAYS
+LIGHT_DAY_ATTEMPTS = 10
+LIGHT_DAY_MIN_DONE = 4
+# quests.source of a quest that the app swapped out, not the user. It is no
+# rejection, and it does not use the one replacement of the day.
+QUIET_SOURCE = "quiet"
+EASED_SOURCE = "eased"
+SWAP_SOURCES: tuple[str, ...] = (QUIET_SOURCE, EASED_SOURCE)
+CHOSEN_SOURCE = "chosen"  # the user picked the level of this open quest
+
 # ---- health import (R4, health_import.py) ----
 
 IMPORT_KEY_BYTES = 32

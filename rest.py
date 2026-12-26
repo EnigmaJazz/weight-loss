@@ -1,4 +1,4 @@
-"""Pure planned-rest and recovery rules (R3) — no I/O, trivially unit-testable.
+"""Pure planned-rest and recovery rules (R3, R6) — no I/O, trivially unit-testable.
 
 A user can mark today or a future day as a rest day, at most
 REST_DAYS_PER_SPAN in any REST_SPAN_DAYS consecutive days. momentum.py and
@@ -7,13 +7,14 @@ RECOVERY_MISSED_DAYS missed days the user gets the recovery quest (quests.py).
 """
 
 from datetime import date, timedelta
-from typing import AbstractSet, Optional
+from typing import AbstractSet, Optional, Sequence
 
 from constants import (
     RECOVERY_MISSED_DAYS,
     REST_DAYS_PER_SPAN,
     REST_MAX_DAYS_AHEAD,
     REST_SPAN_DAYS,
+    RETURN_DAYS,
 )
 
 
@@ -52,3 +53,15 @@ def needs_recovery(
             missed += 1
         day -= timedelta(days=1)
     return missed >= RECOVERY_MISSED_DAYS
+
+
+def is_returning(
+    last_active: Sequence[Optional[date]], today: date, rest_days: AbstractSet[str]
+) -> bool:
+    """Whether today is one of the first RETURN_DAYS days after a gap.
+    ``last_active`` holds the last active date before today, before yesterday,
+    and so on: one for each of those days."""
+    return any(
+        needs_recovery(active, today - timedelta(days=back), rest_days)
+        for back, active in enumerate(last_active[:RETURN_DAYS])
+    )

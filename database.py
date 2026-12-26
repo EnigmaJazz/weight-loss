@@ -11,9 +11,12 @@ from itertools import takewhile
 from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
 
 from constants import (
+    CHOSEN_SOURCE,
     DEFAULT_SETTINGS,
     HABIT_TYPES,
+    QUIET_SOURCE,
     SAVED_MEALS_MAX,
+    SWAP_SOURCES,
     WALK_QUEST_ACTIVE_DAYS,
     get_logger,
 )
@@ -217,6 +220,15 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         user_id INTEGER NOT NULL,
         date TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (user_id, date)
+    );
+    """,
+    # Quiet days (R6): the user is unwell or has a hard day. The reason is never
+    # stored. They have no limit, so they are apart from rest_days.
+    """
+    CREATE TABLE IF NOT EXISTS quiet_days (
+        user_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
         PRIMARY KEY (user_id, date)
     );
     """,
@@ -892,6 +904,65 @@ class Database:
             )
             return cursor.rowcount > 0
 
+    # ---- quiet days (R6) ----
+
+    def list_days_off(self, user_id: int) -> set[str]:
+        """The planned rest days and the quiet days: none is a missed day."""
+        with self._tx() as conn:
+            return _days_off(conn, user_id)
+
+    def is_quiet_day(self, user_id: int, day: date) -> bool:
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM quiet_days WHERE user_id = ? AND date = ?",
+                (user_id, day.isoformat()),
+            ).fetchone()
+        return row is not None
+
+    def start_quiet_day(
+        self, user_id: int, day: date, swaps: Sequence[tuple[int, Quest]]
+    ) -> None:
+        """Mark the day and swap its quests in one transaction. A second start
+        changes nothing."""
+        with self._tx() as conn:
+            marked = conn.execute(
+                "INSERT OR IGNORE INTO quiet_days (user_id, date) VALUES (?, ?)",
+                (user_id, day.isoformat()),
+            )
+            if marked.rowcount:
+                _swap_quests(conn, user_id, swaps, QUIET_SOURCE)
+
+    def end_quiet_day(self, user_id: int, day: date) -> bool:
+        """Remove the mark and the open quests that came with it. The same
+        number of the quests that left comes back, so the day keeps its size.
+        False when the day was not quiet."""
+        owned = (user_id, day.isoformat(), QUIET_SOURCE)
+        with self._tx() as conn:
+            unmarked = conn.execute(
+                "DELETE FROM quiet_days WHERE user_id = ? AND date = ?", owned[:2]
+            )
+            if not unmarked.rowcount:
+                return False
+            removed = conn.execute(
+                "DELETE FROM quests WHERE user_id = ? AND date = ? AND source = ?"
+                " AND status = 'open'",
+                owned,
+            )
+            conn.execute(
+                "UPDATE quests SET status = 'open', source = 'rules' WHERE id IN"
+                " (SELECT id FROM quests WHERE user_id = ? AND date = ? AND source = ?"
+                " AND status = 'replaced' ORDER BY id LIMIT ?)",
+                (*owned, removed.rowcount),
+            )
+        return True
+
+    def swap_quests(
+        self, user_id: int, swaps: Sequence[tuple[int, Quest]], source: str
+    ) -> None:
+        """Replace open quests without using the one replacement of the day."""
+        with self._tx() as conn:
+            _swap_quests(conn, user_id, swaps, source)
+
     # ---- active reward checkpoints ----
 
     REWARD_AFFECTING_KEYS: tuple[str, ...] = (
@@ -1474,25 +1545,7 @@ class Database:
             for draft in drafts:
                 if draft.quest_key in existing:
                     continue
-                conn.execute(
-                    "INSERT INTO quests"
-                    " (user_id, date, quest_key, domain, title, description,"
-                    "  xp_value, status, difficulty, source, created_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        user_id,
-                        date_str,
-                        draft.quest_key,
-                        draft.domain,
-                        draft.title,
-                        draft.description,
-                        draft.xp_value,
-                        draft.status,
-                        draft.difficulty,
-                        draft.source,
-                        _local_now(),
-                    ),
-                )
+                _insert_quest(conn, user_id, date_str, draft)
                 existing.add(draft.quest_key)
             rows = conn.execute(
                 "SELECT id, date, quest_key, domain, title, description, xp_value,"
@@ -1618,12 +1671,14 @@ class Database:
         with self._tx() as conn:
             updated = conn.execute(
                 "UPDATE quests SET title = ?, description = ?, xp_value = ?,"
-                " difficulty = ? WHERE id = ? AND user_id = ? AND status = 'open'",
+                " difficulty = ?, source = ?"
+                " WHERE id = ? AND user_id = ? AND status = 'open'",
                 (
                     draft.title,
                     draft.description,
                     draft.xp_value,
                     draft.difficulty,
+                    CHOSEN_SOURCE,
                     quest_id,
                     user_id,
                 ),
@@ -1650,13 +1705,16 @@ class Database:
         return {row["quest_key"] for row in rows}
 
     def count_replaced_today(self, user_id: int, date_str: str) -> int:
-        """Replacement rows for the user+date; the one-per-day cap checks
-        this before allowing another replace."""
+        """Rows of the user+date that the user replaced; the one-per-day cap
+        checks this before allowing another replace. A swap by the app (light
+        or quiet day) does not count."""
+        marks = ",".join("?" for _ in SWAP_SOURCES)
         with self._tx() as conn:
             row = conn.execute(
                 "SELECT COUNT(*) AS n FROM quests"
-                " WHERE user_id = ? AND date = ? AND status = 'replaced'",
-                (user_id, date_str),
+                " WHERE user_id = ? AND date = ? AND status = 'replaced'"
+                f" AND source NOT IN ({marks})",
+                (user_id, date_str, *SWAP_SOURCES),
             ).fetchone()
         return int(row["n"])
 
@@ -2012,7 +2070,7 @@ class Database:
                 (user_id,),
             ).fetchall()
             settings = self._settings_from_conn(user_id, conn)
-            rest_days = _rest_days(conn, user_id)
+            rest_days = _days_off(conn, user_id)
         done_quests = [
             AchievementQuestFact(
                 date=row["date"], quest_key=row["quest_key"], domain=row["domain"]
@@ -2206,6 +2264,55 @@ def _rest_days(conn: sqlite3.Connection, user_id: int) -> set[str]:
         "SELECT date FROM rest_days WHERE user_id = ?", (user_id,)
     ).fetchall()
     return {row["date"] for row in rows}
+
+
+def _days_off(conn: sqlite3.Connection, user_id: int) -> set[str]:
+    rows = conn.execute(
+        "SELECT date FROM quiet_days WHERE user_id = ?", (user_id,)
+    ).fetchall()
+    return _rest_days(conn, user_id) | {row["date"] for row in rows}
+
+
+def _insert_quest(
+    conn: sqlite3.Connection, user_id: int, date_str: str, draft: Quest
+) -> None:
+    conn.execute(
+        "INSERT INTO quests"
+        " (user_id, date, quest_key, domain, title, description,"
+        "  xp_value, status, difficulty, source, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            user_id,
+            date_str,
+            draft.quest_key,
+            draft.domain,
+            draft.title,
+            draft.description,
+            draft.xp_value,
+            draft.status,
+            draft.difficulty,
+            draft.source,
+            _local_now(),
+        ),
+    )
+
+
+def _swap_quests(
+    conn: sqlite3.Connection,
+    user_id: int,
+    swaps: Sequence[tuple[int, Quest]],
+    source: str,
+) -> None:
+    """Replace each old row with its draft. A quest that is no longer open
+    stays, so two requests at the same time cannot add a fourth quest."""
+    for quest_id, draft in swaps:
+        left = conn.execute(
+            "UPDATE quests SET status = 'replaced', source = ?"
+            " WHERE id = ? AND user_id = ? AND status = 'open'",
+            (source, quest_id, user_id),
+        )
+        if left.rowcount:
+            _insert_quest(conn, user_id, draft.date, draft)
 
 
 def _momentum_day_rows(

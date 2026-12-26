@@ -50,6 +50,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         "small",
         goals=("wellbeing",),
         health_domains=("sleep", "hydration"),
+        quiet=True,
     ),
     QuestSpec(
         "walk_5000",
@@ -244,6 +245,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         goals=("general_health", "improve_energy"),
         health_domains=("hydration",),
         habit="water",
+        quiet=True,
     ),
     QuestSpec(
         "plan_dinner",
@@ -267,6 +269,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         goals=("better_sleep", "improve_energy"),
         health_domains=("sleep",),
         habit="sleep_routine",
+        quiet=True,
     ),
     QuestSpec(
         "screens_off",
@@ -279,6 +282,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=30,
         goals=("better_sleep",),
         health_domains=("sleep",),
+        quiet=True,
     ),
     QuestSpec(
         "daylight_10",
@@ -290,6 +294,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=10,
         goals=("better_sleep", "improve_energy"),
         health_domains=("sleep",),
+        quiet=True,
     ),
     QuestSpec(
         "bedroom_ready",
@@ -301,6 +306,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=5,
         goals=("better_sleep",),
         health_domains=("sleep",),
+        quiet=True,
     ),
     QuestSpec(
         "real_break",
@@ -312,6 +318,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=10,
         goals=("reduce_stress", "wellbeing"),
         health_domains=("mental_health",),
+        quiet=True,
     ),
     # ---- mind and people (R6) ----
     QuestSpec(
@@ -324,6 +331,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=3,
         goals=("reduce_stress", "wellbeing"),
         health_domains=("mental_health",),
+        quiet=True,
     ),
     QuestSpec(
         "good_thing",
@@ -335,6 +343,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=2,
         goals=("reduce_stress", "wellbeing"),
         health_domains=("mental_health",),
+        quiet=True,
     ),
     QuestSpec(
         "say_hello",
@@ -346,6 +355,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=5,
         goals=("wellbeing",),
         health_domains=("mental_health",),
+        quiet=True,
     ),
     QuestSpec(
         "fresh_air_5",
@@ -357,6 +367,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=5,
         goals=("reduce_stress", "improve_energy"),
         health_domains=("mental_health",),
+        quiet=True,
     ),
     QuestSpec(
         "enjoy_15",
@@ -368,6 +379,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         minutes=15,
         goals=("wellbeing", "reduce_stress"),
         health_domains=("mental_health",),
+        quiet=True,
     ),
     QuestSpec(
         "tidy_spot",
@@ -387,6 +399,7 @@ CATALOGUE: tuple[QuestSpec, ...] = (
         "Tell us how you're feeling today.",
         20,
         "small",
+        quiet=True,
     ),
     QuestSpec(
         "log_weight",

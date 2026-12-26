@@ -530,14 +530,14 @@
   /* ---- Today's plant ------------------------------------------------------- */
   /** Today's plant: each quest is one bud, in no order. Returns whether every
    * bud is open (a skipped quest blocks it, as in momentum.py), the fox's line
-   * and the fox's pose. */
-  function plantState(quests) {
+   * and the fox's pose. `note` is the first line of a light or quiet day. */
+  function plantState(quests, note) {
     const open = quests.filter((q) => q.status === "open").length;
     const done = quests.filter((q) => q.status === "done").length;
     const inBloom = quests.length > 0 && done === quests.length;
     if (inBloom) return { inBloom, say: "Full bloom! It grows on your island now.", pose: "cheer" };
     if (open === 0) return { inBloom, say: "That is all for today. See you tomorrow!", pose: "wave" };
-    if (open === quests.length) return { inBloom, say: `${open} buds today. Which one first?`, pose: "wave" };
+    if (open === quests.length) return { inBloom, say: note || `${open} buds today. Which one first?`, pose: "wave" };
     if (open === 1) return { inBloom, say: "One more bud to go!", pose: "thumb" };
     return { inBloom, say: done ? `${done} of ${quests.length} in bloom. Pick any bud!` : `${open} buds left. Pick any one!`, pose: "thumb" };
   }

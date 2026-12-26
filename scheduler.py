@@ -46,7 +46,8 @@ async def _read_day(db: Database, user_id: int, day: date) -> NotificationDay:
     return NotificationDay(
         day=day,
         facts=facts,
-        rests=day_str in await run_db(db.list_rest_days, user_id),
+        rests=day_str in await run_db(db.list_days_off, user_id),
+        quiet=await run_db(db.is_quiet_day, user_id, day),
         open_quests=[quest for quest in rows if quest.status == "open"],
     )
 

@@ -230,7 +230,8 @@ class QuestSpec:
     movement. ``habit`` or ``exercise_types`` name the entry that completes the
     quest by itself: that habit, or ``minutes`` of those types of exercise.
     ``staple`` marks a quest that must come often, because its levels or an
-    achievement need it."""
+    achievement need it. ``quiet`` marks a quest that fits a quiet day: no
+    movement, food or weight, and right for somebody who is unwell."""
 
     key: str
     domain: str
@@ -246,6 +247,30 @@ class QuestSpec:
     habit: Optional[str] = None
     exercise_types: tuple[str, ...] = ()
     staple: bool = False
+    quiet: bool = False
+
+
+@dataclass
+class DayLimit:
+    """The highest effort that the app gives today, and the reason if it is
+    lower than usual (day_limit.py)."""
+
+    effort: int
+    reason: Optional[str] = None
+
+
+@dataclass
+class QuestPlan:
+    """What decides the quests of one user's day: the scores and levels, the
+    limit, and the keys that the app may not give (``avoid``)."""
+
+    limit: DayLimit
+    quiet: bool
+    recovering: bool
+    tracks_steps: bool
+    weights: dict[str, float]
+    levels: dict[str, str]
+    avoid: set[str]
 
 
 @dataclass
@@ -272,8 +297,9 @@ class NotificationDay:
 
     day: date
     facts: QuestDetectionFacts
-    rests: bool = False
+    rests: bool = False  # a planned rest day or a quiet day
     open_quests: list[Quest] = field(default_factory=list)
+    quiet: bool = False
 
 
 @dataclass
