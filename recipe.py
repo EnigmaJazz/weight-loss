@@ -83,7 +83,9 @@ def build_request(photo: bytes) -> dict[str, Any]:
 def _ingredient(raw: Any) -> Optional[RecipeIngredient]:
     if not isinstance(raw, dict) or not isinstance(raw.get("name"), str):
         return None
-    grams = number(raw.get("grams"), 0, RECIPE_MAX_GRAMS)
+    # The model must not invent a weight for a food such as "rice to serve".
+    no_amount = "amount" in raw and not raw["amount"]
+    grams = 0 if no_amount else number(raw.get("grams"), 0, RECIPE_MAX_GRAMS)
     density = number(raw.get("kcal_per_100g"), 0, RECIPE_MAX_KCAL_PER_100G)
     name = raw["name"].strip()[:SAVED_MEAL_NAME_MAX]
     if not name or grams is None or density is None:

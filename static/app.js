@@ -1175,7 +1175,7 @@ function renderSavedMeals(meals) {
     btn.className = "secondary";
     btn.textContent = mealLabel(meal);
     btn.addEventListener("click", () => {
-      $("recipe-result").hidden = true;
+      hideRecipe();
       $("meal-calories").value = meal.calories;
       $("meal-name").value = meal.name;
     });
@@ -2739,7 +2739,7 @@ function resetLogFields() {
   $("meal-name").value = "";
   $("meal-keep").checked = false;
   $("meal-name").required = false;
-  $("recipe-result").hidden = true;
+  hideRecipe();
   fillWeight(chartData.weightEntries[0]?.weight_kg);
   $("mood-note").value = "";
   $("mood-submit").disabled = true;
@@ -3120,6 +3120,13 @@ const PHOTO_SIDE = 1600; // pixels; the server refuses more than 2000
 let recipeRead = null; // the AbortController of the photo that the model reads
 let recipe = null; // what the model found in the photo
 
+/* A hidden field with a value that is not valid would stop the form without a message. */
+function hideRecipe() {
+  $("recipe-result").hidden = true;
+  $("recipe-makes").value = "";
+  $("recipe-eaten").value = "";
+}
+
 /* A smaller JPEG copy. The copy has no location or other data of the photo. */
 async function shrinkPhoto(file) {
   const photo = await createImageBitmap(file);
@@ -3152,7 +3159,7 @@ async function readRecipe() {
   const read = new AbortController();
   recipeRead = read;
   recipe = null;
-  $("recipe-result").hidden = true;
+  hideRecipe();
   showLogError("");
   setRecipeReading(true);
   $("log-question").focus();

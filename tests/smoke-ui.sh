@@ -1536,6 +1536,9 @@ playwright-cli fill "#recipe-makes" "5" >/dev/null 2>&1
 playwright-cli fill "#recipe-eaten" "1.5" >/dev/null 2>&1
 RECIPE_SUM="$RECIPE_SUM|$(tell_eval "document.querySelector('#meal-calories').value")"
 [ "$RECIPE_SUM" = "image/jpeg,1600,400|250|Chilli <b>|beef <i>, 500 g: 870 kcaloil, 15 g: 130 kcal|true|300" ] && step_ok "a recipe photo is made smaller, and the portions change the calories" || step_fail "a recipe photo is made smaller, and the portions change the calories (got '$RECIPE_SUM')"
+playwright-cli fill "#recipe-makes" "0" >/dev/null 2>&1
+RECIPE_HIDDEN="$(tell_eval "(() => { const form = document.querySelector('#meal-form'); const before = form.checkValidity(); document.querySelector('#saved-meal-picks button').click(); return before + '|' + form.checkValidity(); })()")"
+[ "$RECIPE_HIDDEN" = "false|true" ] && step_ok "a saved meal can be logged after a recipe with a wrong number" || step_fail "a saved meal can be logged after a recipe with a wrong number (got '$RECIPE_HIDDEN')"
 playwright-cli unroute "**/api/recipe/read" >/dev/null 2>&1
 recipe_route --body='{"recipe":{"printed_kcal":380,'"$RECIPE"'}}'
 recipe_pick blob

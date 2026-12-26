@@ -78,7 +78,7 @@ def test_our_code_calculates_the_calories() -> None:
 
 def test_a_food_without_an_amount_is_kept_so_that_the_page_can_name_it() -> None:
     oil = {"name": "oil", "amount": "100g", "grams": 100, "kcal_per_100g": 900}
-    rice = {"name": "rice", "amount": None, "grams": 0, "kcal_per_100g": 130}
+    rice = {"name": "rice", "amount": None, "grams": 300, "kcal_per_100g": 130}
     reading = recipe.read_answer(_answer(ingredients=[oil, rice]))
     assert reading and reading.left_out == 0
     assert reading.ingredients == [RecipeIngredient("oil", 100, 900), RecipeIngredient("rice", 0, 0)]

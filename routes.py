@@ -1479,7 +1479,7 @@ async def read_recipe(
     request: Request, user: User = Depends(require_user)
 ) -> dict[str, Any]:
     """Read the recipe in one JPEG photo, sent as the request body. This stores
-    nothing: the photo goes only to the model on this computer."""
+    nothing: the photo goes only to the model at WEIGHT_LOSS_AI_URL."""
     state = request.app.state
     if not state.ai_url:
         raise HTTPException(status_code=503, detail="not available")
