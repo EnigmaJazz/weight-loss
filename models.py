@@ -479,6 +479,27 @@ class Attempts:
 
 
 @dataclass
+class RecipeIngredient:
+    """One ingredient of a recipe photo: its weight and calories in the whole recipe."""
+
+    name: str
+    grams: int
+    kcal: int
+
+
+@dataclass
+class RecipeReading:
+    """What the model read in a recipe photo, for the user to check.
+    ``printed_kcal`` is for one portion; None means that the photo has none."""
+
+    title: str
+    servings: Optional[int]
+    printed_kcal: Optional[float]
+    ingredients: list[RecipeIngredient]
+    left_out: int = 0
+
+
+@dataclass
 class ProposedEntry:
     """One entry that the model found in a sentence, for the user to check.
     ``kind`` names the fields that apply. None in such a field, or in ``date``,

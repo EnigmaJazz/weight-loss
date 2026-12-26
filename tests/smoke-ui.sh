@@ -1509,6 +1509,28 @@ sleep 2
 TELL_KEPT="$TELL_KEPT|$(tell_eval "document.querySelector('#meal-list .entry-calories').textContent + '|' + document.querySelector('#meal-list .entry-description').textContent")"
 [ "$TELL_KEPT" = "420|The calories are from your saved meal.|420.0 kcal|Breakfast" ] && step_ok "one sentence logs a saved meal" || step_fail "one sentence logs a saved meal (got '$TELL_KEPT')"
 
+# A recipe photo: the browser sends a small JPEG, and the portions change the calories.
+recipe_route() { playwright-cli route "**/api/recipe/read" "$@" --content-type=application/json >/dev/null 2>&1; }
+recipe_pick() { tell_eval "(async () => { const c = document.createElement('canvas'); c.width = 3200; c.height = 800; c.getContext('2d').fillRect(0, 0, 9, 9); const blob = await new Promise((r) => c.toBlob(r, 'image/png')); const files = new DataTransfer(); files.items.add(new File([$1], 'r.png', { type: 'image/png' })); const real = window.fetch; window.fetch = async (url, o) => { if (url === '/api/recipe/read') { const b = await createImageBitmap(o.body); window.sentPhoto = [o.body.type, b.width, b.height].join(); } return real(url, o); }; const input = document.querySelector('#recipe-file'); input.files = files.files; input.dispatchEvent(new Event('change')); await wait(1500); window.fetch = real; })()" >/dev/null; }
+RECIPE='"title":"Chilli <b>","servings":4,"left_out":1,"ingredients":[{"name":"beef <i>","grams":500,"kcal":870},{"name":"oil","grams":15,"kcal":130},{"name":"rice","grams":0,"kcal":0}]'
+recipe_route --body='{"recipe":{"printed_kcal":null,'"$RECIPE"'}}'
+open_log meal
+recipe_pick blob
+RECIPE_SUM="$(tell_eval "[window.sentPhoto, document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#recipe-ingredients').textContent, document.querySelector('#recipe-note').textContent.includes('no amount: rice.')].join('|')")"
+playwright-cli fill "#recipe-makes" "5" >/dev/null 2>&1
+playwright-cli fill "#recipe-eaten" "1.5" >/dev/null 2>&1
+RECIPE_SUM="$RECIPE_SUM|$(tell_eval "document.querySelector('#meal-calories').value")"
+[ "$RECIPE_SUM" = "image/jpeg,1600,400|250|Chilli <b>|beef <i>, 500 g: 870 kcaloil, 15 g: 130 kcal|true|300" ] && step_ok "a recipe photo is made smaller, and the portions change the calories" || step_fail "a recipe photo is made smaller, and the portions change the calories (got '$RECIPE_SUM')"
+playwright-cli unroute "**/api/recipe/read" >/dev/null 2>&1
+recipe_route --body='{"recipe":{"printed_kcal":380,'"$RECIPE"'}}'
+recipe_pick blob
+RECIPE_PRINTED="$(tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#recipe-makes-label').checkVisibility(), document.querySelector('#recipe-note').textContent].join('|')")"
+recipe_pick "'not a photo'"
+RECIPE_PRINTED="$RECIPE_PRINTED|$(tell_eval "[document.querySelector('#log-error').textContent, document.querySelector('#recipe-result').checkVisibility(), document.querySelector('#meal-form [type=submit]').disabled].join('|')")"
+playwright-cli press Escape >/dev/null 2>&1
+playwright-cli unroute "**/api/recipe/read" >/dev/null 2>&1
+[ "$RECIPE_PRINTED" = "380|false|The recipe says 380 kcal for one portion.|I cannot open this photo. Try a different one.|false|false" ] && step_ok "printed calories win, and a broken photo says so" || step_fail "printed calories win, and a broken photo says so (got '$RECIPE_PRINTED')"
+
 playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 tell_route --status=503 --body='{"detail":"not available"}'
 open_log tell

@@ -1,7 +1,7 @@
 ---
 date: 2026-12-26
 topic: meal-calories
-status: approved 2026-12-26; slice 1 built, slices 2 and 3 open
+status: approved 2026-12-26; slices 1 and 2 built, slice 3 open
 ---
 
 # Better meal calories: plan
@@ -42,11 +42,24 @@ Limits: the typed meals have approximate reference values, partly from memory. T
 
 "Code does the arithmetic": the model lists foods, weights and calories per 100 g, then code scales the weights to the weight from the scales. Small differences can be chance. Names of dishes such as "chicken curry" were not tested. On the 16 typed meals, the table as reference gave 16%, and no table gave 12%.
 
+### Recipe photos (2026-12-26)
+
+Recipe pages from one website, made into slightly tilted, noisy photos with the printed calories hidden. Real photos of a book can be harder to read.
+
+| Method | Set | Median error | Within 20% |
+|---|---|---|---|
+| First prompt | A: 13 recipes | 14% | 8 of 13 |
+| First prompt + food table | A | 8% (average 29%, first prompt 19%) | 9 of 13 |
+| **Final prompt** | A | 11% | 11 of 13 |
+| **Final prompt** | **B: 13 new recipes** | **12%** | **11 of 13** |
+
+The first prompt missed the target. The model invented a weight for "rice to serve", and it read "1¼ kg" as 750 g. The final prompt copies each amount first and gives 0 g to a food without an amount. The screen names those foods. The prompt was changed after set A, so set B is the fair test. The table was not used: it had some very large errors.
+
 ## Design
 
 1. **Saved meals.** A name and calories, for each user. The user makes one by hand, or from a meal already logged. The meal screen shows them as buttons, so they also work without the model.
 2. **"Had breakfast".** Code, not the model, compares the food words with the saved names. A match gives the saved calories and is not an estimate. "Porridge for breakfast" is not a match for "breakfast".
-3. **Recipe photo.** The model reads the title, servings, ingredients and any printed calories. Printed calories per serving win. Otherwise the ingredients are added and divided by the servings. The user can change the servings and the portions eaten, and save the result as a meal.
+3. **Recipe photo.** The model reads the title, servings, ingredients and any printed calories. Printed calories per serving win. Otherwise the ingredients are added and divided by the servings. A food without an amount, such as "rice to serve", is not counted, and the screen says so. The user can change the servings and the portions eaten, and save the result as a meal.
 4. **Plate photo.** The screen has optional boxes for the meal name and the food weight, and asks for both together. With a weight, the model lists the foods and code scales them to it. Without a weight, the screen says "rough estimate". The food table is not used. The weight does not include the plate, so the screen says to set the scales to zero with the empty plate.
 5. **Photos.** The browser makes the photo smaller, which also removes its location data. The server sends it only to the local model and does not store it.
 

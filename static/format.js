@@ -556,6 +556,23 @@
     return { stone: Math.floor(tenths / 140), lb: (tenths % 140) / 10 };
   }
 
+  /** The size of a photo whose longer side is at most `most` pixels. */
+  function fitWithin(width, height, most) {
+    const scale = Math.min(1, most / Math.max(width, height));
+    return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+  }
+
+  /** Calories of the portions that the user ate. Printed calories are for one
+   * portion; otherwise the ingredients are shared by the portions that the
+   * recipe makes. null when a number is missing. */
+  function recipeCalories(recipe, makes, eaten) {
+    if (!(eaten > 0)) return null;
+    if (recipe.printed_kcal) return Math.round(recipe.printed_kcal * eaten);
+    if (!(makes > 0)) return null;
+    const total = recipe.ingredients.reduce((sum, item) => sum + item.kcal, 0);
+    return Math.max(1, Math.round((total / makes) * eaten));
+  }
+
   /** The API request that saves one checked card of "Tell the fox". `values`
    * holds the field values of the card, as strings. */
   function tellRequest(kind, values) {
@@ -628,7 +645,7 @@
     return lostKg > 0 ? `${kg} kg lost` : `${kg} kg above the start`;
   }
 
-  const api = { tellRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { fitWithin, recipeCalories, tellRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

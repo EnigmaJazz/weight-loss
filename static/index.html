@@ -1214,6 +1214,19 @@
       <form id="meal-form" autocomplete="off">
         <div class="log-step" data-ask="About how many calories?">
           <div class="log-chips" id="saved-meal-picks" role="group" aria-label="Saved meals" hidden></div>
+          <!-- recipe photo: hidden until the server says that it has a model. -->
+          <div id="recipe" hidden>
+            <input type="file" id="recipe-file" accept="image/*" aria-label="Photo of a recipe" hidden>
+            <button type="button" class="secondary" id="recipe-pick">Use a photo of a recipe</button>
+            <div id="recipe-result" hidden>
+              <p id="recipe-note" class="hint"></p>
+              <div class="tell-pair">
+                <label id="recipe-makes-label">Recipe makes (portions)<input type="number" id="recipe-makes" min="1" max="100" step="1" inputmode="numeric"></label>
+                <label>You ate (portions)<input type="number" id="recipe-eaten" min="0.1" max="20" step="any" inputmode="decimal"></label>
+              </div>
+              <details id="recipe-details"><summary>Ingredients</summary><ul id="recipe-ingredients"></ul></details>
+            </div>
+          </div>
           <div class="log-number">
             <input type="number" id="meal-calories" aria-label="Calories" min="1" step="any" inputmode="numeric" required>
             <span aria-hidden="true">calories</span>
