@@ -53,7 +53,7 @@ Recipe pages from one website, made into slightly tilted, noisy photos with the 
 | **Final prompt** | A | 11% | 11 of 13 |
 | **Final prompt** | **B: 13 new recipes** | **12%** | **11 of 13** |
 
-The first prompt missed the target. The model invented a weight for "rice to serve", and it read "1¼ kg" as 750 g. The final prompt copies each amount first and gives 0 g to a food without an amount. The screen names those foods. The prompt was changed after set A, so set B is the fair test. The table was not used: it had some very large errors.
+The first prompt missed the target. The model invented a weight for "rice to serve", and it read "1¼ kg" as 750 g. The final prompt copies each amount first and gives 0 g to a food without an amount. The screen names those foods. The prompt was changed after set A, so set B is the fair test. The table was not used: it had some very large errors. A second run of the final version gave 11 of 13 again for both sets, but one or two recipes in a run can be far too high (up to +167%), so the user must check the number.
 
 ## Design
 
