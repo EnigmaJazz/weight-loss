@@ -1,0 +1,45 @@
+---
+date: 2026-12-26
+topic: meal-calories
+status: waits for the owner's approval
+---
+
+# Better meal calories: plan
+
+## Outcome
+
+A regular meal has exact calories and takes a few words, for example "had breakfast". A photo of a recipe or a plate gives a useful estimate. The user checks every number before it is saved.
+
+Threat model: in scope are a meal or photo of one user that reaches another, a photo that leaves the owner's computer or stays on it, text in a photo that gives the model orders, very large or broken files, and too many requests. Out of scope are a user who logs false data about themselves, and an attacker who controls the server.
+
+## Tests on the local model (2026-12-26)
+
+"Table" means that the model lists foods and weights, and code takes the calories per 100 g from the official UK food table (CoFID 2021, 2,849 foods with a calorie value).
+
+| Method | 16 typed meals: average error | Within 25% | 13 photos of weighed plates: average error | Within 25% |
+|---|---|---|---|---|
+| Model estimates the whole meal (as now) | 12% | 15 of 16 | 21% | 7 of 13 |
+| Model lists foods, weights and calories per 100 g | 20% | 10 of 16 | 50% | 4 of 13 |
+| Table | 26% | 9 of 16 | 55% | 3 of 13 |
+
+Why the table did not help: the largest error is the weight of the portion, and the table has no portions. It also adds wrong matches, for example a bun with sesame matched "Sesame seeds".
+
+Limits: the typed meals have approximate reference values, partly from memory. The matching was a quick prototype. The plates (Nutrition5k) all have similar calories, so to guess the average every time gives 22%. The photo result is therefore weak evidence.
+
+## Design
+
+1. **Saved meals.** A name and calories, for each user. The user makes one by hand, or from a meal already logged. The meal screen shows them as buttons, so they also work without the model.
+2. **"Had breakfast".** Code, not the model, compares the food words with the saved names. A match gives the saved calories and is not an estimate. "Porridge for breakfast" is not a match for "breakfast".
+3. **Recipe photo.** The model reads the title, servings, ingredients and any printed calories. Printed calories per serving win. Otherwise the ingredients are added and divided by the servings. The user can change the servings and the portions eaten, and save the result as a meal.
+4. **Plate photo.** The model estimates the whole plate. The user can add words, for example "200 g of chicken". The screen says "rough estimate".
+5. **Photos.** The browser makes the photo smaller, which also removes its location data. The server sends it only to the local model and does not store it.
+
+## Slices
+
+| Slice | Content | Done when |
+|---|---|---|
+| 1 | Design items 1 and 2 | Tests cover matches, near matches and two users; browser test saves a meal and logs it by sentence |
+| 2 | Items 3 and 5. Compare the table again here, because a recipe states its weights | At least 8 of 10 recipes are within 20% of their printed calories, with that number hidden from the model |
+| 3 | Item 4 | At least 60% of 30 weighed plates are within 25%, and the average error is clearly better than a fixed guess |
+
+If a photo slice misses its target, stop and tell the owner before it is released. Slices 2 and 3 accept files, so each gets one security review.
