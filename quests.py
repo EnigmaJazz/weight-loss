@@ -8,13 +8,14 @@ are validated by the policy helpers here; the API maps denials to 409 and
 the persistence layer stamps the source and completion timestamp.
 """
 
+from dataclasses import replace
 from datetime import date
 from hashlib import sha256
 from math import log1p
 from typing import AbstractSet, Mapping, Optional, Sequence
 
-from constants import WALK_QUEST_STEPS
-from models import AppSettings, Quest, QuestDetectionFacts, QuestSpec
+from constants import CHOSEN_SOURCE, MAX_QUEST_EFFORT, WALK_QUEST_STEPS
+from models import AppSettings, Quest, QuestDetectionFacts, QuestPlan, QuestSpec
 from quest_catalogue import (
     CATALOGUE,
     DEFAULT_QUEST_LEVEL,
@@ -113,6 +114,27 @@ def _is_varied(key: str, assigned: AbstractSet[str]) -> bool:
     )
 
 
+def effort_of(key: str, level: str) -> int:
+    """The effort of a quest at ``level``. The hardest level of a quest with
+    levels is always hard work."""
+    if key in QUEST_LEVELS and level == QUEST_LEVELS[key][-1][0]:
+        return MAX_QUEST_EFFORT
+    return SPECS[key].effort
+
+
+def keys_to_avoid(effort: int, levels: Mapping[str, str], quiet: bool) -> set[str]:
+    """The keys that the app may not give today: those above ``effort`` at the
+    level that comes next, and on a quiet day every key that is not quiet. A
+    levelled quest is left out instead of made easier, because an easier row
+    would lower the level of the next days too."""
+    return {
+        key
+        for key, spec in SPECS.items()
+        if effort_of(key, levels.get(key, DEFAULT_QUEST_LEVEL)) > effort
+        or (quiet and not spec.quiet)
+    }
+
+
 def selected_keys(
     user_id: int,
     day: date,
@@ -120,12 +142,13 @@ def selected_keys(
     weights: Optional[Mapping[str, float]] = None,
     recovering: bool = False,
     tracks_steps: bool = False,
+    avoid: AbstractSet[str] = frozenset(),
 ) -> list[str]:
     """The day's quest keys in assignment order: mood_checkin, then log_weight
     on weigh-in days, then the recovery quest when ``recovering``
     (rest.needs_recovery), then the highest-ranked rotating keys that keep the
     day varied, to reach three. The walk quest takes part only when
-    ``tracks_steps``. Deterministic for the same arguments and never duplicate
+    ``tracks_steps``, and no rotating key comes from ``avoid``. Deterministic for the same arguments and never duplicate
     within a day."""
     picks = ["mood_checkin"]
     if is_weigh_in_day(day, settings):
@@ -133,7 +156,7 @@ def selected_keys(
     if recovering:
         picks.append(RECOVERY_KEY)
     rotating = _rotating_keys(
-        user_id, day, _unavailable(set(picks), tracks_steps), weights
+        user_id, day, _unavailable(set(picks), tracks_steps) | avoid, weights
     )
     for key in rotating:
         if len(picks) < 3 and _is_varied(key, set(picks)):
@@ -149,6 +172,7 @@ def generate_quests(
     levels: Optional[Mapping[str, str]] = None,
     recovering: bool = False,
     tracks_steps: bool = False,
+    avoid: AbstractSet[str] = frozenset(),
 ) -> list[Quest]:
     """The day's three quest drafts (status open, source rules) with catalogue
     metadata, in assignment order. ``levels`` gives the level per quest key.
@@ -157,7 +181,7 @@ def generate_quests(
     return [
         draft_for_key(key, day, resolved.get(key, DEFAULT_QUEST_LEVEL))
         for key in selected_keys(
-            user_id, day, settings, weights, recovering, tracks_steps
+            user_id, day, settings, weights, recovering, tracks_steps, avoid
         )
     ]
 
@@ -205,20 +229,70 @@ def can_replace(
     replaced_count: int,
     weights: Optional[Mapping[str, float]] = None,
     tracks_steps: bool = False,
+    avoid: AbstractSet[str] = frozenset(),
 ) -> tuple[bool, Optional[str]]:
     """Whether a replacement is allowed and which key it would use. Denied
     (False, None) when the one-per-day cap is reached or every rotating key is
-    already represented by a row that day; otherwise the highest-ranked
+    in ``avoid`` or already represented by a row that day; otherwise the highest-ranked
     unassigned rotating key, if possible one that keeps the day varied."""
     if replaced_count >= 1:
         return False, None
     ranked = _rotating_keys(
-        user_id, day, _unavailable(assigned_keys, tracks_steps), weights
+        user_id, day, _unavailable(assigned_keys, tracks_steps) | avoid, weights
     )
     if not ranked:
         return False, None
     varied = [key for key in ranked if _is_varied(key, assigned_keys)]
     return True, (varied or ranked)[0]
+
+
+def too_hard(rows: Sequence[Quest], effort: int) -> list[Quest]:
+    """The open quests above ``effort``, without one whose level the user chose."""
+    return [
+        quest
+        for quest in rows
+        if quest.status == "open"
+        and quest.source != CHOSEN_SOURCE
+        and effort_of(quest.quest_key, quest.difficulty) > effort
+    ]
+
+
+def not_quiet(rows: Sequence[Quest]) -> list[Quest]:
+    """The open quests that do not fit a quiet day."""
+    return [
+        quest
+        for quest in rows
+        if quest.status == "open" and not SPECS[quest.quest_key].quiet
+    ]
+
+
+def plan_swaps(
+    user_id: int,
+    day: date,
+    rows: Sequence[Quest],
+    leaving: Sequence[Quest],
+    plan: QuestPlan,
+    source: str,
+) -> list[tuple[int, Quest]]:
+    """A new draft for each quest in ``leaving``, as (id of the old row, draft).
+    ``rows`` are all rows of the day. The new quests are not in ``plan.avoid``
+    and, if possible, keep the day varied. ``source`` marks the drafts."""
+    used = {quest.quest_key for quest in rows}
+    left = {quest.id for quest in leaving}
+    kept = {q.quest_key for q in rows if q.status != "replaced" and q.id not in left}
+    swaps: list[tuple[int, Quest]] = []
+    for quest in leaving:
+        ranked = _rotating_keys(
+            user_id, day, _unavailable(used, plan.tracks_steps) | plan.avoid, plan.weights
+        )
+        if not ranked:
+            break
+        key = next((key for key in ranked if _is_varied(key, kept)), ranked[0])
+        used.add(key)
+        kept.add(key)
+        draft = draft_for_key(key, day, plan.levels.get(key, DEFAULT_QUEST_LEVEL))
+        swaps.append((quest.id, replace(draft, source=source)))
+    return swaps
 
 
 def _with_status(

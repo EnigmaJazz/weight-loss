@@ -315,5 +315,5 @@ async def test_api_uses_goals_and_history_for_assign_and_replace(
     assert keys()[-1] == "log_meal"
 
     window = [(today - timedelta(days=n)).isoformat() for n in (2, 27)]
-    # Scored once for the assignment and once for the replacement.
-    assert calls == [(today, "fitness", window)] * 2
+    # Every read and the replacement score with the same goals and rows.
+    assert calls and calls == [(today, "fitness", window)] * len(calls)

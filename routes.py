@@ -41,6 +41,7 @@ from constants import (
     ACTIVITY_LEVELS,
     COLLECTIBLE_CATALOG,
     DAILY_PLANT_SPOTS,
+    EASED_SOURCE,
     EXERCISE_TYPES,
     HABIT_TYPES,
     IMPORT_CHART_DAYS,
@@ -58,11 +59,13 @@ from constants import (
     PHOTO_MAX_BYTES,
     PHOTO_TIMEOUT_S,
     PLATE_MAX_GRAMS,
+    QUIET_SOURCE,
     RECOMMEND_HISTORY_DAYS,
     RESET_TOKEN_EXPIRY_SECONDS,
     REST_DAYS_PER_SPAN,
     REST_MAX_DAYS_AHEAD,
     REST_SPAN_DAYS,
+    RETURN_DAYS,
     SAVED_MEAL_NAME_MAX,
     SAVED_MEALS_MAX,
     SESSION_COOKIE_NAME,
@@ -89,12 +92,14 @@ from models import (
     MealEntry,
     MoodEntry,
     Quest,
+    QuestPlan,
     User,
     WeightEntry,
     XpState,
 )
 import achievements
 import collectibles
+import day_limit
 import health_import
 import dictation
 import momentum
@@ -1690,50 +1695,82 @@ async def _recommendation_history(
 ) -> list[Quest]:
     """The quest rows of the previous RECOMMEND_HISTORY_DAYS days, which
     recommend.py scores. Today's rows stay out, so the result does not move
-    during the day. A quest left open on a rest day is not a miss."""
+    during the day. A quest left open on a day off is not a miss."""
     rows = await run_db(
         db.list_quests_between,
         user.id,
         (day - timedelta(days=RECOMMEND_HISTORY_DAYS)).isoformat(),
         day.isoformat(),
     )
-    rest_days = await run_db(db.list_rest_days, user.id)
-    return [q for q in rows if q.status != "open" or q.date not in rest_days]
+    days_off = await run_db(db.list_days_off, user.id)
+    return [q for q in rows if q.status != "open" or q.date not in days_off]
+
+
+async def _quest_plan(
+    db: Database, user: User, today: date, settings: AppSettings
+) -> QuestPlan:
+    """What decides today's quests. The history and yesterday's entries do not
+    move during the day, but last night's sleep can arrive after the quests."""
+    past = await _recommendation_history(db, user, today)
+    days_off = await run_db(db.list_days_off, user.id)
+    last_active = [
+        await run_db(db.last_active_date, user.id, today - timedelta(days=back))
+        for back in range(RETURN_DAYS)
+    ]
+    nights = await run_db(db.list_health_days, user.id, "sleep", today.isoformat())
+    asleep = [night.value for night in nights if night.date == today.isoformat()]
+    yesterday = (today - timedelta(days=1)).isoformat()
+    limit = day_limit.day_limit(
+        asleep[0] if asleep else None,
+        (await run_db(db.quest_detection_facts, user.id, yesterday)).exercise_min,
+        rest.is_returning(last_active, today, days_off),
+        past,
+    )
+    levels = recommend.quest_levels(past)
+    quiet = await run_db(db.is_quiet_day, user.id, today)
+    return QuestPlan(
+        limit=limit,
+        quiet=quiet,
+        recovering=rest.needs_recovery(last_active[0], today, days_off),
+        tracks_steps=await run_db(db.tracks_steps, user.id, today),
+        weights=recommend.rotation_weights(today, settings, past),
+        levels=levels,
+        avoid=quests.keys_to_avoid(limit.effort, levels, quiet),
+    )
 
 
 async def _ensure_today_quests(
     db: Database, user: User
-) -> tuple[list[Quest], str, AppSettings]:
+) -> tuple[list[Quest], QuestPlan, AppSettings]:
     """Generate today's quests when absent, then reconcile open quests against
     the log tables and persist any read-detected completions (source
     'detected'). When a detection actually persists, the 40-XP weekly award
     for any objective it completes is paid in this same request (R6) — plain
-    reads stay read-only. Returns (today's rows, today's date string, the
-    user's settings) with the persisted state visible to the caller."""
+    reads stay read-only. Returns (today's rows, today's plan, the user's
+    settings) with the persisted state visible to the caller."""
     today = date.today()
     today_str = today.isoformat()
     settings = await run_db(db.get_settings, user.id)
     rows = await run_db(db.list_quests_for_date, user.id, today_str)
+    plan = await _quest_plan(db, user, today, settings)
     if not rows:
-        past = await _recommendation_history(db, user, today)
-        weights = recommend.rotation_weights(today, settings, past)
-        levels = recommend.quest_levels(past)
-        recovering = rest.needs_recovery(
-            await run_db(db.last_active_date, user.id, today),
-            today,
-            await run_db(db.list_rest_days, user.id),
-        )
-        tracks_steps = await run_db(db.tracks_steps, user.id, today)
         rows = await run_db(
             db.insert_quests,
             user.id,
             today_str,
             quests.generate_quests(
-                user.id, today, settings, weights, levels, recovering, tracks_steps
+                user.id,
+                today,
+                settings,
+                plan.weights,
+                plan.levels,
+                plan.recovering,
+                plan.tracks_steps,
+                plan.avoid,
             ),
         )
     rows = await _reconcile_quests(db, user, today_str, rows)
-    return rows, today_str, settings
+    return rows, plan, settings
 
 
 async def _reconcile_quests(
@@ -1766,15 +1803,21 @@ async def get_quests(
 ) -> dict[str, Any]:
     """Today's quests: generate-if-missing, reconcile (read-detected
     completions persist), and return the current rows, weigh-in flag,
-    replacement availability, the newest 10 history rows, and the levels each
-    levelled quest offers."""
-    rows, today_str, settings = await _ensure_today_quests(db, user)
+    replacement availability, the newest 10 history rows, the levels each
+    levelled quest offers, and what is special about the day: a quiet day, the
+    reason for a light day, and whether an open quest is too hard for it."""
+    rows, plan, settings = await _ensure_today_quests(db, user)
+    today_str = date.today().isoformat()
     current = [q for q in rows if q.status != "replaced"]
     assigned = await run_db(db.list_assigned_keys_today, user.id, today_str)
     replaced_count = await run_db(db.count_replaced_today, user.id, today_str)
-    tracks_steps = await run_db(db.tracks_steps, user.id, date.today())
     can_replace, _ = quests.can_replace(
-        user.id, date.today(), assigned, replaced_count, tracks_steps=tracks_steps
+        user.id,
+        date.today(),
+        assigned,
+        replaced_count,
+        tracks_steps=plan.tracks_steps,
+        avoid=plan.avoid,
     )
     history = await run_db(db.list_quest_history, user.id, today_str, 10)
     return {
@@ -1789,7 +1832,59 @@ async def get_quests(
             ]
             for key, options in QUEST_LEVELS.items()
         },
+        "day": {
+            "quiet": plan.quiet,
+            "reason": None if plan.quiet else plan.limit.reason,
+            "too_hard": not plan.quiet
+            and bool(quests.too_hard(rows, plan.limit.effort)),
+        },
     }
+
+
+@router.post("/api/quests/ease")
+async def ease_quests(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """Swap the open quests that are too hard for a light day, for example when
+    the sleep data arrived after the quests. It does not use the one replacement
+    of the day. Without such a quest it changes nothing."""
+    rows, plan, _ = await _ensure_today_quests(db, user)
+    leaving = [] if plan.quiet else quests.too_hard(rows, plan.limit.effort)
+    swaps = quests.plan_swaps(user.id, date.today(), rows, leaving, plan, "rules")
+    await run_db(db.swap_quests, user.id, swaps, EASED_SOURCE)
+    logger.info("eased %d quests for user %s", len(swaps), user.username)
+    return await get_quests(user, db)
+
+
+@router.post("/api/quiet-day")
+async def start_quiet_day(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """Make today a quiet day: quiet quests replace the open ones that do not
+    fit, and the day is never a missed day. Only the day is stored, not why.
+    Starting it twice is a 200 no-op."""
+    rows, plan, _ = await _ensure_today_quests(db, user)
+    today = date.today()
+    plan.avoid = quests.keys_to_avoid(plan.limit.effort, plan.levels, quiet=True)
+    swaps = quests.plan_swaps(
+        user.id, today, rows, quests.not_quiet(rows), plan, QUIET_SOURCE
+    )
+    await run_db(db.start_quiet_day, user.id, today, swaps)
+    logger.info("quiet day %s for user %s", today, user.username)
+    return await get_quests(user, db)
+
+
+@router.delete("/api/quiet-day")
+async def end_quiet_day(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """Back to a usual day: the quests that left come back in place of the quiet
+    ones that are still open. 404 when today is not quiet."""
+    today = date.today()
+    if not await run_db(db.end_quiet_day, user.id, today):
+        raise HTTPException(status_code=404, detail="today is not a quiet day")
+    logger.info("ended quiet day %s for user %s", today, user.username)
+    return await get_quests(user, db)
 
 
 async def _owned_today_quest(db: Database, user: User, quest_id: int) -> Quest:
@@ -1882,18 +1977,22 @@ async def replace_quest(
     assigned = await run_db(db.list_assigned_keys_today, user.id, today_str)
     replaced_count = await run_db(db.count_replaced_today, user.id, today_str)
     settings = await run_db(db.get_settings, user.id)
-    past = await _recommendation_history(db, user, today)
-    weights = recommend.rotation_weights(today, settings, past)
-    tracks_steps = await run_db(db.tracks_steps, user.id, today)
+    plan = await _quest_plan(db, user, today, settings)
     allowed, new_key = quests.can_replace(
-        user.id, today, assigned, replaced_count, weights, tracks_steps
+        user.id,
+        today,
+        assigned,
+        replaced_count,
+        plan.weights,
+        plan.tracks_steps,
+        plan.avoid,
     )
     if not allowed or new_key is None:
         raise HTTPException(
             status_code=409, detail="replacement limit reached for today"
         )
     await run_db(db.update_quest_status, user.id, quest_id, "replaced")
-    level = recommend.quest_levels(past).get(new_key, DEFAULT_QUEST_LEVEL)
+    level = plan.levels.get(new_key, DEFAULT_QUEST_LEVEL)
     replacement = [quests.draft_for_key(new_key, today, level)]
     inserted = await run_db(db.insert_quests, user.id, today_str, replacement)
     fresh = next(q for q in inserted if q.quest_key == new_key)
@@ -1997,7 +2096,7 @@ async def get_momentum(
     trailing window's successful-day count (Good/Great). Never persisted —
     every value derives from the quest and log tables on read."""
     today = date.today()
-    rest_days = await run_db(db.list_rest_days, user.id)
+    rest_days = await run_db(db.list_days_off, user.id)
     start = momentum.window_start(today, rest_days).isoformat()
     facts = await run_db(db.momentum_facts, user.id, start, today.isoformat())
     return asdict(momentum.momentum_state(facts, today, rest_days))
@@ -2028,7 +2127,7 @@ async def get_streaks(
     exercise = await run_db(db.list_exercise, user.id)
     meals = await run_db(db.list_meals, user.id)
     weights = await run_db(db.list_entries, user.id)
-    rest_days = await run_db(db.list_rest_days, user.id)
+    rest_days = await run_db(db.list_days_off, user.id)
     state = streak_state(exercise, meals, weights, date.today(), rest_days)
     return asdict(state)
 
@@ -2225,7 +2324,7 @@ async def get_records(
     today = date.today()
     steps = await run_db(db.list_health_days, user.id, "steps", date.min.isoformat())
     exercise = await run_db(db.list_exercise, user.id)
-    rest_days = await run_db(db.list_rest_days, user.id)
+    rest_days = await run_db(db.list_days_off, user.id)
     facts = await run_db(
         db.momentum_facts, user.id, date.min.isoformat(), today.isoformat()
     )

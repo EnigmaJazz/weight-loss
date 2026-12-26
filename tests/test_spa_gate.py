@@ -2185,7 +2185,9 @@ async def test_log_flow_ships_the_rest_day_step(client):
     assert f"You can take {REST_DAYS_PER_SPAN} in any {REST_SPAN_DAYS} days." in flow
     body = (await client.get("/static/app.js")).text
     assert "loadRestDays()" in _js_fn_body(body, "loadData")
-    change = _js_fn_body(body, "changeRestDay")
+    change = _js_fn_body(body, "changeDayOff")
+    for name in ("changeRestDay", "changeQuietDay"):
+        assert "changeDayOff(" in _js_fn_body(body, name)
     assert "renderStreaks(" in change and "loadJourneyCards(" in change
 
 

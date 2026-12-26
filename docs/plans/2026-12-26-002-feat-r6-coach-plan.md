@@ -70,7 +70,7 @@ Code looks for a list of words first, and the model is the second check. The own
    - The first three days after a gap of three missed days.
    - Fewer than 4 of the last 10 quests finished. Skipped and replaced quests, and open quests on rest days, do not count.
 
-   The limit sets the quests and the level that the app gives. The user can still choose a harder level. Sleep data can arrive after the quests are made. Then Today asks "You slept little. Make it easier?" and changes nothing without a tap.
+   The limit sets the quests and the level that the app gives. A quest whose next level is "challenge" is left out on a light day, because an easier row would also lower the level of later days. The user can still choose a harder level. Sleep data can arrive after the quests are made. Then Today asks "You slept little. Make it easier?" and changes nothing without a tap.
 5. **Reasons.** Rules write one fixed sentence where it helps, for example "You slept 5 hours, so today is light".
 6. **Coach request.** `POST /api/coach` takes at most 300 characters, needs a signed-in user and has an hourly limit. Code sends the open quests, last night's sleep, yesterday's exercise and the allowed quests. It sends no name, weight or calories.
 7. **Coach answer.** The model gives a kind (none, body, eating, urgent), an action (swap, quiet day, none), a quest key and at most two sentences. Code accepts a swap only from an open quest to an allowed quest that is not in the day already. If a reply names calories, weight or medicine, or is too long, a fixed sentence replaces it.

@@ -164,12 +164,16 @@ OTHER_DAY = QUEST_DAY + timedelta(days=1)
 
 
 def _day(
-    day: date = OTHER_DAY, keys: tuple[str, ...] = (), rests: bool = False, **facts: Any
+    day: date = OTHER_DAY,
+    keys: tuple[str, ...] = (),
+    rests: bool = False,
+    quiet: bool = False,
+    **facts: Any,
 ) -> NotificationDay:
     open_quests = [
         replace(draft_for_key(key, day), id=n) for n, key in enumerate(keys)
     ]
-    return NotificationDay(day, QuestDetectionFacts(day.isoformat(), **facts), rests, open_quests)
+    return NotificationDay(day, QuestDetectionFacts(day.isoformat(), **facts), rests, open_quests, quiet)
 
 
 @pytest.mark.parametrize(
@@ -182,6 +186,9 @@ def _day(
         ("reminder", _day(), True),
         ("reminder", _day(has_weight=True), False),
         ("reminder", _day(rests=True), True),
+        ("reminder", _day(rests=True, quiet=True), False),
+        ("exercise", _day(rests=True, quiet=True), False),
+        ("tip", _day(rests=True, quiet=True), True),
         ("tip", _day(rests=True, has_weight=True, exercise_min=30), True),
     ],
 )

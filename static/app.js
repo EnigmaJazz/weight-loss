@@ -2335,29 +2335,39 @@ async function loadRestDays() {
   }
 }
 
-/* Add or remove one rest day, then refresh what it changes: the streaks and
- * the Journey cards. */
-async function changeRestDay(method, day) {
+/* Change a rest day or the quiet day, then refresh what it changes: the
+ * streaks, the quests and the Journey cards. */
+async function changeDayOff(change) {
   const controls = $("rest-card").querySelectorAll("button");
   for (const btn of controls) btn.disabled = true;
   showRestError("");
   try {
-    const rest = method === "POST"
+    await change();
+    renderStreaks(await fetchJson("/api/streaks"));
+    const r1 = await loadQuestsAndXp();
+    await loadJourneyCards(r1.quests, r1.xp);
+  } catch (err) {
+    showRestError(`Could not change the day: ${err.message}`);
+  } finally {
+    for (const btn of $("rest-card").querySelectorAll("button")) btn.disabled = false;
+  }
+}
+
+function changeRestDay(method, day) {
+  return changeDayOff(async () => {
+    renderRestDays(method === "POST"
       ? await fetchJson("/api/rest-days", {
           method,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ date: day }),
         })
-      : await fetchJson(`/api/rest-days/${day}`, { method });
-    renderRestDays(rest);
-    renderStreaks(await fetchJson("/api/streaks"));
-    const r1 = await loadQuestsAndXp();
-    await loadJourneyCards(r1.quests, r1.xp);
-  } catch (err) {
-    showRestError(`Could not change the rest day: ${err.message}`);
-  } finally {
-    for (const btn of $("rest-card").querySelectorAll("button")) btn.disabled = false;
-  }
+      : await fetchJson(`/api/rest-days/${day}`, { method }));
+  });
+}
+
+function changeQuietDay() {
+  const method = $("quiet-today").dataset.quiet === "true" ? "DELETE" : "POST";
+  return changeDayOff(() => fetchJson("/api/quiet-day", { method }));
 }
 
 /* ---- phone health data (R4) --------------------------------------------- */
@@ -2643,8 +2653,42 @@ function renderQuests(data) {
   const reward = questReward(prevQuestStatus, data.quests);
   if (reward) enqueueCelebrationEvents([reward]);
   if (reward) for (const { questId } of questStatusChanged(prevQuestStatus, data.quests)) freshBuds.add(questId);
+  renderDay(data.day);
   renderPlant(data.quests);
   prevQuestStatus = data.quests.map((q) => ({ id: q.id, status: q.status }));
+}
+
+/* A light day gives its reason, and a quiet day says so. If a quest is too hard
+ * for a light day, the user chooses: the answer "keep" is good for one day. */
+const DAY_KEPT_KEY = "quests-kept";
+let dayNote = null;
+
+function renderDay(day) {
+  dayNote = day.quiet ? "A quiet day. Be kind to yourself." : day.reason;
+  const offer = day.too_hard && localStorage.getItem(DAY_KEPT_KEY) !== todayLocal();
+  $("day-offer").hidden = !offer;
+  $("garden-say").hidden = offer;
+  $("day-offer-text").textContent = offer ? `${day.reason} Swap the hard quest for an easier one?` : "";
+  const button = $("quiet-today");
+  button.dataset.quiet = String(day.quiet);
+  button.textContent = day.quiet ? "Quiet day is on — undo" : "Make today a quiet day";
+}
+
+async function easeQuests() {
+  $("day-ease").disabled = true;
+  try {
+    renderQuests(await fetchJson("/api/quests/ease", { method: "POST" }));
+  } catch (err) {
+    $("day-offer-text").textContent = `Could not change the quests: ${err.message}`;
+  } finally {
+    $("day-ease").disabled = false;
+  }
+}
+
+function keepQuests() {
+  localStorage.setItem(DAY_KEPT_KEY, todayLocal());
+  $("day-offer").hidden = true;
+  $("garden-say").hidden = false;
 }
 
 /* One button per level of an open quest; the pressed one is the level in use. */
@@ -3414,7 +3458,7 @@ let plantQuests = [];
 const freshBuds = new Set();
 
 function drawPlantState() {
-  const state = plantState(plantQuests);
+  const state = plantState(plantQuests, dayNote);
   const done = plantQuests.filter((q) => q.status === "done").length;
   $("plant-root").dataset.state = state.inBloom && !freshBuds.size ? "bloom" : "growing";
   $("plant-root").setAttribute("aria-label", `Today's plant, ${done} of ${plantQuests.length} buds in bloom`);
@@ -4579,6 +4623,9 @@ async function init() {
     const resting = $("rest-today").dataset.resting === "true";
     void changeRestDay(resting ? "DELETE" : "POST", todayLocal());
   });
+  $("quiet-today").addEventListener("click", () => void changeQuietDay());
+  $("day-ease").addEventListener("click", () => void easeQuests());
+  $("day-keep").addEventListener("click", keepQuests);
   $("rest-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     await changeRestDay("POST", $("rest-date").value);

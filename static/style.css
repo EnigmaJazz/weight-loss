@@ -751,6 +751,26 @@ main {
   pointer-events: none;
 }
 
+#day-offer {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: min(calc(100% - 32px), 420px);
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  background: var(--card);
+}
+#day-offer[hidden] { display: none; }
+#day-offer p { flex-basis: 100%; margin: 0; font-weight: 600; text-align: center; }
+#day-offer button { margin: 0; min-height: 44px; }
+
 #quests-card {
   position: absolute;
   left: 16px;

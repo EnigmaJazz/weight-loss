@@ -24,6 +24,7 @@ from constants import (
     RECOMMEND_REST_FACTOR,
     RECOMMEND_STAPLE_WEIGHT,
     RECOMMEND_SUCCESS_RUN,
+    SWAP_SOURCES,
 )
 from models import AppSettings, Quest, QuestSpec
 from quest_catalogue import (
@@ -106,9 +107,14 @@ def _relevance(spec: QuestSpec, settings: AppSettings) -> float:
 
 
 def _preference(domain: str, history: Sequence[Quest]) -> float:
-    """Lower once the user skipped or replaced quests of this domain often."""
+    """Lower once the user skipped or replaced quests of this domain often. A
+    quest that the app swapped out is no rejection."""
     rejections = sum(
-        quest.domain == domain and quest.status in ("skipped", "replaced")
+        quest.domain == domain
+        and (
+            quest.status == "skipped"
+            or (quest.status == "replaced" and quest.source not in SWAP_SOURCES)
+        )
         for quest in history
     )
     return RECOMMEND_LOW_FACTOR if rejections >= RECOMMEND_REJECTIONS else 1.0

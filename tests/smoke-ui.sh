@@ -717,6 +717,19 @@ if [ "$REST_FLOW" = "true|0| true|1| true|1|error false|0|" ]; then
 else
   step_fail "rest days: mark today, plan a day, limit error, undo (got '$REST_FLOW')"
 fi
+# A quiet day has only gentle quests, and undo keeps the day at the same size.
+quiet_state() {
+  playwright-cli --raw eval "[document.querySelector('#quiet-today').dataset.quiet, document.querySelectorAll('#quests-list .quest-row').length, [...document.querySelectorAll('#quests-list .quest-row[data-status=\"open\"] .quest-domain')].some(d => ['exercise', 'movement', 'strength', 'nutrition', 'weight'].includes(d.textContent)), document.querySelector('#rest-error').hidden].join('|')" 2>&1 | tr -d '"'
+}
+playwright-cli click "#quiet-today" >/dev/null 2>&1; sleep 1
+QUIET_ON="$(quiet_state)"
+playwright-cli click "#quiet-today" >/dev/null 2>&1; sleep 1
+QUIET_OFF="$(quiet_state)"
+if [ "$QUIET_ON" = "true|3|false|true" ] && [ "${QUIET_OFF%|*|*}" = "false|3" ]; then
+  step_ok "quiet day: gentle quests, then undo"
+else
+  step_fail "quiet day: gentle quests, then undo (got '$QUIET_ON' then '$QUIET_OFF')"
+fi
 playwright-cli press Escape >/dev/null 2>&1
 
 # ---- 5.16 quest actions: replace -> 409 -> complete (r1-quests-xp S4a) -----
@@ -1136,7 +1149,7 @@ playwright-cli reload >/dev/null 2>&1; sleep 1
 # ---- 5.21 today's plant: the last bud opens after the reward is closed -------
 
 echo "-- today's plant (mocked quests)"
-plant_quests() { echo '{"date":"'"$TEST_DATE"'","quests":['"$(for i in 1 2 3; do printf '%s{"id":%s,"key":"log_meal","domain":"nutrition","title":"Quest %s","description":"d","xp_value":20,"status":"%s","difficulty":"small","source":"rules"}' "$([ $i -gt 1 ] && echo ,)" "$i" "$i" "$([ $i -ne 2 ] && echo done || echo "$1")"; done)"'],"history":[],"levels":{}}'; }
+plant_quests() { echo '{"date":"'"$TEST_DATE"'","quests":['"$(for i in 1 2 3; do printf '%s{"id":%s,"key":"log_meal","domain":"nutrition","title":"Quest %s","description":"d","xp_value":20,"status":"%s","difficulty":"small","source":"rules"}' "$([ $i -gt 1 ] && echo ,)" "$i" "$i" "$([ $i -ne 2 ] && echo done || echo "$1")"; done)"'],"history":[],"levels":{},"day":{"quiet":false,"reason":null,"too_hard":false}}'; }
 plant_state() { playwright-cli --raw eval "[document.querySelector('#plant-root').dataset.state, document.querySelectorAll('#plant-buds .garden-tap:not([data-fresh]) .bud-petals').length, document.querySelector('#reward').open, document.querySelector('#garden-fox').dataset.mood].join('|')" 2>&1 | tr -d '"'; }
 playwright-cli route "**/api/quests" --body="$(plant_quests open)" --content-type=application/json >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1

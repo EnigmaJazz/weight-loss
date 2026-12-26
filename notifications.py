@@ -132,7 +132,7 @@ def choose_message(notif_type: str, user_id: int, today: NotificationDay) -> Mes
     already did what it asks for, or rests. Each third day it names an open
     quest; the size of a daily pool must not be a multiple of three, or some of
     its messages would never be shown."""
-    if notif_type == "reminder" and today.facts.has_weight:
+    if notif_type == "reminder" and (today.quiet or today.facts.has_weight):
         return None
     if notif_type == "exercise" and (today.rests or today.facts.exercise_min):
         return None

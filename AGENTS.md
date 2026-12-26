@@ -25,10 +25,11 @@ project-specific.
 - `quests.py` — daily quest generation/replacement/completion (`generate_quests`, `mark_done`)
 - `quest_catalogue.py` — the fixed list of quests (`CATALOGUE`, one `QuestSpec` row for each) and the levels, data only
 - `recommend.py` — rules-based quest scoring from goals and history (`rotation_weights`)
+- `day_limit.py` — the highest quest effort for today and its reason (`day_limit`), pure
 - `xp.py` — XP levels and titles (`level_from_xp`, `level_progress`, `title_for_level`)
 - `achievements.py` — achievement unlock-date detection from `AchievementFacts`
 - `streaks.py` — weight/exercise/meal streaks and first-run milestones (`streak_state`)
-- `rest.py` — planned rest day rules (`can_plan`, `within_limit`) and the recovery-quest rule (`needs_recovery`)
+- `rest.py` — planned rest day rules (`can_plan`, `within_limit`) and the rules after missed days (`needs_recovery`, `is_returning`)
 - `health_import.py` — parser for the health data a phone sends (`parse_payload`)
 - `records.py` — personal records and active days per week (`personal_records`, `active_weeks`)
 - `saved_meals.py` — match the user's words with the names of their saved meals (`meal_key`, `whole_text_match`, `use_saved_meals`), pure
