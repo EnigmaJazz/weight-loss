@@ -16,6 +16,8 @@ from constants import (
     APP_NAME,
     DB_PATH,
     INDEX_HTML_PATH,
+    DICTATION_PROGRAM,
+    DICTATION_REQUESTS_PER_HOUR,
     NL_REQUESTS_PER_HOUR,
     PHOTO_REQUESTS_PER_HOUR,
     STATIC_DIR,
@@ -91,6 +93,9 @@ def init_app_state(
     app.state.ai_url = AI_URL
     app.state.ai_lock = asyncio.Lock()
     app.state.parse_limit = RateLimit(NL_REQUESTS_PER_HOUR, 60 * 60)
+    app.state.dictation_program = DICTATION_PROGRAM
+    app.state.dictation_lock = asyncio.Lock()
+    app.state.dictation_limit = RateLimit(DICTATION_REQUESTS_PER_HOUR, 60 * 60)
     app.state.photo_limit = RateLimit(PHOTO_REQUESTS_PER_HOUR, 60 * 60)
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.

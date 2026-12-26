@@ -501,6 +501,17 @@ MEAL_DESCRIPTION_MAX = NL_MAX_TEXT
 SAVED_MEAL_NAME_MAX = 60
 SAVED_MEALS_MAX = 50  # per user
 
+# ---- dictation (dictation.py) ----
+
+# The path of the voxtype program, for example /usr/bin/voxtype. It turns speech
+# into text on this computer. Without a path the feature is off.
+DICTATION_PROGRAM = os.environ.get("WEIGHT_LOSS_DICTATION_PROGRAM", "").strip()
+DICTATION_SAMPLE_RATE = 16_000
+# app.js stops after 30 s; two bytes for each sample, and one second to spare.
+DICTATION_MAX_BYTES = 31 * DICTATION_SAMPLE_RATE * 2
+DICTATION_TIMEOUT_S = 30.0  # a clip takes about 2 s
+DICTATION_REQUESTS_PER_HOUR = 60  # per user
+
 # ---- photos of a recipe (recipe.py) or a plate (plate.py) ----
 
 # app.js makes the photo smaller before it sends it.

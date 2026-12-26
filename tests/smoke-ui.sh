@@ -1560,6 +1560,22 @@ playwright-cli unroute "**/api/plate/read" >/dev/null 2>&1
 [ "$PLATE_SEEN" = "true,Eggs on toast,200|380|Eggs on toast|eggs <b>, 120 g: 180 kcaltoast, 80 g: 200 kcal|false|true" ] && step_ok "a plate photo is sent with its name and weight, and fills the calories" || step_fail "a plate photo is sent with its name and weight, and fills the calories (got '$PLATE_SEEN')"
 [ "$RECIPE_PRINTED" = "380|false|The recipe says 380 kcal for one portion.|I cannot open this photo. Try a different one.|false|false" ] && step_ok "printed calories win, and a broken photo says so" || step_fail "printed calories win, and a broken photo says so (got '$RECIPE_PRINTED')"
 
+# A tone stands in for the microphone; the server answer is fixed.
+playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
+tell_route --body='{"enabled":true,"dictation":true,"entries":[]}'
+playwright-cli route "**/api/dictate" --body='{"text":"and a banana"}' --content-type=application/json >/dev/null 2>&1
+tell_eval "navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(); const o = c.createOscillator(); const d = c.createMediaStreamDestination(); o.connect(d); o.start(); window.micTrack = d.stream.getTracks()[0]; return d.stream; }" >/dev/null
+tell_eval "loadTell()" >/dev/null; sleep 1
+open_log tell
+playwright-cli fill "#tell-text" "toast" >/dev/null 2>&1
+playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
+SPOKEN="$(tell_eval "document.querySelector('#tell-speak').textContent + '|' + document.querySelector('#tell-read').disabled")"
+playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
+SPOKEN="$SPOKEN|$(tell_eval "[document.querySelector('#tell-text').value, document.querySelector('#tell-speak').textContent, document.querySelector('#tell-read').disabled, window.micTrack.readyState, document.querySelector('#log-error').textContent].join('|')")"
+playwright-cli press Escape >/dev/null 2>&1
+playwright-cli unroute "**/api/dictate" >/dev/null 2>&1
+[ "$SPOKEN" = "Stop|true|toast and a banana|Speak|false|ended|" ] && step_ok "spoken words go after the typed words, and the microphone stops" || step_fail "spoken words go after the typed words, and the microphone stops (got '$SPOKEN')"
+
 playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 tell_route --status=503 --body='{"detail":"not available"}'
 open_log tell

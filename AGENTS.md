@@ -31,6 +31,7 @@ project-specific.
 - `health_import.py` — parser for the health data a phone sends (`parse_payload`)
 - `records.py` — personal records and active days per week (`personal_records`, `active_weeks`)
 - `saved_meals.py` — match the user's words with the names of their saved meals (`meal_key`, `whole_text_match`, `use_saved_meals`), pure
+- `dictation.py` — speech to text with the local voxtype program (`transcribe`, `read_output`)
 - `recipe.py` — model request for a recipe photo, the check of the photo, and the reader of the answer (`is_small_jpeg`, `build_request`, `read_answer`), pure
 - `plate.py` — model request for a photo of a plate and the reader that scales the foods to the weight (`build_request`, `read_answer`), pure
 - `nl_log.py` — model request for one sentence and the checked reader of its answer (`build_request`, `read_answer`)

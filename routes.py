@@ -50,6 +50,8 @@ from constants import (
     MEAL_DESCRIPTION_MAX,
     NL_MAX_KCAL,
     NL_MAX_TEXT,
+    DICTATION_MAX_BYTES,
+    DICTATION_TIMEOUT_S,
     NL_TIMEOUT_S,
     NOTIFICATION_TYPES,
     PRIMARY_GOALS,
@@ -96,6 +98,7 @@ from models import (
 import achievements
 import collectibles
 import health_import
+import dictation
 import momentum
 import nl_log
 import notifications
@@ -1464,7 +1467,8 @@ async def get_parse_state(
     request: Request, _user: User = Depends(require_user)
 ) -> dict[str, bool]:
     """Whether the server has a model, so the app can hide the feature."""
-    return {"enabled": bool(request.app.state.ai_url)}
+    state = request.app.state
+    return {"enabled": bool(state.ai_url), "dictation": bool(state.dictation_program)}
 
 
 @router.post("/api/log/parse")
@@ -1489,6 +1493,29 @@ async def parse_log(
         entries = nl_log.read_answer(answer, payload.text, date.today())
     entries = saved_meals.use_saved_meals(entries, saved)
     return {"entries": [asdict(entry) for entry in entries]}
+
+
+@router.post("/api/dictate")
+async def dictate(
+    request: Request, user: User = Depends(require_user)
+) -> dict[str, str]:
+    """The words in a short recording: 16-bit samples, one channel, 16 kHz.
+    This stores nothing, and the words must never reach the log."""
+    state = request.app.state
+    if not state.dictation_program:
+        raise HTTPException(status_code=503, detail="not available")
+    samples = await _read_body(request, DICTATION_MAX_BYTES)
+    if not samples or len(samples) % 2:
+        raise HTTPException(status_code=422, detail="the recording is not valid")
+    _refuse_wait(state.dictation_limit.take(user.id, time.monotonic()))
+    try:
+        # One at a time: the program uses many processor cores.
+        async with asyncio.timeout(DICTATION_TIMEOUT_S), state.dictation_lock:
+            text = await dictation.transcribe(state.dictation_program, samples)
+    except (dictation.DictationError, TimeoutError) as exc:
+        logger.warning("dictation failed: %s", str(exc) or type(exc).__name__)
+        raise HTTPException(status_code=503, detail="not available") from exc
+    return {"text": text}
 
 
 async def _ask_about_photo(

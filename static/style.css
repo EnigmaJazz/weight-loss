@@ -608,6 +608,8 @@ main {
 /* Tell the fox (R5): one text box, then one card for each entry. */
 #tell-text { width: 100%; padding: 12px 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--text); font: inherit; font-size: 1.2rem; resize: none; }
 /* Directly below the text, so that the keyboard of the phone does not hide it. */
+#tell-speak { display: block; margin: 10px auto 0; }
+#tell-speak[aria-pressed="true"] { border-color: var(--danger); }
 #tell-read { position: static; margin-top: 16px; box-shadow: 0 4px 0 var(--edge); }
 #log-flow[aria-busy="true"] .log-ask svg { animation: fox-ponder 1.2s ease-in-out infinite alternate; }
 @keyframes fox-ponder { to { transform: translateY(-6px) rotate(-3deg); } }

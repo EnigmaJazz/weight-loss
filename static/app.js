@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, samplesToPcm, joinSpeech, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -2878,16 +2878,111 @@ let tellCount = 0; // makes the ids of the card fields unique
 
 async function loadTell() {
   let enabled = false;
+  let dictation = false;
   try {
-    ({ enabled } = await fetchJson("/api/log/parse"));
+    ({ enabled, dictation } = await fetchJson("/api/log/parse"));
   } catch (_) {
     /* the other tiles still work */
   }
   document.querySelector('[data-add="tell"]').hidden = !enabled;
   $("meal-photo").hidden = !enabled;
+  $("tell-speak").hidden = !dictation || !navigator.mediaDevices || !window.MediaRecorder;
+}
+
+/* ---- dictation for "Tell the fox" ---- */
+
+const SPEECH_RATE = 16000; // samples per second; the server expects this
+const SPEECH_MAX_MS = 30000;
+let speech = null; // the recording: { stop, cancelled }
+
+function setSpeaking(label) {
+  $("tell-speak").textContent = label ?? "Speak";
+  $("tell-speak").setAttribute("aria-pressed", String(label === "Stop"));
+  $("tell-speak").disabled = Boolean(label) && label !== "Stop";
+  $("tell-read").disabled = Boolean(label);
+}
+
+/* Record until the user presses Stop or 30 seconds pass. */
+async function record(mine) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+  try {
+    if (mine.cancelled) return null;
+    const recorder = new MediaRecorder(stream);
+    const parts = [];
+    recorder.addEventListener("dataavailable", (ev) => parts.push(ev.data));
+    const ended = new Promise((resolve, reject) => {
+      recorder.addEventListener("stop", resolve);
+      recorder.addEventListener("error", () => reject(new Error("the recording stopped")));
+    });
+    mine.stop = () => { if (recorder.state !== "inactive") recorder.stop(); };
+    recorder.start();
+    setSpeaking("Stop");
+    const limit = setTimeout(mine.stop, SPEECH_MAX_MS);
+    await ended.finally(() => clearTimeout(limit));
+    return new Blob(parts, { type: recorder.mimeType });
+  } finally {
+    for (const track of stream.getTracks()) track.stop(); // the phone shows no microphone sign now
+  }
+}
+
+/* The recording as plain 16-bit samples, so that the server never reads a sound file. */
+async function speechSamples(blob) {
+  const context = new OfflineAudioContext(1, 1, SPEECH_RATE); // decodes to its own rate
+  const sound = await context.decodeAudioData(await blob.arrayBuffer());
+  return samplesToPcm(sound.getChannelData(0), SPEECH_RATE * (SPEECH_MAX_MS / 1000));
+}
+
+function speechError(err) {
+  if (err.name === "NotAllowedError") return "I need the microphone. Allow it for this app in the settings of your phone.";
+  if (err.message.startsWith("429: ")) return `I need a rest: ${err.message.slice(5)}.`;
+  return "I cannot listen at the moment. You can type it.";
+}
+
+async function speak() {
+  if (speech) {
+    speech.stop?.();
+    return;
+  }
+  const mine = { cancelled: false, stop: null, abort: new AbortController() };
+  speech = mine;
+  showLogError("");
+  setSpeaking("Starting…");
+  let error = "";
+  try {
+    const blob = await record(mine);
+    if (blob && !mine.cancelled) {
+      setSpeaking("Writing it down…");
+      const { text } = await fetchJson("/api/dictate", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: await speechSamples(blob),
+        signal: mine.abort.signal,
+      });
+      if (!mine.cancelled) {
+        if (text) $("tell-text").value = joinSpeech($("tell-text").value, text, $("tell-text").maxLength);
+        else error = "I heard no words. Try again.";
+      }
+    }
+  } catch (err) {
+    error = speechError(err);
+  }
+  if (mine.cancelled) return; // the user closed the steps
+  speech = null;
+  setSpeaking(null);
+  showLogError(error);
+}
+
+function cancelSpeech() {
+  if (!speech) return;
+  speech.cancelled = true;
+  speech.abort.abort();
+  speech.stop?.();
+  speech = null;
+  setSpeaking(null);
 }
 
 function setTellReading(reading) {
+  $("tell-speak").disabled = reading;
   $("log-flow").setAttribute("aria-busy", String(reading));
   $("tell-read").disabled = reading;
   $("tell-text").readOnly = reading;
@@ -2897,7 +2992,7 @@ function setTellReading(reading) {
 async function readTell(ev) {
   ev.preventDefault();
   const text = $("tell-text").value.trim();
-  if (!text || tellRead) return;
+  if (!text || tellRead || speech) return;
   const read = new AbortController();
   tellRead = read;
   showLogError("");
@@ -3268,6 +3363,7 @@ function fillRecipeCalories() {
 
 /* The page loads once, after the steps close, so the rewards show once. */
 async function onLogClosed() {
+  cancelSpeech();
   if (photoRead) {
     photoRead.abort();
     photoRead = null;
@@ -4447,6 +4543,7 @@ async function init() {
   $("entry-form").addEventListener("submit", addEntry);
   $("exercise-form").addEventListener("submit", addExercise);
   $("meal-form").addEventListener("submit", addMeal);
+  $("tell-speak").addEventListener("click", speak);
   $("recipe-pick").addEventListener("click", () => $("recipe-file").click());
   $("recipe-file").addEventListener("change", readRecipe);
   $("plate-pick").addEventListener("click", () => showPlateAsk($("plate-ask").hidden));

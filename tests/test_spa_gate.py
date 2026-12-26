@@ -1939,7 +1939,7 @@ async def test_index_html_ships_mood_scale_1_to_5_and_optional_note(client):
     # semantics inside an accessible group; meaningful per-button labels.
     buttons = re.findall(r'class="checkin-mood"[^>]*data-mood="(\d)"', card)
     assert buttons == ["5", "4", "3", "2", "1"]
-    assert len(re.findall(r'aria-pressed="false"', card)) == 5
+    assert len(re.findall(r'class="checkin-mood"[^>]*aria-pressed="false"', card)) == 5
     assert 'role="group"' in card
     assert 'aria-label="Mood' in card
     # Optional note, hard maxlength 500 matching the server contract.
