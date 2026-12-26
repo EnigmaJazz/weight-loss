@@ -14,6 +14,7 @@ from starlette.responses import Response
 from constants import (
     AI_URL,
     APP_NAME,
+    COACH_REQUESTS_PER_HOUR,
     DB_PATH,
     INDEX_HTML_PATH,
     DICTATION_PROGRAM,
@@ -93,6 +94,7 @@ def init_app_state(
     app.state.ai_url = AI_URL
     app.state.ai_lock = asyncio.Lock()
     app.state.parse_limit = RateLimit(NL_REQUESTS_PER_HOUR, 60 * 60)
+    app.state.coach_limit = RateLimit(COACH_REQUESTS_PER_HOUR, 60 * 60)
     app.state.dictation_program = DICTATION_PROGRAM
     app.state.dictation_lock = asyncio.Lock()
     app.state.dictation_limit = RateLimit(DICTATION_REQUESTS_PER_HOUR, 60 * 60)

@@ -1474,6 +1474,35 @@ done
 [ "$RECORD_TOAST" = "New record: most steps in a day, 9,300 steps" ] && step_ok "a new record shows a message" || step_fail "a new record shows a message (got '$RECORD_TOAST')"
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1; sleep 1
 
+# ---- 6.94 the coach (R6) -------------------------------------------------------
+echo
+echo "-- the coach"
+coach_eval() { playwright-cli --raw eval "$1" 2>&1 | tr -d '"'; }
+coach_ask() {
+  playwright-cli click "#coach-open" >/dev/null 2>&1; sleep 1
+  playwright-cli fill "#coach-text" "$1" >/dev/null 2>&1
+  playwright-cli click "#coach-read" >/dev/null 2>&1; sleep 1
+}
+COACH_SHOWN="['#coach-help', '#coach-change', '#coach-wishes', '#coach-yes', '#coach-undo', '#coach-emergency'].map(s => Number(document.querySelector(s).checkVisibility())).join('')"
+close_rewards
+coach_eval "switchTab('today')" >/dev/null
+coach_ask "I have chest pain when I walk"
+COACH="$(coach_eval "[$COACH_SHOWN, document.querySelector('#coach-reply').textContent.includes('call 999'), document.querySelector('#quiet-today').dataset.quiet].join('|')")"
+[ "$COACH" = "100011|true|true" ] && step_ok "coach: a worrying message shows the help numbers and a quiet day" || step_fail "coach: a worrying message shows the help numbers and a quiet day (got '$COACH')"
+playwright-cli click "#coach-undo" >/dev/null 2>&1; sleep 1
+COACH="$(coach_eval "[document.querySelector('#log-flow').open, document.querySelector('#quiet-today').dataset.quiet, document.querySelector('#coach-text').value === ''].join('|')")"
+[ "$COACH" = "false|false|true" ] && step_ok "coach: the quiet day can be undone" || step_fail "coach: the quiet day can be undone (got '$COACH')"
+coach_ask "I am tired"
+COACH="$(coach_eval "$COACH_SHOWN")"
+playwright-cli route "**/api/coach/wish" --body='{"kind":"none","reply":"Would this suit you?","offer":{"kind":"swap","quest_id":1,"old_title":"A","title":"B","key":"real_break","level":null},"quiet_started":false,"help":false}' --content-type=application/json >/dev/null 2>&1
+playwright-cli click "#coach-wishes [data-want=easier]" >/dev/null 2>&1; sleep 1
+COACH="$COACH|$(coach_eval "$COACH_SHOWN + '|' + document.querySelector('#coach-change').textContent")"
+playwright-cli unroute "**/api/coach/wish" >/dev/null 2>&1
+playwright-cli click "#coach-yes" >/dev/null 2>&1; sleep 1
+COACH="$COACH|$(coach_eval "document.querySelector('#log-flow').open + '|' + document.querySelector('#log-error').textContent.startsWith('Could not change the day')")"
+[ "$COACH" = "101001|110101|A → B|true|true" ] && step_ok "coach: without the model, the numbers, the buttons and one offer show" || step_fail "coach: without the model, the numbers, the buttons and one offer show (got '$COACH')"
+playwright-cli press Escape >/dev/null 2>&1
+
 # ---- 6.95 tell the fox (R5) --------------------------------------------------
 # The model is faked: one URL gives the state (GET) and the proposals (POST).
 echo "-- tell the fox"

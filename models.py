@@ -274,6 +274,29 @@ class QuestPlan:
 
 
 @dataclass
+class CoachOffer:
+    """One change that the coach offers (coach.py). ``kind`` is "swap" (to
+    ``key``), "level" (to ``level``) or "quiet". Nothing changes before the tap."""
+
+    kind: str
+    quest_id: Optional[int] = None
+    old_title: Optional[str] = None
+    title: Optional[str] = None
+    key: Optional[str] = None
+    level: Optional[str] = None
+
+
+@dataclass
+class CoachAnswer:
+    """What the user reads after a message to the coach. ``kind`` is "none",
+    "body", "eating" or "urgent"."""
+
+    kind: str
+    reply: str
+    offer: Optional[CoachOffer] = None
+
+
+@dataclass
 class QuestDetectionFacts:
     """Detection-relevant facts for one user+date gathered from the log
     tables. has_mood/has_habit come from the mood/habit tables (S3); the

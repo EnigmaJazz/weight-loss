@@ -1922,11 +1922,11 @@ async def test_log_flow_ships_one_section_per_kind(client):
     kinds = re.findall(r'<section class="log-kind" id="([^"]+)"( hidden)?>', flow)
     assert [kind for kind, _ in kinds] == [
         "log-weight", "log-exercise", "log-meal", "mood-checkin", "habit-quicklog",
-        "log-tell", "rest-card",
+        "log-tell", "log-coach", "rest-card",
     ]
     assert all(hidden for _, hidden in kinds)
     # The fox asks one question in each step.
-    assert len(re.findall(r'class="log-step" data-ask="[^"]+"', flow)) == flow.count('class="log-step"') == 9
+    assert len(re.findall(r'class="log-step" data-ask="[^"]+"', flow)) == flow.count('class="log-step"') == 11
 
 
 @pytest.mark.asyncio
@@ -2185,7 +2185,8 @@ async def test_log_flow_ships_the_rest_day_step(client):
     assert f"You can take {REST_DAYS_PER_SPAN} in any {REST_SPAN_DAYS} days." in flow
     body = (await client.get("/static/app.js")).text
     assert "loadRestDays()" in _js_fn_body(body, "loadData")
-    change = _js_fn_body(body, "changeDayOff")
+    change = _js_fn_body(body, "refreshDay")
+    assert "refreshDay()" in _js_fn_body(body, "changeDayOff")
     for name in ("changeRestDay", "changeQuietDay"):
         assert "changeDayOff(" in _js_fn_body(body, name)
     assert "renderStreaks(" in change and "loadJourneyCards(" in change
