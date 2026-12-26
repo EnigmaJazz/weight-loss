@@ -90,7 +90,9 @@ Plan and decisions: `docs/plans/2026-12-25-001-feat-r5-natural-language-logging-
 - [x] Slice 1, server: text to proposed entries with the local model
 - [x] Slice 2, screen: "Tell the fox", check the entries, save
 - [x] Check on the real model: 27 of 30 sentences right, which meets the target (2026-12-26)
-- [ ] Calories: saved meals, recipe photos and plate photos (`docs/plans/2026-12-26-001-feat-meal-calories-plan.md`, saved meals and recipe photos built; plate photos are open)
+- [x] Calories: saved meals, recipe photos and plate photos (`docs/plans/2026-12-26-001-feat-meal-calories-plan.md`)
+- [x] Dictation: a Speak button in "Tell the fox"
+- [x] Notifications: a large set of messages, and no repeat before all are shown
 - [ ] Weekly AI summaries: a separate plan after two weeks of use
 
 ## Future releases (not yet planned)
