@@ -1157,6 +1157,20 @@ PLANT="$PLANT $(playwright-cli --raw eval "document.querySelector('#reward-stats
 close_rewards; PLANT="$PLANT|$REWARDS"
 [ "$PLANT" = "growing|2|false|thumb growing|2|true|cheer Great Day!|bloom|3|false|cheer Quest XP+60Quests3 of 3|Great Day!|" ] && step_ok "the last bud opens after the Great Day reward, and a tap on the plant shows it again" || step_fail "the last bud opens after the Great Day reward, and a tap on the plant shows it again (got '$PLANT')"
 
+# After an update, a page that stayed open loads the new version, but not under an open dialog.
+refresh_eval() { playwright-cli --raw eval "$1" 2>&1 | tr -d '"'; }
+refresh_eval "window.oldPage = true" >/dev/null
+refresh_eval "(async () => { await refreshOldPage(); await wait(500); })()" >/dev/null
+REFRESH="$(refresh_eval "window.oldPage === true")"
+playwright-cli route "**/version" --body="new" --content-type=text/plain >/dev/null 2>&1
+refresh_eval "(async () => { document.querySelector('#add-sheet').showModal(); await refreshOldPage(); await wait(500); })()" >/dev/null
+REFRESH="$REFRESH|$(refresh_eval "window.oldPage === true")"
+refresh_eval "(() => { document.querySelector('#add-sheet').close(); document.activeElement.blur(); document.dispatchEvent(new Event('visibilitychange')); })()" >/dev/null
+sleep 2
+REFRESH="$REFRESH|$(refresh_eval "window.oldPage === true")"
+playwright-cli unroute "**/version" >/dev/null 2>&1
+[ "$REFRESH" = "true|true|false" ] && step_ok "an old page loads the new version, but not under an open dialog" || step_fail "an old page loads the new version, but not under an open dialog (got '$REFRESH')"
+
 # The island shows one plant for each Great Day that the server sends.
 playwright-cli route "**/api/garden" --body='{"plants":[{"date":"'"$TEST_DATE"'","spot":2,"quests":[{"domain":"nutrition","title":"Log a meal"},{"domain":"wellbeing","title":"Mood check-in"},{"domain":"movement","title":"Take a walk"}]}]}' --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
