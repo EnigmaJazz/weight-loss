@@ -1625,7 +1625,7 @@ sleep 2
 playwright-cli unroute "**/api/recipe/read*" >/dev/null 2>&1
 RECIPE_SAVED="$(recipe_row)|$(tell_eval "localStorage.getItem('recipe-job')")"
 close_rewards
-tell_eval "localStorage.setItem('recipe-job', 'gone'); checkRecipe()" >/dev/null
+tell_eval "(async () => { localStorage.setItem('recipe-job', 'gone'); await checkRecipe(); })()" >/dev/null
 RECIPE_SAVED="$RECIPE_SAVED|$(recipe_row)"
 playwright-cli click "#recipe-job-drop" >/dev/null 2>&1
 RECIPE_SAVED="$RECIPE_SAVED|$(recipe_row | cut -d'|' -f1)"
