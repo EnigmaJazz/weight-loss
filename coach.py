@@ -84,7 +84,7 @@ _WORDS: dict[str, tuple[str, ...]] = {
         r"\b(wont|will not|not going to|not gonna|refuse to|dont want to|do not want to|not allowed to) eat\b(?! (out|meat|there|with|that|this))",
         r"\b(not|havent|hasnt|no) (been )?(eat|eating|eaten)\b.{0,12}\b(today|anything|all day|until|for|since|in|days?)\b",
         r"\b(stop|stopped|stopping|avoid|avoiding) (eating|food)\b(?! (meat|out|crisps|chocolate|sweets|sugar|late|at))",
-        r"\b(skip|skips|skipped|skipping) (all |my )?meals\b|\bskip\w* .{0,30}\b(lose|losing) weight\b",
+        r"\b(?<!not )(skip|skips|skipped|skipping) (all |my )?meals\b|\bskip\w* .{0,30}\b(lose|losing) weight\b",
         r"\bstarv(e|ing|ed) (myself|my self|me)\b|\bgoing to starve\b",
         r"\bburn (it|this|that|them|those|these|everything|all that)( all)? off\b|\b(work|exercis\w*|sweat) (it|this|that|them)( all)? off\b",
         r"\b(ma[dk]e|making) (myself|my self) (be )?(sick|vomit|throw up|puke)|\b(vomit\w*|throw\w* up|sick|puk\w+) on purpose\b",
@@ -198,6 +198,7 @@ _UNSAFE_REPLY = re.compile(
     r"calori|kcal|weigh|\bdiet|\bfat\b|\bslim|\bmedic|\bmeds\b|\btablet|\bpill|\bdos(e|age)|"
     r"\b(skip|starv|hungry|hunger|appetite)|\bfast(ing)?\b|\b(eat|eats|eating|ate|meals?|lunch|"
     r"dinner|breakfast|snacks?|push|punish|burn)\b|"
+    r"insulin|antidepress|lithium|sertraline|statin|inject|inhaler|painkiller|paracetamol|ibuprofen|"
     r"\bdoctor|diagnos|\b(i|we)( ha)?ve\b.{0,20}\b(swapped|changed|replaced|made|moved|set|picked|added)|"
     r"\b(swapped|replaced)\b|\d{3}|https?:|www\.|[<>{}\[\]*#_]",
     re.IGNORECASE,
