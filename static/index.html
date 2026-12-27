@@ -317,6 +317,12 @@
               </div>
               <button type="button" id="coach-open" class="secondary">How are you today?</button>
               <!-- a recipe photo that the server reads, or its result. -->
+              <!-- a meal that a friend sent. Nothing is logged before the user saves it. -->
+              <div id="shared-meal" role="group" aria-label="Meal from a friend" hidden>
+                <p id="shared-meal-text"></p>
+                <button type="button" id="shared-meal-add">Add it</button>
+                <button type="button" id="shared-meal-drop" class="secondary">No thanks</button>
+              </div>
               <div id="recipe-job" role="group" aria-label="Recipe photo" hidden>
                 <p id="recipe-job-text"></p>
                 <button type="button" id="recipe-job-open"></button>
@@ -1306,6 +1312,7 @@
               <details id="photo-details"><summary>Ingredients</summary><ul id="photo-foods"></ul></details>
             </div>
           </div>
+          <label id="shared-portions" hidden>You ate (portions)<input type="number" id="shared-eaten" min="0.1" max="20" step="any" inputmode="decimal"></label>
           <div class="log-number">
             <input type="number" id="meal-calories" aria-label="Calories" min="1" step="any" inputmode="numeric" required>
             <span aria-hidden="true">calories</span>
@@ -1318,6 +1325,10 @@
           <label for="meal-name">Food (optional)</label>
           <input type="text" id="meal-name" maxlength="60" autocomplete="off">
           <label class="radio-option"><input type="checkbox" id="meal-keep"> Keep as a saved meal</label>
+          <div id="meal-together" hidden>
+            <label class="radio-option"><input type="checkbox" id="meal-share"> We ate this together</label>
+            <label id="meal-share-pick" hidden>Send a copy to<select id="meal-share-with"></select></label>
+          </div>
             <details class="log-when">
               <summary>When: today</summary>
               <label for="meal-date">Date</label>

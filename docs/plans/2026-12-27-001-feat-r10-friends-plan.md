@@ -29,7 +29,7 @@ Threat model: in scope are a user who sees data that was not shared, a guessed o
 | Growth | Level, today's plant, number of quests finished today, plants of the last seven Great Days | On when you connect |
 | Activity | Active days this week, exercise minutes this week | Off until you turn it on for that friend |
 | Weight | Weight, BMI, goal, percentage of goal | Never |
-| Private | Mood, meals, calories, sleep, habits, notes, quiet days, rest days | Never |
+| Private | Mood, meals, calories, sleep, habits, notes, quiet days, rest days | Never. One exception from 27/12/2026: a meal that the user sends by hand (`2026-12-27-003-feat-shared-meals-plan.md`) |
 
 **D3. What contact is possible?** Recommended: a cheer from a fixed list, for example "Great work today!". One cheer to each friend each day, with a notification that the receiver can turn off. No free text, because it needs moderation, blocking and storage of private messages.
 

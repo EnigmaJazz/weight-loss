@@ -7,6 +7,8 @@ from tests.conftest import DEFAULT_PASSWORD, make_user
 URL = "/api/auth/delete-account"
 # A valid value for each column that the schema checks.
 CHECKED = {"kind": "steps", "goal": "quests", "xp_awarded": 40}
+# The rows of these tables belong to two users.
+BETWEEN = ("friends", "cheers", "meal_shares")
 
 
 def tables_with(db, column):
@@ -40,7 +42,7 @@ def test_every_table_loses_the_rows_of_that_user_only(app):
     assert len(owned) >= 20
     for table in owned:
         fill(db, table, gone)
-        if table not in ("friends", "cheers"):
+        if table not in BETWEEN:
             fill(db, table, third)
     db.conn.execute("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, 'd')", (stays, gone))
     db.conn.execute("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, 'd')", (stays, third))
@@ -48,7 +50,7 @@ def test_every_table_loses_the_rows_of_that_user_only(app):
     for table in owned:
         left = [row["user_id"] for row in db.conn.execute(f"SELECT user_id FROM {table}")]
         assert gone not in left, table
-        if table not in ("friends", "cheers"):
+        if table not in BETWEEN:
             assert left == [third], table
     assert [tuple(r) for r in db.conn.execute("SELECT user_id, friend_id FROM friends")] == [(stays, third)]
     assert [user.id for user in db.list_users()] == [stays, third]

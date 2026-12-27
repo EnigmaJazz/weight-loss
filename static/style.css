@@ -778,7 +778,7 @@ main {
   text-align: center;
 }
 
-:is(#day-offer, #recipe-job) {
+:is(#day-offer, #recipe-job, #shared-meal) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -789,9 +789,9 @@ main {
   box-shadow: var(--shadow-3);
   background: var(--card);
 }
-:is(#day-offer, #recipe-job)[hidden] { display: none; }
-:is(#day-offer, #recipe-job) p { flex-basis: 100%; margin: 0; font-weight: 600; text-align: center; }
-:is(#day-offer, #recipe-job) button { margin: 0; min-height: 44px; }
+:is(#day-offer, #recipe-job, #shared-meal)[hidden] { display: none; }
+:is(#day-offer, #recipe-job, #shared-meal) p { flex-basis: 100%; margin: 0; font-weight: 600; text-align: center; }
+:is(#day-offer, #recipe-job, #shared-meal) button { margin: 0; min-height: 44px; }
 
 #quests-card {
   position: absolute;
@@ -930,7 +930,8 @@ main {
 .fox-book-spine { fill: none; stroke: var(--fox-outline); stroke-width: 1.2; stroke-linecap: round; }
 .fox-book-page { fill: var(--island-fox-eye-white); stroke: var(--fox-outline); stroke-width: 0.7; stroke-linejoin: round; }
 .fox-book-turn { transform-origin: 32px 56px; animation: fox-page 1.8s ease-in-out infinite; }
-@keyframes fox-page { 0%, 25% { transform: none; } 50% { transform: scaleX(0.1); } 75%, 100% { transform: scaleX(-1); } }
+/* The fox faces us, so its right page is on our left: the page goes from our left to our right. */
+@keyframes fox-page { 0%, 25% { transform: scaleX(-1); } 50% { transform: scaleX(0.1); } 75%, 100% { transform: none; } }
 .fox-arm-wave { transform-box: fill-box; transform-origin: 100% 100%; animation: fox-wave 0.5s ease-in-out infinite alternate; }
 @keyframes fox-wave { from { transform: rotate(-5deg); } to { transform: rotate(9deg); } }
 .island-fox-mouth {

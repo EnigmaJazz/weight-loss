@@ -73,6 +73,7 @@
   function createGardener(el, { middle, speed, scaleAt, onMove }) {
     const { a, e, f } = el.transform.baseVal.consolidate().matrix;
     let at = { x: e + 32 * a, y: f + FEET * a, scale: a };
+    const home = at;
     const tool = el.querySelector(".fox-tool");
     let turn = 0; // a new task ends the one before it
     let mood = el.dataset.pose;
@@ -109,6 +110,14 @@
       setMood(pose) {
         mood = pose;
         if (!this.busy) rest();
+      },
+      /* Leave the task and walk back to the first place. */
+      async goHome() {
+        turn += 1;
+        const mine = turn;
+        rest();
+        if (at !== home) await walkTo(home, true);
+        if (mine === turn) rest();
       },
       /* Walk to the plant at `spot` and do `task`. False when a newer task ended this one. */
       async tend(spot, task, hurry = false) {

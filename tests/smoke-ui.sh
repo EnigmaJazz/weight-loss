@@ -1587,16 +1587,18 @@ recipe_sum() { tell_eval "[document.querySelector('#meal-calories').value, docum
 RECIPE_FIELDS='"title":"Chilli <b>","servings":4,"other_servings":null,"other_printed_kcal":null,"left_out":[],"unused":0,"read_twice":true'
 RECIPE_FOODS='"ingredients":[{"text":"1 1/4kg beef <i>","other":"11/4kg beef <i>","ask":true,"food":{"name":"beef","grams":500,"kcal":870},"other_food":{"name":"beef","grams":1100,"kcal":1870}},{"text":"1 tbsp oil","other":null,"ask":false,"food":{"name":"oil","grams":15,"kcal":130},"other_food":null},{"text":"rice","other":null,"ask":false,"food":{"name":"rice","grams":0,"kcal":0},"other_food":null}]'
 recipe_route '"state":"reading","recipe":null'
+# The fox is at the back of the scene, where the card of the recipe comes.
+tell_eval "(async () => { tending = true; await todayFox.tend({ x: 155, y: 240 }, 'water'); tending = false; })()" >/dev/null
 open_log meal
 photo_pick blob
 RECIPE_WAIT="$(tell_eval "[window.sentPhoto, document.querySelector('#log-flow').open].join('|')")|$(recipe_row)"
-RECIPE_FOX="$(tell_eval "document.querySelector('#garden-fox').dataset.mood")"
+RECIPE_FOX="$(tell_eval "(async () => { for (let i = 0; i < 80 && todayFox.busy; i += 1) await wait(100); const fox = document.querySelector('#garden-fox'); return [fox.dataset.mood, fox.dataset.pose, fox.getBoundingClientRect().top > document.querySelector('#recipe-job').getBoundingClientRect().bottom].join('|'); })()")"
 [ "$RECIPE_WAIT" = "image/jpeg,3000,750|false|true|false|I am reading your recipe. I will tell you when it is ready." ] && step_ok "the user continues while the server reads a recipe photo" || step_fail "the user continues while the server reads a recipe photo (got '$RECIPE_WAIT')"
 recipe_route '"state":"ready","recipe":{"printed_kcal":null,'"$RECIPE_FIELDS,$RECIPE_FOODS"'}'
 sleep 6
 RECIPE_READY="$(recipe_row)"
 RECIPE_FOX="$RECIPE_FOX|$(tell_eval "[document.querySelector('#garden-fox').dataset.mood !== 'read', document.querySelector('#log-fox').dataset.pose].join('|')")"
-[ "$RECIPE_FOX" = "read|true|think" ] && step_ok "the fox holds a book only while the server reads a recipe" || step_fail "the fox holds a book only while the server reads a recipe (got '$RECIPE_FOX')"
+[ "$RECIPE_FOX" = "read|read|true|true|think" ] && step_ok "the fox comes to the front and holds a book only while the server reads a recipe" || step_fail "the fox comes to the front and holds a book only while the server reads a recipe (got '$RECIPE_FOX')"
 [ "$RECIPE_READY" = "true|true|Your recipe is ready." ] && step_ok "Today says when the recipe is ready" || step_fail "Today says when the recipe is ready (got '$RECIPE_READY')"
 close_rewards
 playwright-cli click "#recipe-job-open" >/dev/null 2>&1
@@ -1731,6 +1733,35 @@ playwright-cli click "[id^=cheer-open]" >/dev/null 2>&1
 playwright-cli click "[data-cheer=great]" >/dev/null 2>&1; sleep 1
 CHEERED="$CHEERED|$(friend_eval "document.querySelectorAll('[data-cheer]').length + '|' + document.querySelector('#friends-list .hint').textContent")|$(friend_api GET /api/friends | grep -c '"cheer":"Great work today!"')"
 [ "$CHEERED" = "true|true|true|0|You sent a cheer today.|1" ] && step_ok "cheers go both ways, and the shared plant grows" || step_fail "cheers go both ways, and the shared plant grows (got '$CHEERED')"
+
+# A meal that two friends ate together: the friend sends one, and the user sends one back.
+PAL_MEAL="$(friend_api POST /api/meals "{\"date\":\"$TEST_DATE\",\"calories\":900,\"description\":\"Chilli <b>\"}" | sed -E 's/.*"id":([0-9]+).*/\1/')"
+friend_api POST "/api/friends/$SMOKE_ID/meal" "{\"meal_id\":$PAL_MEAL,\"portions\":1.5}" >/dev/null
+playwright-cli click "[data-tab=today]" >/dev/null 2>&1
+friend_eval "loadSharedMeals()" >/dev/null
+TOGETHER="$(friend_eval "document.querySelector('#shared-meal').checkVisibility() + '|' + document.querySelector('#shared-meal-text').textContent.replace('$FRIEND_NAME', 'pal')")"
+playwright-cli resize 390 800 >/dev/null 2>&1
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/shared-meal.png" >/dev/null 2>&1
+playwright-cli click "#shared-meal-add" >/dev/null 2>&1
+playwright-cli fill "#shared-eaten" "0.5" >/dev/null 2>&1
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/shared-meal-form.png" >/dev/null 2>&1
+TOGETHER="$TOGETHER|$(friend_eval "[document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#meal-together').hidden].join('|')")"
+playwright-cli click "#meal-form .log-save" >/dev/null 2>&1; sleep 2
+close_rewards
+TOGETHER="$TOGETHER|$(friend_eval "(async () => [document.querySelector('#shared-meal').hidden, (await fetchJson('/api/meal-shares')).shares.length, (await fetchJson('/api/meals')).entries.filter(m => m.description === 'Chilli <b>' && m.calories === 300).length].join('|'))()")"
+[ "$TOGETHER" = "true|pal shared a meal: Chilli <b>. One portion is about 600 kcal.|300|Chilli <b>|true|true|0|1" ] && step_ok "a meal from a friend is logged only after the user saves it" || step_fail "a meal from a friend is logged only after the user saves it (got '$TOGETHER')"
+open_log meal
+playwright-cli fill "#meal-name" "Soup" >/dev/null 2>&1
+playwright-cli click "#meal-share" >/dev/null 2>&1
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/meal-together.png" >/dev/null 2>&1
+SENT="$(friend_eval "document.querySelector('#meal-share-with').selectedOptions[0].textContent === '$FRIEND_NAME'")"
+playwright-cli click "#meal-form .log-save" >/dev/null 2>&1; sleep 2
+close_rewards
+SENT="$SENT|$(friend_api GET /api/meal-shares | grep -c '"name":"Soup","calories":500')"
+playwright-cli resize 1920 1080 >/dev/null 2>&1
+open_view journey meals
+SENT="$SENT|$(friend_eval "(async () => { const row = [...document.querySelectorAll('#meal-list li')].find(li => li.textContent.includes('Chilli <b>')); row.querySelector('.entry-edit-btn').click(); const send = [...row.querySelectorAll('button')].find(b => b.textContent === 'Send to $FRIEND_NAME'); send.click(); await wait(1000); return send.disabled; })()")|$(friend_api GET /api/meal-shares | grep -o '"id"' | wc -l)"
+[ "$SENT" = "true|1|true|2" ] && step_ok "the user sends a new meal and a logged meal to a friend" || step_fail "the user sends a new meal and a logged meal to a friend (got '$SENT')"
 
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
 playwright-cli click "[data-view=friends]" >/dev/null 2>&1; sleep 1
