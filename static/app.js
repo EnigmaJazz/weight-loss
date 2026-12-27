@@ -4364,6 +4364,7 @@ function onFriendChoice(ev) {
 function onFriendRemove(ev) {
   const button = ev.target.closest("button");
   if (!button || !window.confirm(`Remove ${button.dataset.name}? Your plants together and your cheers go too.`)) return;
+  showFriendCode(""); // the server stops an open code too
   void changeFriend(`/api/friends/${button.dataset.friend}`, null, "DELETE", "Friend removed");
 }
 

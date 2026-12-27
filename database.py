@@ -1630,9 +1630,12 @@ class Database:
             return cursor.rowcount > 0
 
     def remove_friend(self, user_id: int, friend_id: int) -> bool:
-        """End a friendship for both sides and delete the cheers between them."""
+        """End a friendship for both sides and delete the cheers between them.
+        The user's open code stops too: the removed friend may have it, and must
+        not connect again without a new one."""
         both = (user_id, friend_id, friend_id, user_id)
         with self._tx() as conn:
+            conn.execute("DELETE FROM friend_codes WHERE user_id = ?", (user_id,))
             for table in ("cheers", "friends"):
                 cursor = conn.execute(
                     f"DELETE FROM {table} WHERE (user_id = ? AND friend_id = ?)"

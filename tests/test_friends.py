@@ -216,6 +216,15 @@ async def test_remove_ends_both_sides_and_deletes_the_cheers(app, pair):
 
 
 @pytest.mark.asyncio
+async def test_a_removed_friend_cannot_come_back_with_an_old_code(app, pair):
+    alice, bob = pair
+    unused = await new_code(alice)
+    await befriend(bob, alice)
+    assert (await alice.delete(f"/api/friends/{user_id(app, 'bob')}")).status_code == 200
+    assert (await bob.post("/api/friends", json={"code": unused})).status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_a_stranger_gets_the_same_answer_as_for_nobody(app, pair):
     alice, bob = pair
     answers = set()
