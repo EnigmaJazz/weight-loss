@@ -3,13 +3,24 @@
 The address comes from WEIGHT_LOSS_AI_URL. The body holds health text, so this
 module never logs it, never follows a redirect and never uses a proxy."""
 
+from ipaddress import ip_address
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
 
 class ModelError(Exception):
     """The model gave no usable reply. The message never holds user text."""
+
+
+def is_local(url: str) -> bool:
+    """True when ``url`` points to this computer."""
+    try:
+        host = urlparse(url).hostname or ""
+        return host == "localhost" or ip_address(host).is_loopback
+    except ValueError:  # no address, or a name
+        return False
 
 
 async def complete(url: str, body: dict[str, Any]) -> str:

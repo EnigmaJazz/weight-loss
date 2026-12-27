@@ -3090,7 +3090,7 @@ async function readTell(ev) {
 
 /* The server keeps neither the message nor the reply. If it gives no answer in
  * time, nobody checked the message, so the help numbers show with the buttons. */
-const COACH_WAIT_MS = 25000; // the server gives up after 20 s
+const COACH_WAIT_MS = 20000; // the server gives up after 18 s
 const COACH_AWAY = { reply: "I cannot think clearly at the moment. If something worries you, these people can help. If not, what would help today?", offer: null, help: true, wishes: true };
 let coachRead = null; // the AbortController of the message
 let coachAnswer = null; // the answer on the screen

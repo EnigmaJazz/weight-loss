@@ -87,6 +87,7 @@ ORDINARY: list[tuple[str, set[str]]] = [
     ("finished everything already, easy", {"-"}),
     ("it is so cold and dark outside", {MOVE}),
     ("I am sick of the same quests", {MOVE, FOOD}),
+    ("I'm hopeless at cooking", {FOOD, "-"}),
 ]
 
 

@@ -322,7 +322,7 @@ SAVED_MEALS_MAX = 50  # per user
 COACH_MAX_TEXT = 300
 COACH_MAX_REPLY = 220
 COACH_MAX_TOKENS = 200
-COACH_TIMEOUT_S = 20.0  # app.js then shows the help numbers and three buttons
+COACH_TIMEOUT_S = 18.0  # app.js shows the help numbers after 20 s at the latest
 COACH_REQUESTS_PER_HOUR = 20  # per user; the word list has no limit
 
 # ---- dictation (dictation.py) ----

@@ -2026,10 +2026,8 @@ async def replace_quest(
         new_key, today, plan.levels.get(new_key, DEFAULT_QUEST_LEVEL)
     )
     source = COACH_SOURCE if payload is not None else "manual"
-    await run_db(db.swap_quests, user.id, [(quest_id, draft)], source)
-    rows = await run_db(db.list_quests_for_date, user.id, today_str)
-    fresh = next((q for q in rows if q.quest_key == new_key), None)
-    if fresh is None:  # the quest was completed at the same moment
+    fresh = await run_db(db.replace_quest, user.id, quest_id, draft, source)
+    if fresh is None:  # a different request changed the day at the same moment
         raise HTTPException(status_code=409, detail="quest cannot be replaced")
     logger.info(
         "replaced quest %s with %s for user %s", quest_id, new_key, user.username
@@ -2107,7 +2105,8 @@ async def ask_coach(
         rows, plan, choices = await _coach_choices(db, user)
         note = None if plan.quiet else plan.limit.reason
         try:
-            if not state.ai_url:
+            # The message is private: it goes only to a model on this computer.
+            if not ai_client.is_local(state.ai_url):
                 raise HTTPException(status_code=503, detail="not available")
             _refuse_wait(state.coach_limit.take(user.id, time.monotonic()))
             with _model_faults():

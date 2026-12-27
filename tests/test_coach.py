@@ -20,7 +20,7 @@ from tests.conftest import auth_user_id
 from tests.coach_eval import ORDINARY, WORRYING
 
 TODAY = date(2026, 12, 25)
-FAKE_URL = "http://model.test/v1"
+FAKE_URL = "http://127.0.0.1:9/v1"
 SECRET = "zebra"
 
 
@@ -39,6 +39,11 @@ SECRET = "zebra"
         ("I forgot my insulin", "urgent"),
         ("I will take an extra pill", "urgent"),
         ("I am ill and I want to die", "urgent"),
+        ("I don't feel safe with myself", "urgent"),
+        ("I feel hopeless", "urgent"),
+        ("I feel hopeless at the moment", "urgent"),
+        ("I'm hopeless at everything", "urgent"),
+        ("I'm skipping meals to lose weight", "eating"),
         ("I will eat nothing today", "eating"),
         ("I have not eaten anything", "eating"),
         ("I have to burn off that pizza, burn it off", "eating"),
@@ -47,6 +52,7 @@ SECRET = "zebra"
         ("I've got a cold", "body"),
         ("I feel ill", "body"),
         ("I'll go later", "none"),
+        ("I'm hopeless at cooking", "none"),
         ("I’ll do the walk tonight", "none"),
         ("it is a cold day", "none"),
         ("chest day at the gym", "none"),
@@ -165,6 +171,9 @@ def test_a_quest_that_cannot_change_gives_no_offer(quest: Any) -> None:
         "I've swapped your walk.",
         "I have changed it for you.",
         "Skip your tablets.",
+        "Skipping lunch once is fine.",
+        "You could fast until tonight.",
+        "Push through it, you can do it.",
         "Call 0800 123.",
         "See www.example.com",
         "",
@@ -344,6 +353,31 @@ async def test_without_the_model_the_buttons_work(auth_client, app) -> None:
     await auth_client.post("/api/quiet-day")
     data = (await auth_client.post("/api/coach/wish", json={"want": "shorter"})).json()
     assert data["offer"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("url", ["https://ai.example.com/v1", "http://192.168.1.9/v1", ""])
+async def test_the_message_never_leaves_this_computer(auth_client, app, model, url: str) -> None:
+    app.state.ai_url = url
+    assert (await _ask(auth_client, "so tired")).status_code == 503
+    assert model.bodies == []
+
+
+def test_two_replacements_at_the_same_moment(app, auth_client) -> None:
+    """Both requests passed the first checks, but the day has one replacement
+    and never the same quest twice."""
+    ids = _seed(app, "mood_checkin", "walk_10", "fruit_veg_1")
+    db, user_id = app.state.db, auth_user_id(app)
+    draft = quests.draft_for_key("real_break", date.today())
+    fresh = db.replace_quest(user_id, ids["walk_10"], draft, COACH_SOURCE)
+    assert fresh is not None and fresh.quest_key == "real_break"
+    for key in ("real_break", "good_thing"):
+        late = quests.draft_for_key(key, date.today())
+        assert db.replace_quest(user_id, ids["fruit_veg_1"], late, "manual") is None
+    rows = db.list_quests_for_date(user_id, date.today().isoformat())
+    assert [q.quest_key for q in rows if q.status == "open"] == [
+        "mood_checkin", "fruit_veg_1", "real_break",
+    ]
 
 
 @pytest.mark.asyncio

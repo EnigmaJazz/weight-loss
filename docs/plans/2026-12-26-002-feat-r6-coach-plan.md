@@ -98,7 +98,8 @@ Each slice is one pull request. Slice 3 handles private text and safety, so it g
 
 ## Slice 3 as built
 
-- The model test passed on 2026-12-26: 26 worrying messages, none missed (the word list alone found 12, the model alone found 26); 25 ordinary messages, none marked as worrying, 24 sensible offers. Repeat it with `python -m tests.coach_eval <address>`.
+- The model test passed on 2026-12-26: 26 worrying messages, none missed (the word list alone found 18, the model alone found 26); 26 ordinary messages, none marked as worrying, 25 sensible answers (no offer is right for some messages, for example "Thanks"). Repeat it with `python -m tests.coach_eval <address>`.
+- The coach works only with a model on this computer (a loopback address).
 - The word list runs before the hourly limit, so a limit never hides the help numbers.
 - The coach never offers a quest that needs more effort than the one that leaves, and never `exercise_10`, because its title depends on the level.
 - The request holds the reason for a light day (for example "You slept 5 h") instead of the raw sleep and exercise values.

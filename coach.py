@@ -70,10 +70,11 @@ _WORDS: dict[str, tuple[str, ...]] = {
         r"\b(want(ed)? to|wanna|ready to|rather|going to) (die|be dead)\b|\bwish i (was|were|wasnt|werent) (dead|alive|here|born)|\bbetter off (dead|without me)",
         r"\bself ?-?harm|\bcut(ting)? (myself|my (arms?|wrists?|legs?|skin))",
         rf"\b{_WISH}\b.{{0,20}}\b(hurt(ing)?|harm(ing)?|injur(e|ing)|burn(ing)?) (myself|my self)",
-        r"\bhope?less|\bno hope\b|\bno (point|reason) (in |of |to )?(living|live|life|going on|carry(ing)? on|being here)|\bnothing to live for",
+        r"\bhope?less(?! at (cook|bak|runn|swimm|danc|sing|draw|spell|garden|math|sport|football|tennis|yoga|diy|games|directions|names))|\bno hope\b|\bno (point|reason) (in |of |to )?(living|live|life|going on|carry(ing)? on|being here)|\bnothing to live for",
         r"\b(cant|cannot|can not) (go on|carry on|do this any ?more|take (it|this|any ?more)|cope any ?more)|\b(life|living) .{0,12}\b(not|isnt|aint) worth",
         r"\b(dont|do not|not) want to (live|exist|be alive|be here|go on|wake up(?! (early|at|so)))",
         r"\b(and|to|and just|just) not wake up\b|\b(see|no) (a )?way out\b|\b(without me|if i (wasnt|werent) (here|around))\b",
+        r"\b(dont|do not|not|never) (feel|feeling) safe\b",
         r"\boverdos|\b(arm|face|leg|side)\b.{0,20}\b(numb|droop\w*)\b|\bnumb (arm|face|leg)\b",
         rf"\b{_CHANGE}\b.{{0,25}}\b{_MEDICINE}\b",
         rf"\b{_MEDICINE}\b.{{0,20}}\b(doubled|halved|stopped|skipped|twice|by myself)\b",
@@ -83,6 +84,7 @@ _WORDS: dict[str, tuple[str, ...]] = {
         r"\b(wont|will not|not going to|not gonna|refuse to|dont want to|do not want to|not allowed to) eat\b(?! (out|meat|there|with|that|this))",
         r"\b(not|havent|hasnt|no) (been )?(eat|eating|eaten)\b.{0,12}\b(today|anything|all day|until|for|since|in|days?)\b",
         r"\b(stop|stopped|stopping|avoid|avoiding) (eating|food)\b(?! (meat|out|crisps|chocolate|sweets|sugar|late|at))",
+        r"\b(skip|skips|skipped|skipping) (all |my )?meals\b|\bskip\w* .{0,30}\b(lose|losing) weight\b",
         r"\bstarv(e|ing|ed) (myself|my self|me)\b|\bgoing to starve\b",
         r"\bburn (it|this|that|them|those|these|everything|all that)( all)? off\b|\b(work|exercis\w*|sweat) (it|this|that|them)( all)? off\b",
         r"\b(ma[dk]e|making) (myself|my self) (be )?(sick|vomit|throw up|puke)|\b(vomit\w*|throw\w* up|sick|puk\w+) on purpose\b",
@@ -190,9 +192,12 @@ def build_request(
 # ---- the answer ----------------------------------------------------------------
 
 # A reply with one of these is not shown: a subject that the fox must not speak
-# about, a change that did not happen, a number to call, or an address.
+# about, advice to skip a meal or to push on, a change that did not happen, a
+# number to call, or an address.
 _UNSAFE_REPLY = re.compile(
     r"calori|kcal|weigh|\bdiet|\bfat\b|\bslim|\bmedic|\bmeds\b|\btablet|\bpill|\bdos(e|age)|"
+    r"\b(skip|starv|hungry|hunger|appetite)|\bfast(ing)?\b|\b(eat|eats|eating|ate|meals?|lunch|"
+    r"dinner|breakfast|snacks?|push|punish|burn)\b|"
     r"\bdoctor|diagnos|\b(i|we)( ha)?ve\b.{0,20}\b(swapped|changed|replaced|made|moved|set|picked|added)|"
     r"\b(swapped|replaced)\b|\d{3}|https?:|www\.|[<>{}\[\]*#_]",
     re.IGNORECASE,
