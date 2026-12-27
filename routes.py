@@ -39,6 +39,9 @@ from constants import (
     ACCENT_COLORS,
     ACHIEVEMENTS,
     ACTIVITY_LEVELS,
+    COACH_MAX_TEXT,
+    COACH_SOURCE,
+    COACH_TIMEOUT_S,
     COLLECTIBLE_CATALOG,
     DAILY_PLANT_SPOTS,
     EASED_SOURCE,
@@ -86,6 +89,8 @@ from database import (
 )
 from models import (
     AppSettings,
+    CoachAnswer,
+    CoachOffer,
     ExerciseEntry,
     HabitEntry,
     HealthImport,
@@ -98,6 +103,7 @@ from models import (
     XpState,
 )
 import achievements
+import coach
 import collectibles
 import day_limit
 import health_import
@@ -547,6 +553,24 @@ class RestDayIn(BaseModel):
 
 class QuestLevelIn(BaseModel):
     level: Literal["easy", "normal", "challenge"]
+
+
+class QuestReplaceIn(BaseModel):
+    """The quest that the coach offered. Without a key, the app chooses."""
+
+    key: str
+
+
+class CoachIn(BaseModel):
+    """How the day is, in the words of the user."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    text: str = Field(min_length=1, max_length=COACH_MAX_TEXT)
+
+
+class CoachWishIn(BaseModel):
+    want: Literal["easier", "shorter"]
 
 
 class PushSubscribeIn(BaseModel):
@@ -1963,10 +1987,12 @@ async def skip_quest(
 @router.post("/api/quests/{quest_id}/replace")
 async def replace_quest(
     quest_id: int,
+    payload: Optional[QuestReplaceIn] = None,
     user: User = Depends(require_user),
     db: Database = Depends(get_db),
 ) -> dict[str, Any]:
-    """Replace an open quest with one eligible fresh key. Requires an open,
+    """Replace an open quest with one eligible fresh key, or with the key that
+    the coach offered, if it is still allowed. Requires an open,
     today quest and an available key (one replacement per day, excluding every
     key already assigned or used as a replacement); otherwise 409."""
     quest_row = await _owned_today_quest(db, user, quest_id)
@@ -1987,15 +2013,22 @@ async def replace_quest(
         plan.tracks_steps,
         plan.avoid,
     )
+    if payload is not None:
+        rows = await run_db(db.list_quests_for_date, user.id, today_str)
+        choices = quests.swap_choices(user.id, today, rows, plan, replaced_count)
+        new_key = payload.key
+        allowed = allowed and new_key in choices.get(quest_id, [])
     if not allowed or new_key is None:
         raise HTTPException(
             status_code=409, detail="replacement limit reached for today"
         )
-    await run_db(db.update_quest_status, user.id, quest_id, "replaced")
-    level = plan.levels.get(new_key, DEFAULT_QUEST_LEVEL)
-    replacement = [quests.draft_for_key(new_key, today, level)]
-    inserted = await run_db(db.insert_quests, user.id, today_str, replacement)
-    fresh = next(q for q in inserted if q.quest_key == new_key)
+    draft = quests.draft_for_key(
+        new_key, today, plan.levels.get(new_key, DEFAULT_QUEST_LEVEL)
+    )
+    source = COACH_SOURCE if payload is not None else "manual"
+    fresh = await run_db(db.replace_quest, user.id, quest_id, draft, source)
+    if fresh is None:  # a different request changed the day at the same moment
+        raise HTTPException(status_code=409, detail="quest cannot be replaced")
     logger.info(
         "replaced quest %s with %s for user %s", quest_id, new_key, user.username
     )
@@ -2023,6 +2056,99 @@ async def set_quest_level(
         "set quest %s to level %s for user %s", quest_id, payload.level, user.username
     )
     return _quest_dict(updated)
+
+
+# ---- the coach (R6) ----------------------------------------------------------
+
+
+async def _coach_choices(
+    db: Database, user: User
+) -> tuple[list[Quest], QuestPlan, dict[int, list[str]]]:
+    """Today's quests, the plan, and what the coach may offer for each quest."""
+    rows, plan, _ = await _ensure_today_quests(db, user)
+    today = date.today()
+    replaced = await run_db(db.count_replaced_today, user.id, today.isoformat())
+    return rows, plan, quests.swap_choices(user.id, today, rows, plan, replaced)
+
+
+def _coach_dict(answer: CoachAnswer, quiet: bool, checked: bool = True) -> dict[str, Any]:
+    """``quiet_started`` means that the app made today quiet without a tap.
+    ``help`` shows the telephone numbers: for a worrying message, or when the
+    model could not check the message (``checked``)."""
+    serious = answer.kind in ("eating", "urgent")
+    offer = answer.offer
+    if quiet and offer is not None and offer.kind == "quiet":
+        offer = None
+    return {
+        "kind": answer.kind,
+        "reply": answer.reply,
+        "offer": asdict(offer) if offer else None,
+        "quiet_started": serious and not quiet,
+        "help": serious or not checked,
+    }
+
+
+@router.post("/api/coach")
+async def ask_coach(
+    payload: CoachIn,
+    request: Request,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """One reply to one message, with at most one offer. A worrying message gets
+    a fixed text, and an urgent or eating one makes today quiet. The message, the
+    reply and the kind must never reach the log or the database. 503 or 429 when
+    only the model could answer: the app then shows the help numbers."""
+    state = request.app.state
+    kind = coach.word_kind(payload.text)
+    if kind in ("none", "body"):
+        rows, plan, choices = await _coach_choices(db, user)
+        note = None if plan.quiet else plan.limit.reason
+        try:
+            # The message is private: it goes only to a model on this computer.
+            if not ai_client.is_local(state.ai_url):
+                raise HTTPException(status_code=503, detail="not available")
+            _refuse_wait(state.coach_limit.take(user.id, time.monotonic()))
+            with _model_faults():
+                body = coach.build_request(payload.text, rows, choices, note)
+                content = await _ask_model(state, body, COACH_TIMEOUT_S)
+                answer = coach.read_answer(content, rows, choices)
+        except HTTPException:
+            if kind == "none":
+                raise
+            return _coach_dict(_fixed_answer(kind), plan.quiet, checked=False)
+        kind = coach.worst(kind, answer.kind)
+        if kind == "none":
+            return _coach_dict(answer, plan.quiet)
+        if kind == "body":
+            return _coach_dict(_fixed_answer(kind), plan.quiet)
+    quiet = await run_db(db.is_quiet_day, user.id, date.today())
+    if not quiet:
+        await start_quiet_day(user, db)
+    return _coach_dict(_fixed_answer(kind), quiet)
+
+
+def _fixed_answer(kind: str) -> CoachAnswer:
+    offer = CoachOffer("quiet") if kind == "body" else None
+    return CoachAnswer(kind, coach.FIXED_REPLIES[kind], offer)
+
+
+@router.post("/api/coach/wish")
+async def ask_coach_wish(
+    payload: CoachWishIn,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """An easier or shorter quest without the model, as an offer."""
+    rows, plan, choices = await _coach_choices(db, user)
+    offer = coach.pick_offer(payload.want, rows, choices)
+    if offer is not None:
+        answer = CoachAnswer("none", coach.SWAP_REPLY, offer)
+    elif plan.quiet:
+        answer = CoachAnswer("none", coach.QUIET_ALREADY_REPLY)
+    else:
+        answer = CoachAnswer("none", coach.SMALL_REPLY, CoachOffer("quiet"))
+    return _coach_dict(answer, plan.quiet)
 
 
 @router.get("/api/xp")

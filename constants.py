@@ -149,6 +149,9 @@ LIGHT_DAY_MIN_DONE = 4
 QUIET_SOURCE = "quiet"
 EASED_SOURCE = "eased"
 SWAP_SOURCES: tuple[str, ...] = (QUIET_SOURCE, EASED_SOURCE)
+# The user accepted an offer of the coach. It uses the one replacement of the day,
+# but it is no rejection of the quest either.
+COACH_SOURCE = "coach"
 CHOSEN_SOURCE = "chosen"  # the user picked the level of this open quest
 
 # ---- health import (R4, health_import.py) ----
@@ -313,6 +316,14 @@ NL_HABIT_WORDS: dict[str, str] = {
 MEAL_DESCRIPTION_MAX = NL_MAX_TEXT
 SAVED_MEAL_NAME_MAX = 60
 SAVED_MEALS_MAX = 50  # per user
+
+# ---- the coach (R6, coach.py) ----
+
+COACH_MAX_TEXT = 300
+COACH_MAX_REPLY = 220
+COACH_MAX_TOKENS = 200
+COACH_TIMEOUT_S = 18.0  # app.js shows the help numbers after 20 s at the latest
+COACH_REQUESTS_PER_HOUR = 20  # per user; the word list has no limit
 
 # ---- dictation (dictation.py) ----
 

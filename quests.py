@@ -35,6 +35,9 @@ _RECOVERY_TWIN = "streak_alive"
 # Needs steps from the user's phone (health_import.py).
 WALK_KEY = "walk_5000"
 
+# One tap each, and right for every day, so the coach does not change them.
+COACH_KEEPS: frozenset[str] = frozenset({"mood_checkin", RECOVERY_KEY})
+
 _ROTATING_KEYS: tuple[str, ...] = tuple(
     key for key in SPECS if key not in MANDATORY_QUEST_KEYS
 )
@@ -244,6 +247,50 @@ def can_replace(
         return False, None
     varied = [key for key in ranked if _is_varied(key, assigned_keys)]
     return True, (varied or ranked)[0]
+
+
+def size_of(key: str, level: str) -> tuple[int, int]:
+    """The (effort, minutes) of a quest, to compare two quests."""
+    minutes = _level_values(key, level)[0] if key in QUEST_LEVELS else SPECS[key].minutes
+    return effort_of(key, level), minutes
+
+
+def easier_level(quest: Quest) -> Optional[Quest]:
+    """A draft of ``quest`` one level lower, or None."""
+    names = [name for name, _, _ in QUEST_LEVELS.get(quest.quest_key, ())]
+    position = names.index(quest.difficulty) if quest.difficulty in names else 0
+    if position == 0:
+        return None
+    return draft_for_key(
+        quest.quest_key, date.fromisoformat(quest.date), names[position - 1]
+    )
+
+
+def swap_choices(
+    user_id: int, day: date, rows: Sequence[Quest], plan: QuestPlan, replaced_count: int
+) -> dict[int, list[str]]:
+    """For each open quest that the coach may change, the keys that may replace
+    it, best first. None has levels, so its title is known now. No key needs
+    more effort than the quest that leaves, and if possible the day stays
+    varied. The lists are empty after the one replacement of the day."""
+    used = {quest.quest_key for quest in rows}
+    ranked = _rotating_keys(
+        user_id, day, _unavailable(used, plan.tracks_steps) | plan.avoid, plan.weights
+    )
+    choices: dict[int, list[str]] = {}
+    for quest in rows:
+        if quest.status != "open" or quest.quest_key in COACH_KEEPS:
+            continue
+        kept = {q.quest_key for q in rows if q.status != "replaced" and q.id != quest.id}
+        effort = effort_of(quest.quest_key, quest.difficulty)
+        allowed = [
+            key
+            for key in ranked
+            if key not in QUEST_LEVELS and SPECS[key].effort <= effort
+        ]
+        varied = [key for key in allowed if _is_varied(key, kept)]
+        choices[quest.id] = [] if replaced_count else varied or allowed
+    return choices
 
 
 def too_hard(rows: Sequence[Quest], effort: int) -> list[Quest]:

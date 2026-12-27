@@ -307,6 +307,7 @@
               <g id="garden-fox" class="fox-walker" data-pose="wave" aria-hidden="true" transform="translate(262 480) scale(0.977)"><g class="fox-walker-body"><ellipse class="garden-shadow" cx="32" cy="79" rx="25.6" ry="6.4"/><use href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
             </svg>
             <p id="garden-say" role="status"></p>
+            <button type="button" id="coach-open" class="secondary">How is today?</button>
             <!-- a light day that began after the quests: nothing changes without a tap. -->
             <div id="day-offer" role="group" aria-label="Easier quests" hidden>
               <p id="day-offer-text"></p>
@@ -1299,9 +1300,9 @@
     <section class="log-kind" id="log-tell" hidden>
       <form id="tell-form" autocomplete="off">
         <div class="log-step" data-ask="What do you want to log?">
-          <textarea id="tell-text" aria-label="What you did, in one sentence" maxlength="300" rows="4" enterkeyhint="go" placeholder="20 minute walk and a cheese sandwich" required></textarea>
-          <button type="button" class="secondary" id="tell-speak" aria-pressed="false" hidden>Speak</button>
-          <button type="submit" id="tell-read" class="log-save">Read it</button>
+          <textarea id="tell-text" class="fox-text" aria-label="What you did, in one sentence" maxlength="300" rows="4" enterkeyhint="go" placeholder="20 minute walk and a cheese sandwich" required></textarea>
+          <button type="button" class="secondary fox-speak" id="tell-speak" aria-pressed="false" hidden>Speak</button>
+          <button type="submit" id="tell-read" class="log-save fox-read">Read it</button>
           <button type="button" class="secondary" id="tell-manual" hidden>Use the normal buttons</button>
         </div>
       </form>
@@ -1314,6 +1315,42 @@
           </fieldset>
         </div>
       </form>
+    </section>
+
+    <!-- the coach (R6): one message, one reply, at most one offer. Nothing
+         changes before the tap, except a quiet day after a worrying message. -->
+    <section class="log-kind" id="log-coach" hidden>
+      <form id="coach-form" autocomplete="off">
+        <div class="log-step" data-ask="How is today?">
+          <textarea id="coach-text" class="fox-text" aria-label="How is today? One or two sentences" maxlength="300" rows="4" enterkeyhint="go" placeholder="I am tired and I do not feel like a walk" required></textarea>
+          <button type="button" class="secondary fox-speak" id="coach-speak" aria-pressed="false" hidden>Speak</button>
+          <p class="hint">The fox does not keep what you write.</p>
+          <button type="submit" id="coach-read" class="log-save fox-read">Tell the fox</button>
+        </div>
+      </form>
+      <div id="coach-answer">
+        <div class="log-step" data-ask="Here is what I think" hidden>
+          <p id="coach-reply" tabindex="-1"></p>
+          <ul id="coach-help" hidden>
+            <li><a href="tel:999">Call 999</a> Life in danger</li>
+            <li><a href="tel:111">Call 111</a> Urgent health or mental health help</li>
+            <li><a href="tel:116123">Call 116 123</a> Samaritans, day and night</li>
+            <li><a href="tel:08088010677">Call 0808 801 0677</a> Beat, for eating worries. Not open all day</li>
+          </ul>
+          <p id="coach-change" hidden></p>
+          <div id="coach-wishes" role="group" aria-label="What would help?" hidden>
+            <button type="button" class="secondary" data-want="easier">Something easier</button>
+            <button type="button" class="secondary" data-want="shorter">Something shorter</button>
+            <button type="button" class="secondary" data-want="quiet">A quiet day</button>
+          </div>
+          <div id="coach-actions">
+            <button type="button" id="coach-yes">Yes, change it</button>
+            <button type="button" id="coach-undo" class="secondary">Turn the quiet day off</button>
+            <button type="button" id="coach-keep" class="secondary">Keep my quests</button>
+          </div>
+        </div>
+      </div>
+      <p id="coach-emergency">The fox cannot help in an emergency. Call <a href="tel:999">999</a> or <a href="tel:111">111</a>.</p>
     </section>
 
     <!-- planned rest days (R3): app.js fills the list. -->

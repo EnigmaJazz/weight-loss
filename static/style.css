@@ -606,16 +606,31 @@ main {
 .log-when summary { min-height: 44px; line-height: 44px; text-align: center; color: var(--muted); cursor: pointer; }
 
 /* Tell the fox (R5): one text box, then one card for each entry. */
-#tell-text { width: 100%; padding: 12px 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--text); font: inherit; font-size: 1.2rem; resize: none; }
+.fox-text { width: 100%; padding: 12px 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--text); font: inherit; font-size: 1.2rem; resize: none; }
 /* Directly below the text, so that the keyboard of the phone does not hide it. */
-#tell-speak { display: block; margin: 10px auto 0; }
-#tell-speak[aria-pressed="true"] { border-color: var(--danger); }
-#tell-read { position: static; margin-top: 16px; box-shadow: 0 4px 0 var(--edge); }
+.fox-speak:not([hidden]) { display: block; margin: 10px auto 0; }
+.fox-speak[aria-pressed="true"] { border-color: var(--danger); }
+.fox-read { position: static; margin-top: 16px; box-shadow: 0 4px 0 var(--edge); }
 #log-flow[aria-busy="true"] .log-ask svg { animation: fox-ponder 1.2s ease-in-out infinite alternate; }
 @keyframes fox-ponder { to { transform: translateY(-6px) rotate(-3deg); } }
 /* The two forms share the section, and only one shows a step. */
 #tell-form:not(:has(.log-step:not([hidden]))),
-#tell-check:not(:has(.log-step:not([hidden]))) { display: none; }
+#tell-check:not(:has(.log-step:not([hidden]))),
+#coach-form:not(:has(.log-step:not([hidden]))),
+#coach-answer:not(:has(.log-step:not([hidden]))) { display: none; }
+
+/* The coach (R6). */
+#coach-open { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 1; margin: 0; min-height: 44px; background: var(--card); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14); white-space: nowrap; }
+#coach-reply { margin: 0 0 16px; font-size: 1.15rem; line-height: 1.5; }
+#coach-reply:focus { outline: none; }
+#coach-help { display: grid; gap: 10px; margin: 0 0 20px; padding: 0; list-style: none; }
+#coach-help li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+#coach-help a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 2px solid var(--border); border-radius: var(--radius-pill); color: var(--text); font-weight: 700; }
+#coach-change { margin: 0 0 16px; padding: 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); font-weight: 600; }
+#coach-wishes:not([hidden]), #coach-actions { display: grid; gap: 12px; margin: 0 0 12px; }
+#coach-wishes button, #coach-actions button { min-height: 52px; margin: 0; }
+#coach-emergency { margin: 16px 0 0; color: var(--muted); text-align: center; }
+#coach-emergency a { display: inline-block; padding: 8px 4px; color: var(--text); font-weight: 700; }
 #tell-fields { display: flex; flex: 1 0 auto; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: none; }
 .tell-cards { display: grid; gap: 14px; margin: 0 0 20px; padding: 0; list-style: none; }
 .tell-card { padding: 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); }

@@ -963,6 +963,28 @@ class Database:
         with self._tx() as conn:
             _swap_quests(conn, user_id, swaps, source)
 
+    def replace_quest(
+        self, user_id: int, quest_id: int, draft: Quest, source: str
+    ) -> Optional[Quest]:
+        """Use the one replacement of the day: replace an open quest with
+        ``draft`` and return the new row. None when, at this moment, the quest is
+        not open, the replacement is used or the key is already in the day."""
+        with self._tx() as conn:
+            taken = conn.execute(
+                "SELECT 1 FROM quests WHERE user_id = ? AND date = ? AND quest_key = ?",
+                (user_id, draft.date, draft.quest_key),
+            ).fetchone()
+            if taken or _count_replaced(conn, user_id, draft.date):
+                return None
+            _swap_quests(conn, user_id, [(quest_id, draft)], source)
+            row = conn.execute(
+                "SELECT id, date, quest_key, domain, title, description, xp_value,"
+                " status, difficulty, source, completed_at, created_at"
+                " FROM quests WHERE user_id = ? AND date = ? AND quest_key = ?",
+                (user_id, draft.date, draft.quest_key),
+            ).fetchone()
+        return _quest_from_row(row) if row else None
+
     # ---- active reward checkpoints ----
 
     REWARD_AFFECTING_KEYS: tuple[str, ...] = (
@@ -1708,15 +1730,8 @@ class Database:
         """Rows of the user+date that the user replaced; the one-per-day cap
         checks this before allowing another replace. A swap by the app (light
         or quiet day) does not count."""
-        marks = ",".join("?" for _ in SWAP_SOURCES)
         with self._tx() as conn:
-            row = conn.execute(
-                "SELECT COUNT(*) AS n FROM quests"
-                " WHERE user_id = ? AND date = ? AND status = 'replaced'"
-                f" AND source NOT IN ({marks})",
-                (user_id, date_str, *SWAP_SOURCES),
-            ).fetchone()
-        return int(row["n"])
+            return _count_replaced(conn, user_id, date_str)
 
     def quest_detection_facts(self, user_id: int, date_str: str) -> QuestDetectionFacts:
         """Detection facts for one user+date gathered from the weight,
@@ -2295,6 +2310,17 @@ def _insert_quest(
             _local_now(),
         ),
     )
+
+
+def _count_replaced(conn: sqlite3.Connection, user_id: int, date_str: str) -> int:
+    marks = ",".join("?" for _ in SWAP_SOURCES)
+    row = conn.execute(
+        "SELECT COUNT(*) AS n FROM quests"
+        " WHERE user_id = ? AND date = ? AND status = 'replaced'"
+        f" AND source NOT IN ({marks})",
+        (user_id, date_str, *SWAP_SOURCES),
+    ).fetchone()
+    return int(row["n"])
 
 
 def _swap_quests(

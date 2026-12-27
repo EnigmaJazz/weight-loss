@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, samplesToPcm, joinSpeech, tellRequest, MOOD_LABELS } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -2335,6 +2335,12 @@ async function loadRestDays() {
   }
 }
 
+async function refreshDay() {
+  renderStreaks(await fetchJson("/api/streaks"));
+  const r1 = await loadQuestsAndXp();
+  await loadJourneyCards(r1.quests, r1.xp);
+}
+
 /* Change a rest day or the quiet day, then refresh what it changes: the
  * streaks, the quests and the Journey cards. */
 async function changeDayOff(change) {
@@ -2343,9 +2349,7 @@ async function changeDayOff(change) {
   showRestError("");
   try {
     await change();
-    renderStreaks(await fetchJson("/api/streaks"));
-    const r1 = await loadQuestsAndXp();
-    await loadJourneyCards(r1.quests, r1.xp);
+    await refreshDay();
   } catch (err) {
     showRestError(`Could not change the day: ${err.message}`);
   } finally {
@@ -2938,20 +2942,23 @@ async function loadTell() {
   }
   document.querySelector('[data-add="tell"]').hidden = !enabled;
   $("meal-photo").hidden = !enabled;
-  $("tell-speak").hidden = !dictation || !navigator.mediaDevices || !window.MediaRecorder;
+  const speaks = dictation && navigator.mediaDevices && window.MediaRecorder;
+  for (const btn of document.querySelectorAll(".fox-speak")) btn.hidden = !speaks;
 }
 
-/* ---- dictation for "Tell the fox" ---- */
+/* ---- dictation for "Tell the fox" and the coach ----
+ * `name` is "tell" or "coach": the ids are <name>-text, -speak and -read. */
 
 const SPEECH_RATE = 16000; // samples per second; the server expects this
 const SPEECH_MAX_MS = 30000;
-let speech = null; // the recording: { stop, cancelled }
+let speech = null; // the recording: { name, stop, cancelled }
 
-function setSpeaking(label) {
-  $("tell-speak").textContent = label ?? "Speak";
-  $("tell-speak").setAttribute("aria-pressed", String(label === "Stop"));
-  $("tell-speak").disabled = Boolean(label) && label !== "Stop";
-  $("tell-read").disabled = Boolean(label);
+function setSpeaking(name, label) {
+  const button = $(`${name}-speak`);
+  button.textContent = label ?? "Speak";
+  button.setAttribute("aria-pressed", String(label === "Stop"));
+  button.disabled = Boolean(label) && label !== "Stop";
+  $(`${name}-read`).disabled = Boolean(label);
 }
 
 /* Record until the user presses Stop or 30 seconds pass. */
@@ -2968,7 +2975,7 @@ async function record(mine) {
     });
     mine.stop = () => { if (recorder.state !== "inactive") recorder.stop(); };
     recorder.start();
-    setSpeaking("Stop");
+    setSpeaking(mine.name, "Stop");
     const limit = setTimeout(mine.stop, SPEECH_MAX_MS);
     await ended.finally(() => clearTimeout(limit));
     return new Blob(parts, { type: recorder.mimeType });
@@ -2990,20 +2997,20 @@ function speechError(err) {
   return "I cannot listen at the moment. You can type it.";
 }
 
-async function speak() {
+async function speak(name) {
   if (speech) {
     speech.stop?.();
     return;
   }
-  const mine = { cancelled: false, stop: null, abort: new AbortController() };
+  const mine = { name, cancelled: false, stop: null, abort: new AbortController() };
   speech = mine;
   showLogError("");
-  setSpeaking("Starting…");
+  setSpeaking(name, "Starting…");
   let error = "";
   try {
     const blob = await record(mine);
     if (blob && !mine.cancelled) {
-      setSpeaking("Writing it down…");
+      setSpeaking(name, "Writing it down…");
       const { text } = await fetchJson("/api/dictate", {
         method: "POST",
         headers: { "Content-Type": "application/octet-stream" },
@@ -3011,7 +3018,8 @@ async function speak() {
         signal: mine.abort.signal,
       });
       if (!mine.cancelled) {
-        if (text) $("tell-text").value = joinSpeech($("tell-text").value, text, $("tell-text").maxLength);
+        const box = $(`${name}-text`);
+        if (text) box.value = joinSpeech(box.value, text, box.maxLength);
         else error = "I heard no words. Try again.";
       }
     }
@@ -3020,7 +3028,7 @@ async function speak() {
   }
   if (mine.cancelled) return; // the user closed the steps
   speech = null;
-  setSpeaking(null);
+  setSpeaking(name, null);
   showLogError(error);
 }
 
@@ -3029,15 +3037,15 @@ function cancelSpeech() {
   speech.cancelled = true;
   speech.abort.abort();
   speech.stop?.();
+  setSpeaking(speech.name, null);
   speech = null;
-  setSpeaking(null);
 }
 
-function setTellReading(reading) {
-  $("tell-speak").disabled = reading;
+function setReading(name, reading) {
+  $(`${name}-speak`).disabled = reading;
   $("log-flow").setAttribute("aria-busy", String(reading));
-  $("tell-read").disabled = reading;
-  $("tell-text").readOnly = reading;
+  $(`${name}-read`).disabled = reading;
+  $(`${name}-text`).readOnly = reading;
   $("log-question").textContent = reading ? "Let me think…" : logSteps[logStep].dataset.ask;
 }
 
@@ -3049,7 +3057,7 @@ async function readTell(ev) {
   tellRead = read;
   showLogError("");
   $("tell-manual").hidden = true;
-  setTellReading(true);
+  setReading("tell", true);
   $("log-question").focus();
   let entries = [];
   let error = "I found nothing to log. Name the food, the exercise, the weight or the feeling.";
@@ -3067,7 +3075,7 @@ async function readTell(ev) {
   }
   if (read.signal.aborted) return; // the user closed the steps
   tellRead = null;
-  setTellReading(false);
+  setReading("tell", false);
   if (!entries.length) {
     showLogError(error);
     $("tell-manual").hidden = false;
@@ -3076,6 +3084,132 @@ async function readTell(ev) {
   $("tell-cards").replaceChildren(...entries.map(buildTellCard));
   showTellCount();
   showLogStep(1);
+}
+
+/* ---- the coach (R6) ------------------------------------------------------ */
+
+/* The server keeps neither the message nor the reply. If it gives no answer in
+ * time, nobody checked the message, so the help numbers show with the buttons. */
+const COACH_WAIT_MS = 20000; // the server gives up after 18 s
+const COACH_AWAY = { reply: "I cannot think clearly at the moment. If something worries you, these people can help. If not, what would help today?", offer: null, help: true, wishes: true };
+let coachRead = null; // the AbortController of the message
+let coachAnswer = null; // the answer on the screen
+let coachBusy = false;
+
+async function askCoach(ev) {
+  ev.preventDefault();
+  const text = $("coach-text").value.trim();
+  if (!text || coachRead || speech) return;
+  const read = new AbortController();
+  coachRead = read;
+  showLogError("");
+  setReading("coach", true);
+  $("log-question").focus();
+  let late = false;
+  const timer = setTimeout(() => { late = true; read.abort(); }, COACH_WAIT_MS);
+  let answer = COACH_AWAY;
+  try {
+    answer = await fetchJson("/api/coach", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+      signal: read.signal,
+    });
+  } catch (_) {
+    /* the help numbers and the buttons show */
+  }
+  clearTimeout(timer);
+  if (read.signal.aborted && !late) return; // the user closed the steps
+  coachRead = null;
+  setReading("coach", false);
+  showCoachAnswer(answer);
+  if (answer.quiet_started) await refreshDay().catch(() => { /* the next load shows it */ });
+}
+
+function showCoachAnswer(answer) {
+  coachAnswer = answer;
+  const { offer } = answer;
+  $("coach-reply").textContent = answer.reply;
+  $("coach-help").hidden = !answer.help;
+  $("coach-change").hidden = !offer;
+  $("coach-change").textContent = offer ? coachOfferText(offer) : "";
+  $("coach-wishes").hidden = !answer.wishes;
+  $("coach-yes").hidden = !offer;
+  $("coach-undo").hidden = !answer.quiet_started;
+  $("coach-keep").textContent = offer || answer.wishes ? "Keep my quests" : "Close";
+  if (answer.quiet_started) $("coach-reply").textContent += " Today is now a quiet day, with only gentle quests.";
+  showLogStep(1);
+  $("coach-reply").focus();
+}
+
+/* One change to today. An error stays on the screen, with the answer. */
+async function coachChange(change, message) {
+  if (coachBusy) return;
+  coachBusy = true;
+  const controls = $("log-coach").querySelectorAll("button");
+  for (const btn of controls) btn.disabled = true;
+  showLogError("");
+  try {
+    await change();
+  } catch (err) {
+    showLogError(`Could not change the day: ${err.message}`);
+    return;
+  } finally {
+    coachBusy = false;
+    for (const btn of controls) btn.disabled = false;
+  }
+  closeLog();
+  toast(message);
+  try {
+    await refreshDay();
+  } catch (err) {
+    toast(`${message}, but the page could not refresh: ${err.message}`);
+  }
+}
+
+function acceptCoachOffer() {
+  const { offer } = coachAnswer;
+  return coachChange(() => {
+    const { url, body } = coachRequest(offer);
+    return body ? postJson(url, body) : fetchJson(url, { method: "POST" });
+  }, offer.kind === "quiet" ? "Today is a quiet day" : "Quest changed");
+}
+
+function undoCoachQuietDay() {
+  return coachChange(() => fetchJson("/api/quiet-day", { method: "DELETE" }), "The quiet day is off");
+}
+
+async function onCoachWish(ev) {
+  const want = ev.target.closest("[data-want]")?.dataset.want;
+  if (!want || coachBusy) return;
+  if (want === "quiet") {
+    coachAnswer = { offer: { kind: "quiet" } };
+    await acceptCoachOffer();
+    return;
+  }
+  coachBusy = true;
+  showLogError("");
+  try {
+    const answer = await postJson("/api/coach/wish", { want });
+    // Nobody checked the message, so the help numbers stay.
+    if ($("log-flow").open) showCoachAnswer({ ...answer, help: true });
+  } catch (err) {
+    showLogError(`Could not find a quest: ${err.message}`);
+  } finally {
+    coachBusy = false;
+  }
+}
+
+/* The message is private, so it does not stay in the closed page. */
+function forgetCoach() {
+  if (coachRead) {
+    coachRead.abort();
+    coachRead = null;
+    setReading("coach", false);
+  }
+  coachAnswer = null;
+  $("coach-text").value = "";
+  $("coach-reply").textContent = "";
 }
 
 function tellField(label, control, name) {
@@ -3425,6 +3559,7 @@ function fillRecipeCalories() {
 /* The page loads once, after the steps close, so the rewards show once. */
 async function onLogClosed() {
   cancelSpeech();
+  forgetCoach();
   if (photoRead) {
     photoRead.abort();
     photoRead = null;
@@ -3433,7 +3568,7 @@ async function onLogClosed() {
   if (tellRead) {
     tellRead.abort();
     tellRead = null;
-    setTellReading(false);
+    setReading("tell", false);
   }
   if (!tellStale) return;
   tellStale = false;
@@ -4604,7 +4739,7 @@ async function init() {
   $("entry-form").addEventListener("submit", addEntry);
   $("exercise-form").addEventListener("submit", addExercise);
   $("meal-form").addEventListener("submit", addMeal);
-  $("tell-speak").addEventListener("click", speak);
+  for (const name of ["tell", "coach"]) $(`${name}-speak`).addEventListener("click", () => void speak(name));
   $("recipe-pick").addEventListener("click", () => $("recipe-file").click());
   $("recipe-file").addEventListener("change", readRecipe);
   $("plate-pick").addEventListener("click", () => showPlateAsk($("plate-ask").hidden));
@@ -4653,11 +4788,22 @@ async function init() {
     if (tellSaving) ev.preventDefault();
   });
   $("tell-form").addEventListener("submit", readTell);
-  $("tell-text").addEventListener("keydown", (ev) => {
-    if (ev.key !== "Enter" || ev.isComposing) return;
-    ev.preventDefault();
-    $("tell-form").requestSubmit();
+  $("coach-open").addEventListener("click", () => {
+    openLog("log-coach");
+    $("coach-text").focus();
   });
+  $("coach-form").addEventListener("submit", askCoach);
+  $("coach-yes").addEventListener("click", () => void acceptCoachOffer());
+  $("coach-undo").addEventListener("click", () => void undoCoachQuietDay());
+  $("coach-keep").addEventListener("click", closeLog);
+  $("coach-wishes").addEventListener("click", (ev) => void onCoachWish(ev));
+  for (const name of ["tell", "coach"]) {
+    $(`${name}-text`).addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter" || ev.isComposing) return;
+      ev.preventDefault();
+      $(`${name}-form`).requestSubmit();
+    });
+  }
   $("tell-manual").addEventListener("click", () => {
     $("log-flow").close();
     $("add-sheet").showModal();

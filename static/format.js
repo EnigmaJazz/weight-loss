@@ -611,6 +611,27 @@
     }
   }
 
+  /* ---- the coach (R6) ------------------------------------------------------ */
+  /** What an offer of the coach does, in words. */
+  function coachOfferText(offer) {
+    if (offer.kind === "quiet") return "A quiet day: gentle quests only, and no exercise or weigh-in message.";
+    return `${offer.old_title} → ${offer.title}`;
+  }
+
+  /** The request that accepts an offer. */
+  function coachRequest(offer) {
+    switch (offer.kind) {
+      case "quiet":
+        return { url: "/api/quiet-day", body: null };
+      case "swap":
+        return { url: `/api/quests/${offer.quest_id}/replace`, body: { key: offer.key } };
+      case "level":
+        return { url: `/api/quests/${offer.quest_id}/level`, body: { level: offer.level } };
+      default:
+        throw new Error(`Unknown offer: ${offer.kind}`);
+    }
+  }
+
   /* ---- Journey cards (interface redesign) --------------------------------- */
   /** Totals of `field` for the last `count` days, oldest first; `today` is the
    * last one. A day without an entry is 0. */
@@ -661,7 +682,7 @@
     return lostKg > 0 ? `${kg} kg lost` : `${kg} kg above the start`;
   }
 
-  const api = { samplesToPcm, joinSpeech, fitWithin, recipeCalories, tellRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { samplesToPcm, joinSpeech, fitWithin, recipeCalories, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
