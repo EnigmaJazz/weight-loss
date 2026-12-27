@@ -456,7 +456,7 @@
     const several = ev.titles.length > 1;
     return { tone: "accent", pose: "thumb", title: several ? `${ev.titles.length} quests complete!` : "Quest complete!", text: ev.titles.join(" · "), stats };
   }
-  const CELEBRATION_PRIORITY = { quest_done: 1, level_up: 2, achievement: 3, weekly_met: 4, collectible_first_earn: 4, new_record: 4 };
+  const CELEBRATION_PRIORITY = { quest_done: 1, level_up: 2, achievement: 3, weekly_met: 4, collectible_first_earn: 4, new_record: 4, valley_level: 4 };
   function enqueueCelebrations(events) {
     return (events ?? [])
       .filter((ev) => ev && typeof ev.type === "string" && CELEBRATION_PRIORITY[ev.type] !== undefined)
@@ -534,6 +534,23 @@
     const sortKey = ({ entry }) => `${entry.date} ${entry.created_at}`;
     rows.sort((a, b) => (sortKey(a) < sortKey(b) ? 1 : sortKey(a) > sortKey(b) ? -1 : 0));
     return rows.slice(0, limit).map(({ kind, entry, label, note }) => ({ kind, date: entry.date, label, note }));
+  }
+
+  /* ---- the valley ----------------------------------------------------------- */
+  /** What builds one place of the valley, and how far the next level is. */
+  function valleyText(place) {
+    if (!place) return "Each quest you finish builds one of these places. Tap a place to see more.";
+    const areas = place.domains.join(", ").replace(/, ([^,]*)$/, " and $1");
+    const start = `${place.name}${place.level ? `, level ${place.level}` : ""}. It grows from ${areas} quests.`;
+    if (place.next_at === null) return `${start} It is complete, and you built it with ${place.done} quests.`;
+    const left = place.next_at - place.done;
+    return `${start} ${left} more ${left === 1 ? "quest" : "quests"} until ${place.level ? `level ${place.level + 1}` : "you can see it"}.`;
+  }
+
+  /** One celebration for each place that has a higher level than at the last read. */
+  function newValleyLevels(previous, current) {
+    const before = new Map((previous ?? []).map(({ key, level }) => [key, level]));
+    return current.filter(({ key, level }) => level > (before.get(key) ?? level)).map(({ name, level }) => ({ type: "valley_level", name, level }));
   }
 
   /* ---- Today's plant ------------------------------------------------------- */
@@ -797,7 +814,7 @@
     ].join("");
   }
 
-  const api = { friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { valleyText, newValleyLevels, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

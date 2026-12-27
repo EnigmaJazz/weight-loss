@@ -27,6 +27,7 @@ from constants import (
     REST_DAYS_PER_SPAN,
     REST_SPAN_DAYS,
 )
+import valley
 from quest_catalogue import CATALOGUE, MANDATORY_QUEST_KEYS
 
 
@@ -826,6 +827,22 @@ _STAGE_NAMES = ("sprout", "sapling", "tree", "lush", "thriving")
 
 
 @pytest.mark.asyncio
+async def test_the_valley_draws_every_place_at_every_level(client):
+    """R7: each place of valley.py has a button, and each level adds a part."""
+    html = (await client.get("/")).text
+    scene = html[html.index('<svg id="valley"') :]
+    scene = scene[: scene.index("</svg>")]
+    assert re.search(r'(fill|stroke)\s*=\s*["\']#', scene) is None
+    groups = re.split(r'<g class="valley-place" data-place="', scene)[1:]
+    assert sorted(group.split('"')[0] for group in groups) == sorted(place.key for place in valley.PLACES)
+    for group in groups:
+        assert 'role="button" tabindex="0"' in group
+        parts = [set(at.split()) for at in re.findall(r'data-at="([^"]+)"', group)]
+        shown = [frozenset(i for i, at in enumerate(parts) if str(level) in at) for level in range(len(valley.LEVELS) + 1)]
+        assert len(set(shown)) == len(shown) and all(shown)
+
+
+@pytest.mark.asyncio
 async def test_index_html_world_panel_ships_xp_island(client):
     """World panel ships #world-card with one accessible #world-island SVG at
     stage 1, five ordered data-stage groups, the fox referenced in EVERY stage
@@ -847,8 +864,8 @@ async def test_index_html_world_panel_ships_xp_island(client):
     ):
         assert needle in world, f"World panel must ship {needle}"
 
-    # One accessible inline SVG island.
-    assert world.count("<svg") == 1, "World panel must ship exactly one SVG"
+    # Two accessible inline SVGs: the island, then the valley.
+    assert re.findall(r'<svg id="([^"]+)"', world) == ["world-island", "valley"]
     svg = world[world.index("<svg") : world.index("</svg>") + len("</svg>")]
     # A group, not an image: the plants of the Great Days in it are buttons.
     assert 'role="group"' in svg and "aria-label=" in svg

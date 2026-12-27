@@ -369,6 +369,36 @@ class DailyPlant:
     quests: list[PlantQuest]
 
 
+@dataclass(frozen=True)
+class DoneQuests:
+    """The finished quests of one domain: how many, and the time of the last one."""
+
+    count: int
+    last: str
+
+
+@dataclass(frozen=True)
+class ValleySpec:
+    """One place of the valley and the quest areas (domains) that build it."""
+
+    key: str
+    name: str
+    domains: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ValleyPlace:
+    """One place for one user. ``next_at`` is the number of finished quests that
+    starts the next level, or None at the last level."""
+
+    key: str
+    name: str
+    domains: tuple[str, ...]
+    done: int
+    level: int
+    next_at: Optional[int]
+
+
 @dataclass
 class MomentumState:
     """Derived 21-day momentum state for one user (never persisted), mirroring

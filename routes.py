@@ -129,6 +129,7 @@ import recommend
 import records
 import rest
 import saved_meals
+import valley
 import weekly_summary
 import xp
 from messages import RECIPE_MESSAGES
@@ -2409,6 +2410,20 @@ async def get_garden(
     facts = await run_db(db.achievement_facts, user.id)
     plants = momentum.daily_plants(facts, DAILY_PLANT_SPOTS)
     return {"plants": [asdict(plant) for plant in plants]}
+
+
+@router.get("/api/valley")
+async def get_valley(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """The five places that this user's finished quests build, and the place
+    of the last one."""
+    done = await run_db(db.done_quests_by_domain, user.id)
+    places = valley.places({domain: area.count for domain, area in done.items()})
+    return {
+        "places": [asdict(place) for place in places],
+        "last": valley.last_place({domain: area.last for domain, area in done.items()}),
+    }
 
 
 # ---- streaks -------------------------------------------------------------

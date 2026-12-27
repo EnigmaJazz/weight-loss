@@ -823,6 +823,42 @@ main {
 #garden-day li { display: flex; align-items: center; gap: 10px; }
 #garden-day li svg { flex: none; width: 32px; height: 32px; }
 
+/* The valley (R7): five places, and each one shows the parts of its level. */
+#valley-card { text-align: center; }
+#valley { display: block; width: 100%; max-width: 30rem; height: auto; margin: 0 auto; }
+#valley-note { min-height: 3em; margin: 12px 0 0; font-weight: 600; }
+.valley-place { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.valley-hit { fill: transparent; }
+.valley-place[aria-pressed="true"] .valley-hit { fill: color-mix(in srgb, var(--card) 35%, transparent); }
+.valley-place:focus-visible .valley-hit { stroke: var(--text); stroke-width: 2; }
+.valley-place[data-level="0"] > [data-at]:not([data-at~="0"]),
+.valley-place[data-level="1"] > [data-at]:not([data-at~="1"]),
+.valley-place[data-level="2"] > [data-at]:not([data-at~="2"]),
+.valley-place[data-level="3"] > [data-at]:not([data-at~="3"]),
+.valley-place[data-level="4"] > [data-at]:not([data-at~="4"]) { display: none; }
+.valley-path, .valley-step, .valley-plank, .valley-rope, .valley-beam, .valley-log, .valley-frame,
+.valley-cloth-line, .valley-sprout, .valley-reed, .valley-reed-head, .valley-fruit { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.valley-path { stroke: var(--island-sand); stroke-width: 9; }
+.valley-step { stroke: var(--island-rock); stroke-width: 4; }
+.valley-plank { stroke: var(--island-trunk); stroke-width: 6; }
+.valley-rope { stroke: var(--island-trunk-shade); stroke-width: 1.8; }
+.valley-beam { stroke: var(--island-trunk-shade); stroke-width: 3; }
+.valley-log { stroke: var(--island-trunk-shade); stroke-width: 1.2; }
+.valley-frame { stroke: var(--island-wave); stroke-width: 1.8; }
+.valley-cloth-line { stroke: var(--island-plant-cream); stroke-width: 2; }
+.valley-sprout { stroke: var(--island-foliage-light); stroke-width: 2.4; }
+.valley-reed { stroke: var(--island-foliage-deep); stroke-width: 2.4; }
+.valley-reed-head { stroke: var(--island-trunk-shade); stroke-width: 4.5; }
+.valley-fruit { stroke: var(--island-plant-red); stroke-width: 5; }
+.valley-leaf { fill: var(--island-foliage-light); }
+.valley-soil { fill: var(--island-trunk-shade); }
+.valley-cloth { fill: var(--island-plant-coral); }
+.valley-roof { fill: var(--island-plant-red-shade); }
+.valley-sail { fill: var(--island-plant-cream); }
+.valley-glass { fill: var(--island-plant-blue); fill-opacity: 0.45; }
+.valley-lit { fill: var(--island-plant-gold); }
+.valley-glow { fill: var(--island-plant-gold); fill-opacity: 0.3; }
+
 /* World island (r2-world-xp-island S2): the XP island card replaces the R0
  * placeholder. One accessible inline SVG (#world-island) carries five
  * data-stage groups; the selectors below show exactly the group matching

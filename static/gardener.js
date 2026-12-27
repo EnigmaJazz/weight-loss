@@ -119,6 +119,13 @@
         if (at !== home) await walkTo(home, true);
         if (mine === turn) rest();
       },
+      /* Be at the plant at `spot` without a walk, for reduced motion. */
+      stand(spot) {
+        turn += 1;
+        rest();
+        at = standFor(spot, middle, scaleAt(spot.y));
+        el.style.transform = place(at);
+      },
       /* Walk to the plant at `spot` and do `task`. False when a newer task ended this one. */
       async tend(spot, task, hurry = false) {
         turn += 1;
