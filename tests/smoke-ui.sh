@@ -1579,8 +1579,9 @@ playwright-cli resize 1920 1080 >/dev/null 2>&1
 [ "$EDIT_FIT" = "true true true " ] && step_ok "the edit forms fit in their cards on a phone" || step_fail "the edit forms fit in their cards on a phone (got '$EDIT_FIT')"
 
 # A recipe photo: the server reads it in the background, and the user continues.
-recipe_route() { playwright-cli unroute "**/api/recipe/read*" >/dev/null 2>&1; playwright-cli route "**/api/recipe/read*" --body='{"job":{"id":"r1","date":"'"$ST_DATE"'","time":"18:30",'"$1"'}}' --content-type=application/json >/dev/null 2>&1; }
-photo_pick() { tell_eval "(async () => { const c = document.createElement('canvas'); c.width = 3200; c.height = 800; c.getContext('2d').fillRect(0, 0, 9, 9); const blob = await new Promise((r) => c.toBlob(r, 'image/png')); const files = new DataTransfer(); files.items.add(new File([$1], 'r.png', { type: 'image/png' })); const real = window.fetch; window.fetch = async (url, o) => { if (url === '/api/plate/read') { const sent = JSON.parse(o.body); window.sentPlate = [atob(sent.photo).slice(0, 2) === '\\u00ff\\u00d8', sent.name, sent.weight_g].join(); } if (url.startsWith('/api/recipe/read?date=')) { const b = await createImageBitmap(o.body); window.sentPhoto = [o.body.type, b.width, b.height].join(); } return real(url, o); }; const input = document.querySelector('${2:-#recipe-file}'); input.files = files.files; input.dispatchEvent(new Event('change')); await wait(1500); window.fetch = real; })()" >/dev/null; }
+# The page must not ask the server while no fake answer is set.
+recipe_route() { tell_eval "clearTimeout(recipeTimer)" >/dev/null; playwright-cli unroute "**/api/recipe/read*" >/dev/null 2>&1; playwright-cli route "**/api/recipe/read*" --body='{"job":{"id":"r1","date":"'"$ST_DATE"'","time":"18:30",'"$1"'}}' --content-type=application/json >/dev/null 2>&1; tell_eval "(() => { if (recipeJob?.state === 'reading') recipeTimer = setTimeout(checkRecipe, 500); })()" >/dev/null; }
+photo_pick() { tell_eval "(async () => { const c = document.createElement('canvas'); c.width = 3200; c.height = 800; c.getContext('2d').fillRect(0, 0, 9, 9); const blob = await new Promise((r) => c.toBlob(r, 'image/png')); const files = new DataTransfer(); files.items.add(new File([$1], 'r.png', { type: 'image/png' })); const real = window.fetch; window.fetch = async (url, o) => { if (url === '/api/plate/read') { const sent = JSON.parse(o.body); window.sentPlate = [atob(sent.photo).slice(0, 2) === '\\u00ff\\u00d8', sent.name, sent.weight_g].join(); } if (url.startsWith('/api/recipe/read?date=')) { const b = await createImageBitmap(o.body); window.sentPhoto = [o.body.type, b.width, b.height].join(); } return real(url, o); }; const input = document.querySelector('${2:-#recipe-file}'); input.files = files.files; input.dispatchEvent(new Event('change')); for (let i = 0; i < 100 && document.querySelector('#log-flow').getAttribute('aria-busy') === 'true'; i += 1) await wait(100); await wait(300); window.fetch = real; })()" >/dev/null; }
 recipe_row() { tell_eval "['#recipe-job', '#recipe-job-open'].map(id => document.querySelector(id).checkVisibility()).join('|') + '|' + document.querySelector('#recipe-job-text').textContent"; }
 recipe_sum() { tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#meal-form').checkValidity()].join('|')"; }
 RECIPE_FIELDS='"title":"Chilli <b>","servings":4,"other_servings":null,"other_printed_kcal":null,"left_out":[],"unused":0,"read_twice":true'
@@ -1589,10 +1590,13 @@ recipe_route '"state":"reading","recipe":null'
 open_log meal
 photo_pick blob
 RECIPE_WAIT="$(tell_eval "[window.sentPhoto, document.querySelector('#log-flow').open].join('|')")|$(recipe_row)"
+RECIPE_FOX="$(tell_eval "document.querySelector('#garden-fox').dataset.mood")"
 [ "$RECIPE_WAIT" = "image/jpeg,3000,750|false|true|false|I am reading your recipe. I will tell you when it is ready." ] && step_ok "the user continues while the server reads a recipe photo" || step_fail "the user continues while the server reads a recipe photo (got '$RECIPE_WAIT')"
 recipe_route '"state":"ready","recipe":{"printed_kcal":null,'"$RECIPE_FIELDS,$RECIPE_FOODS"'}'
 sleep 6
 RECIPE_READY="$(recipe_row)"
+RECIPE_FOX="$RECIPE_FOX|$(tell_eval "[document.querySelector('#garden-fox').dataset.mood !== 'read', document.querySelector('#log-fox').dataset.pose].join('|')")"
+[ "$RECIPE_FOX" = "read|true|think" ] && step_ok "the fox holds a book only while the server reads a recipe" || step_fail "the fox holds a book only while the server reads a recipe (got '$RECIPE_FOX')"
 [ "$RECIPE_READY" = "true|true|Your recipe is ready." ] && step_ok "Today says when the recipe is ready" || step_fail "Today says when the recipe is ready (got '$RECIPE_READY')"
 close_rewards
 playwright-cli click "#recipe-job-open" >/dev/null 2>&1

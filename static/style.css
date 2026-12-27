@@ -923,6 +923,14 @@ main {
 [data-pose="think"] { --fox-think: inline; }
 .fox-arms-thumb { display: var(--fox-thumb, none); }
 [data-pose="thumb"] { --fox-thumb: inline; }
+.fox-arms-read { display: var(--fox-read, none); }
+[data-pose="read"] { --fox-read: inline; }
+/* The fox holds an open book and turns a page while the server reads a photo. */
+.fox-book-cover { fill: var(--qi-movement); }
+.fox-book-spine { fill: none; stroke: var(--fox-outline); stroke-width: 1.2; stroke-linecap: round; }
+.fox-book-page { fill: var(--island-fox-eye-white); stroke: var(--fox-outline); stroke-width: 0.7; stroke-linejoin: round; }
+.fox-book-turn { transform-origin: 32px 56px; animation: fox-page 1.8s ease-in-out infinite; }
+@keyframes fox-page { 0%, 25% { transform: none; } 50% { transform: scaleX(0.1); } 75%, 100% { transform: scaleX(-1); } }
 .fox-arm-wave { transform-box: fill-box; transform-origin: 100% 100%; animation: fox-wave 0.5s ease-in-out infinite alternate; }
 @keyframes fox-wave { from { transform: rotate(-5deg); } to { transform: rotate(9deg); } }
 .island-fox-mouth {
