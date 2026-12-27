@@ -32,6 +32,7 @@ from models import (
     AppSettings,
     CollectibleFacts,
     DayTotal,
+    DoneQuests,
     ExerciseDayFacts,
     ExerciseEntry,
     FriendChoices,
@@ -2157,15 +2158,15 @@ class Database:
             ).fetchall()
         return [_quest_from_row(row) for row in rows]
 
-    def count_done_quests(self, user_id: int) -> dict[str, int]:
-        """The number of finished quests of one user in each domain."""
+    def done_quests_by_domain(self, user_id: int) -> dict[str, DoneQuests]:
+        """The finished quests of one user in each domain."""
         with self._tx() as conn:
             rows = conn.execute(
-                "SELECT domain, COUNT(*) AS n FROM quests"
+                "SELECT domain, COUNT(*) AS n, MAX(COALESCE(completed_at, date)) AS last FROM quests"
                 " WHERE user_id = ? AND status = 'done' GROUP BY domain",
                 (user_id,),
             ).fetchall()
-        return {row["domain"]: int(row["n"]) for row in rows}
+        return {row["domain"]: DoneQuests(int(row["n"]), row["last"]) for row in rows}
 
     def momentum_facts(
         self, user_id: int, start: str, end: str

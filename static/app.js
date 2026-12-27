@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, valleyText, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -102,6 +102,7 @@ async function showCelebration(ev) {
     achievement: () => { if (!reducedMotion()) fireConfetti(); toast(`Achievement unlocked: ${ev.title}`); },
     weekly_met: () => toast(ev.goal === "quests" ? "Weekly quests met! +40 XP" : "Good days met! +40 XP"),
     collectible_first_earn: () => toast(`Collectible earned: ${(ev.titles ?? []).join(", ")}`),
+    valley_level: () => { if (!reducedMotion()) fireConfetti(); toast(`Your valley grows: ${ev.name}, level ${ev.level}`); },
     new_record: () => toast(`New record: ${ev.label}, ${ev.value}`),
   }[ev.type];
   if (!show) return;
@@ -242,7 +243,7 @@ function forgetProgress() {
   celebrationQueue = [];
   freshBuds.clear();
   gardenDay = null;
-  valleyPlace = null;
+  valleyPlace = prevValley = valleyLast = null;
   $("delete-form").reset();
   $("friend-form").reset();
   showFriendCode("");
@@ -3855,6 +3856,26 @@ function islandSpots() {
   return spots.map(([x, y]) => ({ x, y: Math.min(y, 130) }));
 }
 
+/* The foot of each place, where the valley fox does its garden task. */
+const VALLEY_SPOTS = { lookout: [86, 186], garden: [134, 252], cabin: [268, 172], pond: [196, 230], harbour: [122, 270] };
+const valleyFox = createGardener($("valley-fox"), { middle: 180, speed: 40, scaleAt: () => 0.5 });
+const valleySpot = () => {
+  const [x, y] = VALLEY_SPOTS[valleyLast ?? "garden"];
+  return { x, y };
+};
+
+/* The island and the valley are on one long page. The fox works in the scene
+ * that the user sees, and by turns if both are on the screen. */
+function islandJob() {
+  const seen = (id) => {
+    const { top, bottom } = $(id).getBoundingClientRect();
+    return (top + bottom) / 2 > 0 && (top + bottom) / 2 < innerHeight;
+  };
+  const inValley = seen("valley") && (!seen("world-island") || Math.random() < 0.5);
+  const spots = inValley ? [valleySpot()] : islandSpots();
+  return { fox: inValley ? valleyFox : islandFox(), spots };
+}
+
 let taskRound = {};
 function nextTask() {
   taskRound = drawTask(taskRound);
@@ -3896,8 +3917,8 @@ async function roam() {
     const island = onIsland();
     if (!island && (!onToday() || recipeJob?.state === "reading")) continue; // it stays with its book
     const card = ["recipe-job", "shared-meal", "day-offer"].some((id) => !$(id).hidden);
-    const spots = island ? islandSpots() : SCENE_PLANTS.filter(({ y }) => !card || y > 500);
-    await (island ? islandFox() : todayFox).tend(spots[Math.floor(Math.random() * spots.length)], nextTask());
+    const { fox, spots } = island ? islandJob() : { fox: todayFox, spots: SCENE_PLANTS.filter(({ y }) => !card || y > 500) };
+    await fox.tend(spots[Math.floor(Math.random() * spots.length)], nextTask());
   }
 }
 
@@ -4416,6 +4437,8 @@ function onIslandTap(plant) {
 
 let valleyPlaces = [];
 let valleyPlace = null; // the key of the place whose text is shown
+let prevValley = null; // the places of the last successful read, for the celebration of a new level
+let valleyLast = null; // the key of the place of the last finished quest
 
 function renderValley(result) {
   const failed = result.status !== "fulfilled";
@@ -4424,6 +4447,12 @@ function renderValley(result) {
     const place = valleyPlaces.find(({ key }) => key === el.dataset.place);
     el.dataset.level = String(place?.level ?? 0);
     if (place) el.setAttribute("aria-label", `${place.name}, level ${place.level}`);
+  }
+  if (!failed) {
+    enqueueCelebrationEvents(newValleyLevels(prevValley, valleyPlaces));
+    prevValley = valleyPlaces;
+    valleyLast = result.value.last;
+    if (reducedMotion()) valleyFox.stand(valleySpot());
   }
   showValleyPlace(valleyPlace);
   if (failed) $("valley-note").textContent = "Could not load your valley.";

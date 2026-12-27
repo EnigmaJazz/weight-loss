@@ -39,6 +39,13 @@ def test_a_place_adds_the_quests_of_its_areas_and_ignores_the_others():
     }
 
 
+def test_the_fox_goes_to_the_place_of_the_last_finished_quest():
+    """S6: the weigh-in builds no place, so it never moves the fox."""
+    last = {"nutrition": "2026-12-26T10:00:00", "sleep": "2026-12-27T07:00:00", "weight": "2026-12-27T08:00:00"}
+    assert valley.last_place(last) == "cabin"
+    assert valley.last_place({"weight": "2026-12-27T08:00:00"}) is None
+
+
 @pytest.mark.asyncio
 async def test_the_valley_counts_only_the_users_own_finished_quests(app, client, pair):
     """S1, S8: quests from earlier days count. Skipped and open quests do not."""
@@ -52,9 +59,13 @@ async def test_the_valley_counts_only_the_users_own_finished_quests(app, client,
         [row] = db.insert_quests(alice_id, day.isoformat(), [quests.draft_for_key(key, day)])
         if status != "open":
             db.update_quest_status(alice_id, row.id, status)
-    places = (await alice.get("/api/valley")).json()["places"]
+    data = (await alice.get("/api/valley")).json()
+    places = data["places"]
+    assert data["last"] == "garden"
     assert places[1] == {
         "key": "garden", "name": "Kitchen garden", "domains": ["nutrition"], "done": 3, "level": 1, "next_at": 10,
     }
     assert [place["done"] for place in places] == [0, 3, 0, 0, 0]
-    assert {place["done"] for place in (await bob.get("/api/valley")).json()["places"]} == {0}
+    data = (await bob.get("/api/valley")).json()
+    assert data["last"] is None
+    assert {place["done"] for place in data["places"]} == {0}

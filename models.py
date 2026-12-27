@@ -370,6 +370,14 @@ class DailyPlant:
 
 
 @dataclass(frozen=True)
+class DoneQuests:
+    """The finished quests of one domain: how many, and the time of the last one."""
+
+    count: int
+    last: str
+
+
+@dataclass(frozen=True)
 class ValleySpec:
     """One place of the valley and the quest areas (domains) that build it."""
 

@@ -2416,9 +2416,14 @@ async def get_garden(
 async def get_valley(
     user: User = Depends(require_user), db: Database = Depends(get_db)
 ) -> dict[str, Any]:
-    """The five places that this user's finished quests build."""
-    done = await run_db(db.count_done_quests, user.id)
-    return {"places": [asdict(place) for place in valley.places(done)]}
+    """The five places that this user's finished quests build, and the place
+    of the last one."""
+    done = await run_db(db.done_quests_by_domain, user.id)
+    places = valley.places({domain: area.count for domain, area in done.items()})
+    return {
+        "places": [asdict(place) for place in places],
+        "last": valley.last_place({domain: area.last for domain, area in done.items()}),
+    }
 
 
 # ---- streaks -------------------------------------------------------------

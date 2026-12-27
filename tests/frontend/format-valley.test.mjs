@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { valleyText } = createRequire(import.meta.url)("../../static/format.js");
+const { valleyText, newValleyLevels } = createRequire(import.meta.url)("../../static/format.js");
 const place = (more) => ({ key: "lookout", name: "Lookout", domains: ["movement", "exercise", "strength"], done: 0, level: 0, next_at: 3, ...more });
 
 test("a place tells what builds it and how far the next level is", () => {
@@ -13,4 +13,12 @@ test("a place tells what builds it and how far the next level is", () => {
 
 test("no selected place gives the general text", () => {
   assert.match(valleyText(undefined), /^Each quest you finish/);
+});
+
+test("only a place that grew since the last read gets a celebration", () => {
+  const before = [place({ level: 1 }), place({ key: "pond", name: "Pond", level: 0 })];
+  const after = [place({ level: 1, done: 4 }), place({ key: "pond", name: "Pond", level: 1 })];
+  assert.deepEqual(newValleyLevels(before, after), [{ type: "valley_level", name: "Pond", level: 1 }]);
+  assert.deepEqual(newValleyLevels(after, after), []);
+  assert.deepEqual(newValleyLevels(null, after), []); // the first read of this session
 });
