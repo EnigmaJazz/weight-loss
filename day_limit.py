@@ -14,6 +14,7 @@ from constants import (
     LIGHT_DAY_EFFORT,
     LIGHT_DAY_MIN_DONE,
     MAX_QUEST_EFFORT,
+    MIN_NIGHT_MIN,
     SHORT_SLEEP_MIN,
 )
 from models import DayLimit, Quest
@@ -25,7 +26,8 @@ def day_limit(
     returning: bool,
     history: Sequence[Quest],
 ) -> DayLimit:
-    """The highest effort for today. ``sleep_min`` is None without sleep data.
+    """The highest effort for today. ``sleep_min`` is None without sleep data,
+    and a night under MIN_NIGHT_MIN counts as no data.
     ``returning`` marks the first days after a gap (rest.is_returning).
     ``history`` holds the past quest rows without the open ones of days off."""
     reason = _reason(sleep_min, exercise_yesterday_min, returning, history)
@@ -38,7 +40,7 @@ def _reason(
     returning: bool,
     history: Sequence[Quest],
 ) -> Optional[str]:
-    if sleep_min is not None and sleep_min < SHORT_SLEEP_MIN:
+    if sleep_min is not None and MIN_NIGHT_MIN <= sleep_min < SHORT_SLEEP_MIN:
         return f"You slept {_duration(sleep_min)}, so today is light."
     if exercise_yesterday_min >= HARD_EXERCISE_MIN:
         return f"You moved for {_duration(exercise_yesterday_min)} yesterday, so today is light."
