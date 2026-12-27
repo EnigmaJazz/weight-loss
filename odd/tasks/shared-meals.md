@@ -5,7 +5,7 @@ Tests: `pytest`, `node --test tests/frontend/*.test.mjs`, `tests/smoke-ui.sh`. S
 
 ## Tasks
 
-- [ ] T1 Server, screens and tests: S1-S8. Inline. One independent security review.
+- [x] T1 Server, screens and tests: S1-S8. Inline. One independent security review.
 
 ## Log
 
