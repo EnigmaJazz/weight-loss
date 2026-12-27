@@ -1566,6 +1566,18 @@ sleep 2
 TELL_KEPT="$TELL_KEPT|$(tell_eval "document.querySelector('#meal-list .entry-calories').textContent + '|' + document.querySelector('#meal-list .entry-description').textContent")"
 [ "$TELL_KEPT" = "420|The calories are from your saved meal.|420.0 kcal|Breakfast" ] && step_ok "one sentence logs a saved meal" || step_fail "one sentence logs a saved meal (got '$TELL_KEPT')"
 
+# On a narrow phone, each edit form stays inside its card.
+playwright-cli resize 360 740 >/dev/null 2>&1
+EDIT_FIT=""
+for EDIT in "weight entry-list" "exercise exercise-list" "meals meal-list"; do
+  read -r EDIT_VIEW EDIT_LIST <<<"$EDIT"
+  open_view journey "$EDIT_VIEW"
+  EDIT_FIT="$EDIT_FIT$(tell_eval "(() => { const list = document.querySelector('#$EDIT_LIST'); list.querySelector('.entry-edit-btn').click(); const card = list.closest('.card').getBoundingClientRect(); const parts = [...list.querySelectorAll('.entry-edit > *')].filter(e => e.checkVisibility()); return parts.length > 4 && parts.every(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= card.left && r.right <= card.right; }) && document.documentElement.scrollWidth <= innerWidth; })()") "
+  tell_eval "[...document.querySelectorAll('#$EDIT_LIST .entry-edit button')].find(b => b.textContent === 'Cancel').click()" >/dev/null
+done
+playwright-cli resize 1920 1080 >/dev/null 2>&1
+[ "$EDIT_FIT" = "true true true " ] && step_ok "the edit forms fit in their cards on a phone" || step_fail "the edit forms fit in their cards on a phone (got '$EDIT_FIT')"
+
 # A recipe photo: the browser sends a small JPEG, and the portions change the calories.
 recipe_route() { playwright-cli route "**/api/recipe/read" "$@" --content-type=application/json >/dev/null 2>&1; }
 photo_pick() { tell_eval "(async () => { const c = document.createElement('canvas'); c.width = 3200; c.height = 800; c.getContext('2d').fillRect(0, 0, 9, 9); const blob = await new Promise((r) => c.toBlob(r, 'image/png')); const files = new DataTransfer(); files.items.add(new File([$1], 'r.png', { type: 'image/png' })); const real = window.fetch; window.fetch = async (url, o) => { if (url === '/api/plate/read') { const sent = JSON.parse(o.body); window.sentPlate = [atob(sent.photo).slice(0, 2) === '\\u00ff\\u00d8', sent.name, sent.weight_g].join(); } if (url === '/api/recipe/read') { const b = await createImageBitmap(o.body); window.sentPhoto = [o.body.type, b.width, b.height].join(); } return real(url, o); }; const input = document.querySelector('${2:-#recipe-file}'); input.files = files.files; input.dispatchEvent(new Event('change')); await wait(1500); window.fetch = real; })()" >/dev/null; }
