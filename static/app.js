@@ -3681,8 +3681,10 @@ function showRecipeJob(job) {
   recipeJob = job;
   if (job && job.state !== "lost") localStorage.setItem(RECIPE_KEY, job.id);
   else localStorage.removeItem(RECIPE_KEY);
+  const appears = $("recipe-job").hidden && job;
   $("recipe-job").hidden = !job;
   setFoxMood();
+  if (appears) bringFoxForward();
   clearTimeout(recipeTimer);
   if (!job) return;
   const { text, open, drop } = recipeJobRow(job.state);
@@ -3785,6 +3787,11 @@ function setFoxMood() {
   todayFox.setMood(pose);
 }
 
+/* A card on Today covers the back of the scene, so the fox comes to the front. */
+function bringFoxForward() {
+  if (!tending) void todayFox.goHome();
+}
+
 function drawPlantState() {
   const state = plantState(plantQuests, dayNote);
   const done = plantQuests.filter((q) => q.status === "done").length;
@@ -3876,7 +3883,8 @@ async function roam() {
     if (document.hidden || reducedMotion() || tending) continue;
     const island = onIsland();
     if (!island && (!onToday() || recipeJob?.state === "reading")) continue; // it stays with its book
-    const spots = island ? islandSpots() : SCENE_PLANTS;
+    const card = ["recipe-job", "shared-meal", "day-offer"].some((id) => !$(id).hidden);
+    const spots = island ? islandSpots() : SCENE_PLANTS.filter(({ y }) => !card || y > 500);
     await (island ? islandFox() : todayFox).tend(spots[Math.floor(Math.random() * spots.length)], nextTask());
   }
 }
@@ -4494,15 +4502,18 @@ function onFriendTap(ev) {
 /* ---- a meal that two friends ate together ---- */
 
 let sharedMeals = []; // the meals from friends that wait for an answer
+let shareLoad = 0; // only the newest list counts
 let openedShare = null; // the one that filled the meal step
 const answeredShares = new Set(); // a list that was on its way must not bring these back
 
 async function loadSharedMeals() {
   if (document.hidden || trackerEl.hidden) return;
   const account = recipeAccount;
+  shareLoad += 1;
+  const load = shareLoad;
   try {
     const { shares } = await fetchJson("/api/meal-shares");
-    if (account === recipeAccount) showSharedMeals(shares);
+    if (account === recipeAccount && load === shareLoad) showSharedMeals(shares);
   } catch (_) {} // the card comes with the next load
 }
 
@@ -4510,7 +4521,9 @@ async function loadSharedMeals() {
 function showSharedMeals(shares) {
   sharedMeals = shares.filter((share) => !answeredShares.has(share.id));
   const [share] = sharedMeals;
+  const appears = $("shared-meal").hidden && share;
   $("shared-meal").hidden = !share;
+  if (appears) bringFoxForward();
   $("shared-meal-text").textContent = share ? sharedMealText(share) : "";
 }
 
@@ -4599,7 +4612,9 @@ async function changeFriend(url, body, method, done) {
     renderFriends(await (body ? postJson(url, body, method) : fetchJson(url, { method })));
     showFriendError("");
     if (done) toast(done);
-    void loadSharedMeals(); // a pause or a removal takes meals away
+    // A pause or a removal takes meals away, also when the new list does not come.
+    if (method !== "POST") showSharedMeals([]);
+    void loadSharedMeals();
     return true;
   } catch (err) {
     renderFriends(friendsData);

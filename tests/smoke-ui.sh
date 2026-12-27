@@ -1587,16 +1587,18 @@ recipe_sum() { tell_eval "[document.querySelector('#meal-calories').value, docum
 RECIPE_FIELDS='"title":"Chilli <b>","servings":4,"other_servings":null,"other_printed_kcal":null,"left_out":[],"unused":0,"read_twice":true'
 RECIPE_FOODS='"ingredients":[{"text":"1 1/4kg beef <i>","other":"11/4kg beef <i>","ask":true,"food":{"name":"beef","grams":500,"kcal":870},"other_food":{"name":"beef","grams":1100,"kcal":1870}},{"text":"1 tbsp oil","other":null,"ask":false,"food":{"name":"oil","grams":15,"kcal":130},"other_food":null},{"text":"rice","other":null,"ask":false,"food":{"name":"rice","grams":0,"kcal":0},"other_food":null}]'
 recipe_route '"state":"reading","recipe":null'
+# The fox is at the back of the scene, where the card of the recipe comes.
+tell_eval "(async () => { tending = true; await todayFox.tend({ x: 155, y: 240 }, 'water'); tending = false; })()" >/dev/null
 open_log meal
 photo_pick blob
 RECIPE_WAIT="$(tell_eval "[window.sentPhoto, document.querySelector('#log-flow').open].join('|')")|$(recipe_row)"
-RECIPE_FOX="$(tell_eval "document.querySelector('#garden-fox').dataset.mood")"
+RECIPE_FOX="$(tell_eval "(async () => { for (let i = 0; i < 80 && todayFox.busy; i += 1) await wait(100); const fox = document.querySelector('#garden-fox'); return [fox.dataset.mood, fox.dataset.pose, fox.getBoundingClientRect().top > document.querySelector('#recipe-job').getBoundingClientRect().bottom].join('|'); })()")"
 [ "$RECIPE_WAIT" = "image/jpeg,3000,750|false|true|false|I am reading your recipe. I will tell you when it is ready." ] && step_ok "the user continues while the server reads a recipe photo" || step_fail "the user continues while the server reads a recipe photo (got '$RECIPE_WAIT')"
 recipe_route '"state":"ready","recipe":{"printed_kcal":null,'"$RECIPE_FIELDS,$RECIPE_FOODS"'}'
 sleep 6
 RECIPE_READY="$(recipe_row)"
 RECIPE_FOX="$RECIPE_FOX|$(tell_eval "[document.querySelector('#garden-fox').dataset.mood !== 'read', document.querySelector('#log-fox').dataset.pose].join('|')")"
-[ "$RECIPE_FOX" = "read|true|think" ] && step_ok "the fox holds a book only while the server reads a recipe" || step_fail "the fox holds a book only while the server reads a recipe (got '$RECIPE_FOX')"
+[ "$RECIPE_FOX" = "read|read|true|true|think" ] && step_ok "the fox comes to the front and holds a book only while the server reads a recipe" || step_fail "the fox comes to the front and holds a book only while the server reads a recipe (got '$RECIPE_FOX')"
 [ "$RECIPE_READY" = "true|true|Your recipe is ready." ] && step_ok "Today says when the recipe is ready" || step_fail "Today says when the recipe is ready (got '$RECIPE_READY')"
 close_rewards
 playwright-cli click "#recipe-job-open" >/dev/null 2>&1
