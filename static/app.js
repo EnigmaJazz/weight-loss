@@ -3610,7 +3610,7 @@ const onIsland = () => !trackerEl.hidden && !$("tab-world").hidden && !$("reward
 /* The foot of today's plant, for the bud on the left, in the middle and on the right. */
 const BUD_FEET = [{ x: 164, y: 559 }, { x: 236, y: 559 }, { x: 236, y: 559 }];
 /* The foot of each tree and flower of the Today scene. */
-const SCENE_PLANTS = [[57, 330], [344, 305], [365, 534], [155, 240], [57, 512], [315, 604], [98, 597], [270, 242]].map(([x, y]) => ({ x, y }));
+const SCENE_PLANTS = [[57, 330], [344, 305], [365, 534], [155, 240], [57, 512], [315, 588], [98, 583], [270, 242]].map(([x, y]) => ({ x, y }));
 
 const todayFox = createGardener($("garden-fox"), {
   middle: 200,
@@ -3761,6 +3761,13 @@ function placeQuestCard(card, bud) {
   const fits = Math.max(above, below) >= height;
   if (below > above) card.style[fits ? "top" : "bottom"] = `${fits ? map.height - below + gap : gap}px`;
   else card.style[fits ? "bottom" : "top"] = `${fits ? map.height - above + gap : gap}px`;
+}
+
+/* Today ends exactly at the bottom bar, so that the bar never covers the fox. */
+function measureBars() {
+  const bar = document.querySelector(".tabbar").getBoundingClientRect();
+  if (!bar.height) return; // the login screen is open
+  $("daily-plant").style.setProperty("--between-bars", `${bar.top - $("topbar").offsetHeight}px`);
 }
 
 /* A screen that is wider than the scene shows all of it, with more sea at the
@@ -4838,6 +4845,9 @@ async function init() {
     fitGarden();
     selectQuest(selectedQuestId);
   }).observe($("daily-plant"));
+  const bars = new ResizeObserver(measureBars);
+  for (const bar of [$("topbar"), document.querySelector(".tabbar")]) bars.observe(bar);
+  window.addEventListener("resize", measureBars);
   $("quests-list").addEventListener("click", (ev) => {
     const goto = ev.target.closest(".quest-goto");
     if (goto) {

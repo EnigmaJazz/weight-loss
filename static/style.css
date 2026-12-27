@@ -24,7 +24,6 @@
   --accent-dark: #266442;
   --edge: color-mix(in srgb, var(--accent) 70%, black); /* lower edge of raised buttons */
   --border: #e2e8f0;
-  --bars: 116px; /* height of the top bar and the bottom bar together */
   --danger: #c0392b;
   /* game-appearance tokens (design §Token Architecture) */
   --radius-sm: 8px;
@@ -665,7 +664,8 @@ main {
   left: 50%;
   transform: translateX(-50%);
   width: 100vw;
-  height: calc(100dvh - var(--bars) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  /* app.js measures the space, because large text makes the bars higher. */
+  height: var(--between-bars, calc(100dvh - 116px));
   min-height: 240px;
   margin: -1.5rem 0 0;
   overflow: hidden;
