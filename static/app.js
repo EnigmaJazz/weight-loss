@@ -225,6 +225,8 @@ function setSignedInFrame(signedIn) {
 function showAuthScreen() {
   recipeAccount += 1;
   showRecipeJob(null);
+  if (openedShare) $("log-flow").close(); // the meal is for the user who signed out
+  resetMealShare();
   $("password-form").reset();
   authScreen.hidden = false;
   onboardingScreen.hidden = true;
@@ -1274,6 +1276,12 @@ function editMealRow(li, entry) {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   const recent = [todayLocal(), todayLocal(yesterday)].includes(entry.date);
+  const portions = document.createElement("input");
+  portions.type = "number";
+  portions.min = "0.1";
+  portions.max = "20";
+  portions.step = "any";
+  portions.value = "1";
   const sends = (recent ? mealFriends(friendsData.friends) : []).map((friend) => {
     const send = textEl("button", `Send to ${friend.username}`, "secondary");
     send.type = "button";
@@ -1282,12 +1290,18 @@ function editMealRow(li, entry) {
         toast("Save your changes first");
         return;
       }
+      if (!portions.reportValidity()) return;
       send.disabled = true;
-      send.disabled = await sendMeal(entry.id, friend.id);
+      send.disabled = await sendMeal(entry.id, friend.id, Number(portions.value) || 1);
     });
     return send;
   });
-  form.append(date, time, calories, description, save, cancel, keep, ...sends);
+  form.append(date, time, calories, description, save, cancel, keep);
+  if (sends.length) {
+    const label = textEl("label", "Portions you ate, for a friend");
+    label.append(portions);
+    form.append(label, ...sends);
+  }
   li.append(form);
 }
 
@@ -4523,7 +4537,7 @@ function fillSharedCalories() {
 function dropSharedMeal(id) {
   answeredShares.add(id);
   showSharedMeals(sharedMeals);
-  void fetchJson(`/api/meal-shares/${id}`, { method: "DELETE" }).catch(() => {});
+  void fetchJson(`/api/meal-shares/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});
 }
 
 function resetMealShare() {
@@ -4585,6 +4599,7 @@ async function changeFriend(url, body, method, done) {
     renderFriends(await (body ? postJson(url, body, method) : fetchJson(url, { method })));
     showFriendError("");
     if (done) toast(done);
+    void loadSharedMeals(); // a pause or a removal takes meals away
     return true;
   } catch (err) {
     renderFriends(friendsData);

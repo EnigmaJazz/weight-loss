@@ -119,6 +119,20 @@ async def test_a_pause_or_the_end_deletes_the_meals_that_wait(app, pair, act, se
 
 
 @pytest.mark.asyncio
+async def test_a_second_send_does_not_show_that_the_friend_paused(app, pair):
+    alice, bob = pair
+    await befriend(alice, bob)
+    meal = await log_meal(alice)
+    await send(app, alice, meal)
+    url = f"/api/friends/{user_id(app, 'alice')}"
+    await bob.put(url, json={"paused": True})
+    again = await send(app, alice, meal)
+    assert (again.status_code, again.json()["detail"]) == (409, "you sent this meal already")
+    await bob.put(url, json={"paused": False})
+    assert await waiting(bob) == []
+
+
+@pytest.mark.asyncio
 async def test_a_paused_friend_gets_nothing_and_the_sender_does_not_learn_it(app, pair, pushes):
     alice, bob = pair
     await befriend(alice, bob)
@@ -157,7 +171,11 @@ async def test_a_meal_without_an_answer_expires(app, pair):
 async def test_the_number_of_meals_a_day_has_a_limit(app, pair):
     alice, bob = pair
     await befriend(alice, bob)
-    answers = [(await send(app, alice, await log_meal(alice))).status_code for _ in range(MEAL_SHARES_PER_DAY + 1)]
+    answers = []
+    for _ in range(MEAL_SHARES_PER_DAY + 1):
+        meal = await log_meal(alice)
+        answers.append((await send(app, alice, meal)).status_code)
+        await alice.delete(f"/api/meals/{meal}")  # a deleted entry still counts
     assert answers == [201] * MEAL_SHARES_PER_DAY + [409]
 
 

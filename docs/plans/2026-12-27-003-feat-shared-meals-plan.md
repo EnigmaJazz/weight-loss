@@ -19,8 +19,8 @@ Threat model: in scope are a user who gets a meal that was not sent to them, a s
 - S3 The friend gets the name (60 characters at most), the calories of one portion, the date and the time. It is a copy, so a later change of the entry does not reach the friend. If the sender deletes the entry, a copy that waits goes too.
 - S4 Nothing enters the diary of the friend before they save it. They can change the portions and all other fields first.
 - S5 The sender never learns if the friend added or refused the meal, or that the friend paused.
-- S6 The notification says only "<name> shared a meal". The notification choice for cheers turns it off too.
-- S7 A copy without an answer goes after 2 days. A pause or the end of the friendship deletes the copies between the two immediately.
+- S6 The notification says "<name> shared a meal. Open the app to see it.", and never names the meal or its calories. The notification choice for cheers turns it off too.
+- S7 A copy without an answer stays on the day of the send and the 2 days after it. A pause or the end of the friendship takes away the copies between the two immediately.
 - S8 The same meal goes to a friend one time, and at most 6 meals a day go to one friend.
 
 ## Decisions

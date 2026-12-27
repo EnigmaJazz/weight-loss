@@ -333,13 +333,15 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
     );
     """,
     # A copy of one meal from ``user_id`` for ``friend_id``. An answered row stays
-    # until it expires, so that the same meal cannot come again.
+    # until it expires, so that the same meal cannot come again. If the sender
+    # deletes the entry, ``meal_id`` is NULL: the copy is gone, but it still counts
+    # for the daily limit.
     """
     CREATE TABLE IF NOT EXISTS meal_shares (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        meal_id INTEGER NOT NULL REFERENCES meal_entries(id) ON DELETE CASCADE,
+        meal_id INTEGER REFERENCES meal_entries(id) ON DELETE SET NULL,
         name TEXT NOT NULL,
         calories REAL NOT NULL,
         date TEXT NOT NULL,
@@ -1640,11 +1642,17 @@ class Database:
         cheer_push: Optional[bool] = None,
     ) -> bool:
         """Change the user's own choices about a friend; None keeps a choice.
-        A pause deletes the shared meals between the two.
+        A pause takes away the shared meals between the two. Their rows stay as
+        answered, because a second send must not show the sender that they went.
         Returns whether the two are friends."""
         with self._tx() as conn:
             if paused:
-                _delete_between(conn, "meal_shares", user_id, friend_id)
+                conn.execute(
+                    "UPDATE meal_shares SET answered = 1"
+                    " WHERE (user_id = ? AND friend_id = ?)"
+                    " OR (user_id = ? AND friend_id = ?)",
+                    (user_id, friend_id, friend_id, user_id),
+                )
             cursor = conn.execute(
                 "UPDATE friends SET share_activity = COALESCE(?, share_activity),"
                 " paused = COALESCE(?, paused), cheer_push = COALESCE(?, cheer_push)"
@@ -1760,7 +1768,8 @@ class Database:
             rows = conn.execute(
                 "SELECT s.id, users.username, s.name, s.calories, s.date, s.time"
                 " FROM meal_shares s JOIN users ON users.id = s.user_id"
-                " WHERE s.friend_id = ? AND s.answered = 0 ORDER BY s.id",
+                " WHERE s.friend_id = ? AND s.answered = 0 AND s.meal_id IS NOT NULL"
+                " ORDER BY s.id",
                 (user_id,),
             ).fetchall()
         return [SharedMeal(**dict(row)) for row in rows]
