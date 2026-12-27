@@ -15,3 +15,4 @@ Tests: `pytest`, `node --test tests/frontend/*.test.mjs`, `tests/smoke-ui.sh`. S
 - L2 (27/12/2026) The Lookout, the Kitchen garden, the Cabin, the Pond and the Harbour were looked at in every level, in light and dark.
 - L3 (27/12/2026) The fox uses the walk of `gardener.js`. If the island and the valley are both on the screen, it works in one of them by turns. With reduced motion it stands at the last place.
 - L4 (27/12/2026) 1,325 server tests passed. The page was looked at on 360 px and 880 px, and in dark.
+- L5 (27/12/2026) The first full browser test failed one new check, because the check read an earlier message. After the correction of the check, the full browser test passed (201 checks).
