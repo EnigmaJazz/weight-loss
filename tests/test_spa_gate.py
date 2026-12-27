@@ -2207,7 +2207,9 @@ async def test_page_ships_the_health_import_cards(client):
     for redraw in ("applyTheme", "applyAccent", "openView"):
         assert "drawHealthCharts(" in _js_fn_body(body, redraw)
     # The key must not stay on the page for the next person who logs in.
-    assert '$("import-header").value = ""' in _js_fn_body(body, "logout")
+    assert '$("import-header").value = ""' in _js_fn_body(body, "leaveAccount")
+    for leave in ("logout", "deleteAccount"):
+        assert "leaveAccount()" in _js_fn_body(body, leave)
     assert "innerHTML" not in _js_fn_body(body, "renderImportKey")
 
 

@@ -2136,3 +2136,30 @@ a:focus-visible,
     transition: none !important;
   }
 }
+
+/* ---- friends (R10) ------------------------------------------------------ */
+#friends-list { display: grid; gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
+.friend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 1rem; align-items: center; }
+.friend + .friend { padding-top: 1.25rem; border-top: 2px solid var(--border); }
+.friend h3 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.friend p { margin: 0.15rem 0 0; overflow-wrap: anywhere; }
+.friend > :is(div, button):not(.shared-plant + div) { grid-column: 1 / -1; }
+.friend .friend-plant { color: var(--muted); }
+.friend .friend-cheer { font-weight: 700; }
+.friend > button { margin: 0; }
+.friend-cheers:not([hidden]) { display: grid; gap: 0.6rem; }
+.friend-cheers button { margin: 0; }
+.shared-plant { width: 72px; height: 96px; }
+.shared-stem { fill: none; stroke: var(--island-foliage-shade); stroke-width: 3; stroke-linecap: round; }
+.friend-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+#friend-code { display: block; margin: 0.75rem 0 0; font-size: 2rem; font-weight: 700; letter-spacing: 0.08em; user-select: all; }
+#friend-form { margin-top: 1.25rem; }
+#friend-code-in { text-transform: uppercase; }
+#friend-confirm { margin-top: 1.25rem; }
+#friend-confirm-text:focus { outline: none; }
+.friend-choice .radio-option { display: flex; flex-wrap: nowrap; min-height: 44px; margin: 0; }
+.friend-choice .radio-option input { flex: none; }
+.friend-choice legend { color: var(--text); font-size: 1.1rem; font-weight: 700; }
+.friend-choice + .friend-choice { margin-top: 1.25rem; padding-top: 0.75rem; border-top: 2px solid var(--border); }
+button.danger { background: var(--danger); box-shadow: 0 4px 0 color-mix(in srgb, var(--danger) 70%, black); }
+button.danger:hover { background: color-mix(in srgb, var(--danger) 85%, black); }

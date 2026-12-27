@@ -17,12 +17,15 @@ Tests: `pytest`, `node --test tests/frontend/*.test.mjs`, `tests/smoke-ui.sh`. D
 
 ## Tasks
 
-- [ ] T1 Server for friends, cheers and the shared plant: S1-S6, S9. Inline.
-- [ ] T2 Delete my account: S7. Inline.
-- [ ] T3 Screens: S1-S8. Inline.
+- [x] T1 Server for friends, cheers and the shared plant: S1-S6, S9. Inline.
+- [x] T2 Delete my account: S7. Inline.
+- [x] T3 Screens: S1-S8. Inline.
 - [ ] T4 Independent review and one recheck.
 
 ## Log
 
 - L1 (27/12/2026, owner) "Yes to all however we should build shared plant now"
 - Risk: items 1 (delete stored data) and 2 (permissions).
+- L2 (27/12/2026) "Active days" of a friend are the days with exercise, not the days with any log. A count of all log days could show mood or food use.
+- L3 (27/12/2026) The friend card does not show a zero, and a paused friend shows as a name only.
+- L4 (27/12/2026) Account deletion reads the tables from the schema, so a new table with a `user_id` is included. Backup copies stay for up to 14 days, and the page says so.

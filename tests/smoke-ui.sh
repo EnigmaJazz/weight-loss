@@ -1651,6 +1651,62 @@ playwright-cli press Escape >/dev/null 2>&1
 playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 [ "$TELL_OFF" = "I cannot read sentences at the moment.|a banana|false|false|true" ] && step_ok "without the model the fox says so and offers the normal buttons" || step_fail "without the model the fox says so and offers the normal buttons (got '$TELL_OFF')"
 
+# ---- 6.9 friends (R10): the other person is a second account over the API ----
+
+echo "-- friends"
+FRIEND_JAR="$(mktemp)"
+FRIEND_NAME="pal$(date +%s)"
+friend_api() { # method, path, body
+  curl -s -b "$FRIEND_JAR" -c "$FRIEND_JAR" -X "$1" -H "Content-Type: application/json" -d "${3:-{\}}" "$BASE_URL$2"
+}
+friend_eval() { playwright-cli --raw eval "$1" 2>&1 | tr -d '"'; }
+friend_api POST /api/auth/register "{\"username\":\"$FRIEND_NAME\",\"password\":\"$TEST_PASSWORD\",\"email\":\"$FRIEND_NAME@example.com\",\"invite_code\":\"$TEST_INVITE\"}" >/dev/null
+FRIEND_CODE="$(friend_api POST /api/friends/code | sed -E 's/.*"code":"([A-Z0-9]+)".*/\1/')"
+playwright-cli click "[data-tab=world]" >/dev/null 2>&1; sleep 1
+ALONE="$(friend_eval "document.querySelector('#friends-card').hidden")"
+[ "$ALONE" = "true" ] && step_ok "the Island page has no friends card without a friend" || step_fail "the Island page has no friends card without a friend (got '$ALONE')"
+playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=friends]" >/dev/null 2>&1
+playwright-cli fill "#friend-code-in" "WRONGONE" >/dev/null 2>&1
+playwright-cli click "#friend-form button" >/dev/null 2>&1; sleep 1
+CONNECTED="$(friend_eval "document.querySelector('#friend-error').textContent")"
+playwright-cli fill "#friend-code-in" "${FRIEND_CODE,,}" >/dev/null 2>&1
+playwright-cli click "#friend-form button" >/dev/null 2>&1; sleep 1
+CONNECTED="$CONNECTED|$(friend_eval "document.querySelector('#friend-confirm-text').textContent.includes('$FRIEND_NAME') + '|' + document.querySelector('#friend-choices-card').hidden")"
+playwright-cli click "#friend-connect" >/dev/null 2>&1; sleep 1
+CONNECTED="$CONNECTED|$(friend_eval "document.querySelector('#friend-choices legend').textContent === '$FRIEND_NAME'")"
+[ "$CONNECTED" = "this code does not work, ask for a new one|true|true|true" ] && step_ok "a friend code shows the name first, then connects" || step_fail "a friend code shows the name first, then connects (got '$CONNECTED')"
+
+playwright-cli click "#friend-choices [data-choice=share_activity]" >/dev/null 2>&1; sleep 1
+SHARED="$(friend_eval "document.querySelector('#friend-choices [data-choice=share_activity]').checked + '|' + document.activeElement.dataset.choice")|$(friend_api GET /api/friends | grep -c '"activity":{')"
+playwright-cli click "#friend-choices [data-choice=paused]" >/dev/null 2>&1; sleep 1
+SHARED="$SHARED|$(friend_api GET /api/friends | grep -c '"progress":null,"plant":null')"
+playwright-cli click "#friend-choices [data-choice=paused]" >/dev/null 2>&1; sleep 1
+[ "$SHARED" = "true|share_activity|1|1" ] && step_ok "the choices of the user decide what the friend gets" || step_fail "the choices of the user decide what the friend gets (got '$SHARED')"
+
+playwright-cli click "#friend-code-make" >/dev/null 2>&1; sleep 1
+MADE="$(friend_eval "/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(document.querySelector('#friend-code').textContent)")"
+playwright-cli click "#friend-code-stop" >/dev/null 2>&1; sleep 1
+MADE="$MADE|$(friend_eval "document.querySelector('#friend-code-new').hidden + '|' + document.querySelector('#friend-code').textContent")"
+[ "$MADE" = "true|true|" ] && step_ok "Me makes a friend code and stops it" || step_fail "Me makes a friend code and stops it (got '$MADE')"
+
+SMOKE_ID="$(friend_api GET /api/friends | sed -E 's/.*"friends":\[\{"id":([0-9]+).*/\1/')"
+friend_api POST "/api/friends/$SMOKE_ID/cheer" '{"key":"proud"}' >/dev/null
+playwright-cli click "[data-tab=world]" >/dev/null 2>&1; sleep 1
+CHEERED="$(friend_eval "document.querySelector('.friend-cheer').textContent.endsWith('I am proud of you!') + '|' + !!document.querySelector('.shared-plant .shared-stem') + '|' + document.querySelector('.friend-cheers').hidden")"
+playwright-cli click "[id^=cheer-open]" >/dev/null 2>&1
+playwright-cli click "[data-cheer=great]" >/dev/null 2>&1; sleep 1
+CHEERED="$CHEERED|$(friend_eval "document.querySelectorAll('[data-cheer]').length + '|' + document.querySelector('#friends-list .hint').textContent")|$(friend_api GET /api/friends | grep -c '"cheer":"Great work today!"')"
+[ "$CHEERED" = "true|true|true|0|You sent a cheer today.|1" ] && step_ok "cheers go both ways, and the shared plant grows" || step_fail "cheers go both ways, and the shared plant grows (got '$CHEERED')"
+
+playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=friends]" >/dev/null 2>&1; sleep 1
+friend_eval "window.confirm = () => true" >/dev/null
+playwright-cli click "#friend-choices button" >/dev/null 2>&1; sleep 1
+REMOVED="$(friend_eval "document.querySelector('#friend-choices-card').hidden + '|' + document.querySelector('#friends-card').hidden")|$(friend_api GET /api/friends | grep -c '"friends":\[\]')"
+rm -f "$FRIEND_JAR"
+[ "$REMOVED" = "true|true|1" ] && step_ok "remove ends the friendship for both" || step_fail "remove ends the friendship for both (got '$REMOVED')"
+
 # ---- 7. logout returns to the gate -----------------------------------------
 
 echo "-- logout"
@@ -1675,6 +1731,28 @@ assert_find "auth screen shows login again" "Log in"
 playwright-cli click "#theme-toggle" >/dev/null 2>&1
 LOGIN_FRAME="$(playwright-cli --raw eval "String(document.querySelector('#theme-toggle').offsetParent !== null) + '|' + document.querySelector('#topbar').hidden" 2>&1 | tr -d '"')"
 [ "$LOGIN_FRAME" = "true|true" ] && step_ok "login screen shows the theme toggle and no progress bar" || step_fail "login screen shows the theme toggle and no progress bar (got '$LOGIN_FRAME')"
+
+# ---- 8. delete the account -------------------------------------------------
+
+echo "-- delete account"
+login_again() {
+  playwright-cli fill "#auth-username" "$TEST_USER" >/dev/null 2>&1
+  playwright-cli fill "#auth-password" "${TEST_PASSWORD}4" >/dev/null 2>&1
+  playwright-cli click "#auth-form button[type=submit]" >/dev/null 2>&1; sleep 2
+}
+login_again
+playwright-cli click "[data-tab=me]" >/dev/null 2>&1
+playwright-cli click "[data-view=account]" >/dev/null 2>&1
+playwright-cli --raw eval "window.confirm = () => true" >/dev/null 2>&1
+DELETED=""
+for password in wrong-one "${TEST_PASSWORD}4"; do
+  playwright-cli fill "#delete-password" "$password" >/dev/null 2>&1
+  playwright-cli click "#delete-form button" >/dev/null 2>&1; sleep 1
+  DELETED="$DELETED$(playwright-cli --raw eval "document.querySelector('.toast').textContent + '|' + document.querySelector('#auth-screen').hidden" 2>&1 | tr -d '"')|"
+done
+login_again
+DELETED="$DELETED$(playwright-cli --raw eval "document.querySelector('#auth-screen').hidden" 2>&1 | tr -d '"')"
+[ "$DELETED" = "Account not deleted: the password is wrong|true|Your account is deleted|false|false" ] && step_ok "Account deletes the account after a check of the password" || step_fail "Account deletes the account after a check of the password (got '$DELETED')"
 
 echo ""
 echo "== Result: $PASS passed, $FAIL failed"

@@ -682,7 +682,51 @@
     return lostKg > 0 ? `${kg} kg lost` : `${kg} kg above the start`;
   }
 
-  const api = { samplesToPcm, joinSpeech, fitWithin, recipeCalories, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  /* ---- Friends (R10) -------------------------------------------------------- */
+  const amount = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+  /** The lines about a friend. Only good news: a zero is not shown, so a slow
+   * day of a friend never stands out. */
+  function friendLines(progress) {
+    if (!progress) return ["Nothing to show at the moment."];
+    const { level, title, quests_done: quests, plants, activity } = progress;
+    const lines = [`Level ${level}, ${title}`];
+    if (quests) lines.push(`${amount(quests, "quest")} finished today`);
+    if (plants) lines.push(`${amount(plants, "plant")} from Great Days`);
+    if (activity?.active_days) lines.push(`Exercise this week: ${amount(activity.active_days, "day")}, ${amount(activity.minutes, "minute")}`);
+    return lines;
+  }
+
+  const SHARED_PLANT_TEXT = [
+    "The next quest that one of you finishes starts your plant.",
+    "Your plant is a sprout.",
+    "Your plant has new leaves.",
+    "Your plant has buds.",
+    "Your plant is in bloom!",
+  ];
+
+  function sharedPlantText({ stage, grown }) {
+    const text = SHARED_PLANT_TEXT[stage];
+    return grown ? `${text} You grew ${amount(grown, "plant")} together.` : text;
+  }
+
+  /** The drawing of the shared plant, for the inside of a 60 x 80 viewBox. */
+  function sharedPlantArt(stage) {
+    const leaf = (x, y, side) => `<path class="garden-leaf" d="M${x} ${y}q${side * 4} -11 ${side * 16} -9q-3 11 ${side * -16} 9Z"/>`;
+    const top = [68, 52, 34, 24, 24][stage];
+    const buds = [[30, top], [16, top + 14], [44, top + 14]];
+    const petals = [[0, -6], [5.7, -1.9], [3.5, 4.9], [-3.5, 4.9], [-5.7, -1.9]];
+    return [
+      '<path class="garden-trunk" d="M12 78q4-14 18-14t18 14Z"/>',
+      stage > 0 ? `<path class="shared-stem" d="M30 66V${top}"/>` + leaf(30, 62, 1) + leaf(30, 62, -1) : "",
+      stage > 1 ? leaf(30, 50, 1) + leaf(30, 50, -1) : "",
+      stage > 2 ? `<path class="shared-stem" d="M30 52Q18 50 16 ${top + 14}M30 52Q42 50 44 ${top + 14}"/>` : "",
+      stage === 3 ? buds.map(([x, y]) => `<ellipse class="garden-petal" cx="${x}" cy="${y}" rx="4" ry="6"/>`).join("") : "",
+      stage === 4 ? buds.map(([x, y]) => `${petals.map(([dx, dy]) => `<circle class="garden-petal" cx="${x + dx}" cy="${y + dy}" r="4.6"/>`).join("")}<circle class="garden-heart" cx="${x}" cy="${y}" r="3.6"/>`).join("") : "",
+    ].join("");
+  }
+
+  const api = { friendLines, sharedPlantText, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, recipeCalories, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

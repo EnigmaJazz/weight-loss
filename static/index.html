@@ -911,6 +911,12 @@
             <p class="hint" id="garden-note"></p>
             <div id="garden-day" role="status"></div>
           </section>
+
+          <section class="card" id="friends-card" aria-labelledby="friends-heading" hidden>
+            <h2 id="friends-heading">Friends</h2>
+            <ul id="friends-list"></ul>
+            <p class="hint error" id="friends-error" role="alert" hidden></p>
+          </section>
         </div>
 
         <div class="tab-panel" id="tab-me" hidden>
@@ -920,9 +926,10 @@
               <button type="button" class="menu-row" data-view="goal"><span>Goal and body</span><small>Target weight and height</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
               <button type="button" class="menu-row" data-view="lifestyle"><span>Goals and lifestyle</span><small>What you want to improve</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
               <button type="button" class="menu-row" data-view="look"><span>Look and units</span><small>Theme, colour and weight display</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              <button type="button" class="menu-row" data-view="friends"><span>Friends</span><small>Connect, and choose what you share</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
               <button type="button" class="menu-row" data-view="reminders"><span>Reminders</span><small>Times and notifications</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
               <button type="button" class="menu-row" data-view="import"><span>Phone health data</span><small>Steps, sleep and workouts</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-              <button type="button" class="menu-row" data-view="account"><span>Account</span><small>Email and log out</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              <button type="button" class="menu-row" data-view="account"><span>Account</span><small>Email, password and log out</small><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
             </div>
           </div>
           <div class="view-head" hidden>
@@ -1040,6 +1047,39 @@
             </form>
           </section>
           </div>
+          <div class="view" id="view-friends" data-title="Friends" hidden>
+          <section class="card">
+            <h2>Add a friend</h2>
+            <p>A friend sees your level, the number of quests that you finished today, and your number of Great Day plants. You also grow a plant together.</p>
+            <p>A friend never sees your weight, food, mood, sleep, habits, notes or rest days.</p>
+            <button type="button" id="friend-code-make">Make a friend code</button>
+            <div id="friend-code-new" hidden>
+              <output id="friend-code"></output>
+              <p class="hint">Give this code to one person. It works once, and it stops after 24 hours.</p>
+              <div class="friend-buttons">
+                <button type="button" id="friend-code-copy" class="secondary">Copy code</button>
+                <button type="button" id="friend-code-stop" class="secondary">Stop code</button>
+              </div>
+            </div>
+            <form id="friend-form" autocomplete="off">
+              <label for="friend-code-in">Code from a friend</label>
+              <input type="text" id="friend-code-in" maxlength="12" autocapitalize="characters" autocorrect="off" spellcheck="false" required>
+              <button type="submit">Check code</button>
+            </form>
+            <div id="friend-confirm" role="group" aria-labelledby="friend-confirm-text" hidden>
+              <p id="friend-confirm-text" tabindex="-1"></p>
+              <div class="friend-buttons">
+                <button type="button" id="friend-connect">Connect</button>
+                <button type="button" id="friend-cancel" class="secondary">Not now</button>
+              </div>
+            </div>
+            <p class="hint error" id="friend-error" role="alert" hidden></p>
+          </section>
+          <section class="card" id="friend-choices-card" hidden>
+            <h2>What I share</h2>
+            <div id="friend-choices"></div>
+          </section>
+          </div>
           <div class="view" id="view-reminders" data-title="Reminders" hidden>
           <section class="card">
             <h2>Reminders</h2>
@@ -1112,6 +1152,15 @@
               <button type="submit">Change password</button>
             </form>
             <button id="logout-btn" type="button" class="secondary">Log out</button>
+          </section>
+          <section class="card">
+            <h2>Delete my account</h2>
+            <p>This deletes your account and all your data on this app. You cannot undo it. The daily backup copies on the server keep your data for up to 14 more days.</p>
+            <form id="delete-form">
+              <label for="delete-password">Password</label>
+              <input type="password" id="delete-password" autocomplete="current-password" required>
+              <button type="submit" class="danger">Delete my account</button>
+            </form>
           </section>
           </div>
         </div>
