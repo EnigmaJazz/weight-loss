@@ -32,3 +32,4 @@ Backlog:
 - [ ] **Ongoing asset improvement (R2A+) — CONTINUOUS** — the reference-style fox + icon regen was a significant improvement; keep iterating on the icon/illustration assets: refine the PWA icons, plant artwork polish, fox pose variants, favicon/metadata treatment, and any asset the reference set can inform. Low-frequency maintenance item; pick up whenever asset polish is wanted (does NOT gate R2A delivery).
 - [x] Coach (R6) — PRs #112, #113, #115, #116.
 - [ ] World expansion (R7) — progression maps per strategy.
+- [ ] A currency and a shop with cosmetic items, to keep the app interesting over time (owner, 2026-12-27). Later, after the valley is in use.

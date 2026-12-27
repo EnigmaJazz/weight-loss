@@ -536,6 +536,17 @@
     return rows.slice(0, limit).map(({ kind, entry, label, note }) => ({ kind, date: entry.date, label, note }));
   }
 
+  /* ---- the valley ----------------------------------------------------------- */
+  /** What builds one place of the valley, and how far the next level is. */
+  function valleyText(place) {
+    if (!place) return "Each quest you finish builds one of these places. Tap a place to see more.";
+    const areas = place.domains.join(", ").replace(/, ([^,]*)$/, " and $1");
+    const start = `${place.name}${place.level ? `, level ${place.level}` : ""}. It grows from ${areas} quests.`;
+    if (place.next_at === null) return `${start} It is complete, and you built it with ${place.done} quests.`;
+    const left = place.next_at - place.done;
+    return `${start} ${left} more ${left === 1 ? "quest" : "quests"} until ${place.level ? `level ${place.level + 1}` : "you can see it"}.`;
+  }
+
   /* ---- Today's plant ------------------------------------------------------- */
   /** Today's plant: each quest is one bud, in no order. Returns whether every
    * bud is open (a skipped quest blocks it, as in momentum.py), the fox's line
@@ -797,7 +808,7 @@
     ].join("");
   }
 
-  const api = { friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { valleyText, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

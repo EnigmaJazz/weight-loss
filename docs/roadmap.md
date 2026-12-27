@@ -17,7 +17,7 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R5 | Natural-language logging with the local model | Shipped. Off until `WEIGHT_LOSS_AI_URL` is set. Dictation is off until `WEIGHT_LOSS_DICTATION_PROGRAM` is set |
 | R6 | Adaptive coach | Shipped (PRs #112, #113, #115, #116). Plan: `docs/plans/2026-12-26-002-feat-r6-coach-plan.md` |
 | R10 | Friends | Shipped (PRs #119, #122): codes, sharing choices, cheers, shared plant, delete my account, a shared meal. Plans: `docs/plans/2026-12-27-001-feat-r10-friends-plan.md`, `docs/plans/2026-12-27-003-feat-shared-meals-plan.md` |
-| R7 | World expansion | Plan waits for the owner: `docs/plans/2026-12-27-005-feat-r7-island-places-plan.md` |
+| R7 | World expansion | In progress: `docs/plans/2026-12-27-005-feat-r7-island-places-plan.md` |
 | R8, R9, R11 | Analytics, nutrition expansion, maintenance | Not started |
 
 ## Now — close R2A

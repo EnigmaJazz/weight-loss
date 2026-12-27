@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, valleyText, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -242,6 +242,7 @@ function forgetProgress() {
   celebrationQueue = [];
   freshBuds.clear();
   gardenDay = null;
+  valleyPlace = null;
   $("delete-form").reset();
   $("friend-form").reset();
   showFriendCode("");
@@ -1975,7 +1976,7 @@ async function loadQuestsAndXp() {
  * (spec 'Journey Data Loading'). Weekly joins the same allSettled batch so it
  * refreshes after every relevant UI reload (r2-completion S3). */
 async function loadJourneyCards(questsPayload, xpPayload) {
-  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes, gardenRes, summaryRes] = await Promise.allSettled([
+  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes, gardenRes, summaryRes, valleyRes] = await Promise.allSettled([
     fetchJson("/api/momentum"),
     fetchJson("/api/achievements"),
     fetchJson("/api/weekly"),
@@ -1985,6 +1986,7 @@ async function loadJourneyCards(questsPayload, xpPayload) {
     fetchJson("/api/records"),
     fetchJson("/api/garden"),
     fetchJson("/api/weekly-summary"),
+    fetchJson("/api/valley"),
   ]);
   renderWeekSummary(summaryRes.value?.summary);
   renderJourneyXp(xpPayload);
@@ -2005,6 +2007,7 @@ async function loadJourneyCards(questsPayload, xpPayload) {
   renderCheckinHistory(moodRes, habitRes);
   renderRecords(recordsRes);
   renderGarden(gardenRes);
+  renderValley(valleyRes);
   journeyData = {
     xp: xpPayload,
     records: recordsRes.value,
@@ -4409,6 +4412,37 @@ function onIslandTap(plant) {
   if (gardenDay) $("garden-day").scrollIntoView({ block: "nearest" }); // a short screen ends above the list
 }
 
+/* ---- the valley (R7) ---------------------------------------------------- */
+
+let valleyPlaces = [];
+let valleyPlace = null; // the key of the place whose text is shown
+
+function renderValley(result) {
+  const failed = result.status !== "fulfilled";
+  valleyPlaces = failed ? [] : result.value.places; // the old ones can be from another account
+  for (const el of document.querySelectorAll(".valley-place")) {
+    const place = valleyPlaces.find(({ key }) => key === el.dataset.place);
+    el.dataset.level = String(place?.level ?? 0);
+    if (place) el.setAttribute("aria-label", `${place.name}, level ${place.level}`);
+  }
+  showValleyPlace(valleyPlace);
+  if (failed) $("valley-note").textContent = "Could not load your valley.";
+}
+
+/* Say what builds one place; null shows the general text. */
+function showValleyPlace(key) {
+  const place = valleyPlaces.find((p) => p.key === key);
+  valleyPlace = place?.key ?? null;
+  for (const el of document.querySelectorAll(".valley-place")) el.setAttribute("aria-pressed", String(el.dataset.place === valleyPlace));
+  $("valley-note").textContent = valleyText(place);
+}
+
+function onValleyTap(el) {
+  if (!el) return;
+  showValleyPlace(el.dataset.place === valleyPlace ? null : el.dataset.place);
+  if (valleyPlace) $("valley-note").scrollIntoView({ block: "nearest" }); // a short screen ends above the text
+}
+
 /* ---- friends (R10) ------------------------------------------------------ */
 
 /* The server decides what a friend shows; this only draws it. Names go in as
@@ -5385,6 +5419,12 @@ async function init() {
     if (ev.key !== "Enter" && ev.key !== " ") return;
     ev.preventDefault();
     onIslandTap(ev.target.closest(".garden-plant"));
+  });
+  $("valley").addEventListener("click", (ev) => onValleyTap(ev.target.closest(".valley-place")));
+  $("valley").addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    onValleyTap(ev.target.closest(".valley-place"));
   });
   $("daily-plant").addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && selectedQuestId !== null) closeQuest();

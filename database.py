@@ -2157,6 +2157,16 @@ class Database:
             ).fetchall()
         return [_quest_from_row(row) for row in rows]
 
+    def count_done_quests(self, user_id: int) -> dict[str, int]:
+        """The number of finished quests of one user in each domain."""
+        with self._tx() as conn:
+            rows = conn.execute(
+                "SELECT domain, COUNT(*) AS n FROM quests"
+                " WHERE user_id = ? AND status = 'done' GROUP BY domain",
+                (user_id,),
+            ).fetchall()
+        return {row["domain"]: int(row["n"]) for row in rows}
+
     def momentum_facts(
         self, user_id: int, start: str, end: str
     ) -> list[MomentumDayFacts]:

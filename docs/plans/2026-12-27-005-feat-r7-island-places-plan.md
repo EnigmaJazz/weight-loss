@@ -1,7 +1,7 @@
 ---
 date: 2026-12-27
 topic: r7-island-places
-status: waits for the owner (D1-D5)
+status: approved 2026-12-27 (D1-D5)
 ---
 
 # Island places (R7): plan
@@ -45,7 +45,7 @@ The picture of the island is full: 16 award plants, seven daily plants, the fox 
 
 - D1 Five places in a new scene below the island. Recommended: yes.
 - D2 Levels at 3, 10, 25 and 50 quests. Recommended: yes. At two quests a week in one area, level 4 takes about six months.
-- D3 No coins and no shop. Recommended: yes. They add rules and choices, and no health benefit.
+- D3 No coins and no shop for now. The owner wants a currency and a shop with cosmetic items as a later step. Recommended: yes. They add rules and choices, and no health benefit.
 - D4 Animal visitors, as the last slice. Recommended: yes, after slices 1 and 2 are in use.
 - D5 Friends do not see the valley. Recommended: yes, because it shows which areas a person does not work on.
 
