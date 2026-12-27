@@ -4320,7 +4320,7 @@ function friendChoices({ id, username, mine }) {
   for (const [key, text] of [
     ["share_activity", "Show my exercise days and minutes of this week"],
     ["cheer_push", "Send me a notification for a cheer"],
-    ["paused", "Pause: show only my name"],
+    ["paused", "Pause: hide my progress and our plant"],
   ]) {
     const label = document.createElement("label");
     label.className = "radio-option";
@@ -4412,13 +4412,18 @@ function askFriend(username) {
 
 async function checkFriendCode(ev) {
   ev.preventDefault();
-  friendCode = $("friend-code-in").value;
+  const button = ev.target.querySelector("button");
+  const code = $("friend-code-in").value;
+  button.disabled = true; // one check at a time, so the name always belongs to the code
   try {
-    const { username } = await postJson("/api/friends/check", { code: friendCode });
+    const { username } = await postJson("/api/friends/check", { code });
+    friendCode = code;
     showFriendError("");
     askFriend(username);
   } catch (err) {
     showFriendError(plainError(err));
+  } finally {
+    button.disabled = false;
   }
 }
 

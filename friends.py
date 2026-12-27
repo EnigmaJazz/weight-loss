@@ -39,18 +39,14 @@ PLANT_STAGES: tuple[int, ...] = (1, 7, 14, 20)
 
 def shared_plant(days: Iterable[date], since: date, today: date) -> SharedPlant:
     """The plant that two friends grow together. ``days`` holds the date of each
-    finished quest of both. Each week starts a new plant, and every plant that
-    came into bloom stays."""
+    finished quest of both. Quests from before the friendship do not count, because
+    they would show the friend a day that was not shared. Each week starts a new
+    plant, and every plant that came into bloom stays."""
     this_week = weekly.week_start(today)
-    first_week = weekly.week_start(since)
-    weeks = Counter(weekly.week_start(day) for day in days)
+    weeks = Counter(weekly.week_start(day) for day in days if since <= day <= today)
     return SharedPlant(
         stage=sum(weeks[this_week] >= least for least in PLANT_STAGES),
-        grown=sum(
-            count >= PLANT_STAGES[-1]
-            for week, count in weeks.items()
-            if first_week <= week <= this_week
-        ),
+        grown=sum(count >= PLANT_STAGES[-1] for count in weeks.values()),
     )
 
 
@@ -88,8 +84,8 @@ def view(
     friend_xp: int,
     today: date,
 ) -> FriendView:
-    """One friend for the friend list. A friend who paused shows as a name only,
-    and nothing says why."""
+    """One friend for the friend list. A friend who paused shows no progress and
+    no plant, and nothing says why. A cheer that they sent today stays."""
     seen: Optional[FriendProgress] = None
     plant: Optional[SharedPlant] = None
     if not link.friend_paused:

@@ -7,7 +7,7 @@ import pytest
 import friends
 import notifications as notifications_module
 from constants import FRIEND_CODE_LENGTH, FRIENDS_MAX
-from models import PushResult
+from models import PushResult, SharedPlant
 from tests.conftest import make_user, mark_done, register_user
 
 TODAY = date.today()
@@ -206,6 +206,13 @@ async def test_remove_ends_both_sides_and_deletes_the_cheers(app, pair):
     assert (await bob.get("/api/friends")).json()["friends"] == []
     for table in ("friends", "cheers"):
         assert app.state.db.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
+    url = f"/api/friends/{user_id(app, 'alice')}"
+    for resp in (
+        await bob.put(url, json={"paused": True}),
+        await bob.delete(url),
+        await bob.post(f"{url}/cheer", json={"key": "great"}),
+    ):
+        assert (resp.status_code, resp.json()) == (404, {"detail": "friend not found"})
 
 
 @pytest.mark.asyncio
@@ -311,10 +318,17 @@ def test_the_shared_plant_grows_with_the_quests_of_both(count, stage):
 
 def test_plants_in_bloom_stay_counted_and_a_new_week_starts_a_new_one():
     since = MONDAY - timedelta(days=12)  # the Wednesday of two weeks ago
-    first, second = MONDAY - timedelta(weeks=2), MONDAY - timedelta(weeks=1)
+    first, second = since, MONDAY - timedelta(weeks=1)
     days = [first] * 20 + [second] * 19 + [MONDAY] * 2
     plant = friends.shared_plant(days, since, TODAY)
     assert (plant.stage, plant.grown) == (1, 1)
+
+
+def test_quests_from_before_the_friendship_do_not_grow_the_plant():
+    tuesday = date(2026, 12, 22)
+    days = [tuesday - timedelta(days=1)] * 20
+    assert friends.shared_plant(days, tuesday, tuesday) == SharedPlant(stage=0, grown=0)
+    assert friends.shared_plant([*days, tuesday], tuesday, tuesday) == SharedPlant(stage=1, grown=0)
 
 
 @pytest.mark.asyncio
