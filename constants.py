@@ -356,6 +356,14 @@ RECIPE_MAX_TOKENS = 2500
 RECIPE_MAX_GRAMS = 20_000
 RECIPE_MAX_KCAL_PER_100G = 900  # pure fat
 RECIPE_MAX_SERVINGS = 100
+# The Python of an environment with rapidocr (recipe_ocr.py). It finds the text
+# lines in a recipe photo on this computer.
+RECIPE_OCR_PYTHON = os.environ.get("WEIGHT_LOSS_RECIPE_OCR_PYTHON", "").strip()
+RECIPE_OCR_TIMEOUT_S = 60.0  # a page takes about 12 s
+RECIPE_MAX_LINES = 400  # text lines on one page
+RECIPE_MAX_LISTED = 60  # ingredients that the two readings keep
+RECIPE_CROP_LINES = 14  # the model reads large text well and small text badly
+RECIPE_MAX_SPLIT_WORDS = 200  # the comparison becomes slow above this
 PLATE_MAX_FOODS = 12
 PLATE_MAX_TOKENS = 1000
 PLATE_MAX_GRAMS = 5000
