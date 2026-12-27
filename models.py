@@ -745,6 +745,19 @@ class FriendLink:
 
 
 @dataclass
+class SharedMeal:
+    """A meal that a friend sent and that waits for an answer. It is a copy of
+    the entry at the time of the send, with the calories of one portion."""
+
+    id: int
+    username: str
+    name: str
+    calories: float
+    date: str
+    time: Optional[str]
+
+
+@dataclass
 class FriendActivity:
     """The exercise of this week, for a friend who may see it."""
 

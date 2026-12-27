@@ -203,6 +203,9 @@ FRIEND_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 FRIEND_CODE_LENGTH = 8
 FRIEND_CODE_HOURS = 24
 FRIENDS_MAX = 10
+# A shared meal waits this many days for an answer. The daily limit stops a flood.
+MEAL_SHARE_DAYS = 2
+MEAL_SHARES_PER_DAY = 6
 
 # ---- achievements (r2-achievements) ----
 

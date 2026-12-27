@@ -56,6 +56,7 @@ from constants import (
     IMPORT_MAX_BODY_BYTES,
     INVITE_CODE,
     MEAL_DESCRIPTION_MAX,
+    MEAL_SHARES_PER_DAY,
     NL_MAX_KCAL,
     NL_MAX_TEXT,
     DICTATION_MAX_BYTES,
@@ -358,6 +359,16 @@ class FriendChoicesIn(BaseModel):
     share_activity: Optional[bool] = None
     paused: Optional[bool] = None
     cheer_push: Optional[bool] = None
+
+
+class MealShareIn(BaseModel):
+    """Body for POST /api/friends/{id}/meal. ``portions`` is the number that the
+    user ate, so that the friend gets the calories of one portion."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    meal_id: int = Field(ge=1, lt=2**63)
+    portions: float = Field(default=1, ge=0.1, le=20)
 
 
 class CheerIn(BaseModel):
@@ -2635,6 +2646,74 @@ async def cheer_friend(
             _push_cheer, db, request.app.state.vapid, friend_id, user.username, payload.key
         )
     return await _friends_view(db, user)
+
+
+_MEAL_SHARE_REFUSALS: dict[str, tuple[int, str]] = {
+    "paused": (409, "you paused sharing with this friend"),
+    "meal": (404, "meal not found"),
+    "old": (409, "you can send a meal of today or yesterday only"),
+    "already": (409, "you sent this meal already"),
+    "full": (409, f"you can send {MEAL_SHARES_PER_DAY} meals a day to one friend"),
+}
+
+
+async def _push_meal_share(
+    db: Database, vapid: Vapid, friend_id: int, sender: str
+) -> None:
+    """The notification never names the meal, because others can read a phone."""
+    subscriptions = await run_db(db.list_subscriptions, friend_id)
+    if subscriptions:
+        await notifications.send_to_user(
+            db, friend_id, subscriptions, f"{sender} shared a meal",
+            "Open the app to see it.", vapid, notif_type="meal_share",
+        )
+
+
+@router.post("/api/friends/{friend_id}/meal", status_code=201)
+async def share_meal(
+    friend_id: int,
+    payload: MealShareIn,
+    request: Request,
+    background: BackgroundTasks,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, bool]:
+    """Send a copy of one meal to a friend who ate it too. The answer does not
+    tell what the friend does with it."""
+    result = await run_db(
+        db.add_meal_share, user.id, friend_id, payload.meal_id, payload.portions, date.today()
+    )
+    if result == "unknown":
+        raise _friend_not_found()
+    if result in _MEAL_SHARE_REFUSALS:
+        status, detail = _MEAL_SHARE_REFUSALS[result]
+        raise HTTPException(status_code=status, detail=detail)
+    if result == "push":
+        background.add_task(
+            _push_meal_share, db, request.app.state.vapid, friend_id, user.username
+        )
+    return {"ok": True}
+
+
+@router.get("/api/meal-shares")
+async def get_meal_shares(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """The meals from friends that wait for an answer of this user."""
+    shares = await run_db(db.list_meal_shares, user.id, date.today())
+    return {"shares": [asdict(share) for share in shares]}
+
+
+@router.delete("/api/meal-shares/{share_id}")
+async def answer_meal_share(
+    share_id: int,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, bool]:
+    """Take a meal off the list, after "No thanks" or after the user logged it."""
+    if not await run_db(db.answer_meal_share, user.id, share_id):
+        raise HTTPException(status_code=404, detail="shared meal not found")
+    return {"ok": True}
 
 
 # ---- health import (R4) --------------------------------------------------

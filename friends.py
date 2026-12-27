@@ -3,7 +3,8 @@
 ``progress`` is the only place that turns a user's facts into data for a friend.
 It returns named fields, so a new fact never reaches a friend by accident. Quest
 titles, dates, quiet days and missed days stay private, because they can show
-weight, food, mood or illness.
+weight, food, mood or illness. The one exception is a meal that the user sends to
+one friend by hand (``Database.add_meal_share``); it is not part of the progress.
 """
 
 from collections import Counter

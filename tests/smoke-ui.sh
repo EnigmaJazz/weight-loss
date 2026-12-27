@@ -1732,6 +1732,35 @@ playwright-cli click "[data-cheer=great]" >/dev/null 2>&1; sleep 1
 CHEERED="$CHEERED|$(friend_eval "document.querySelectorAll('[data-cheer]').length + '|' + document.querySelector('#friends-list .hint').textContent")|$(friend_api GET /api/friends | grep -c '"cheer":"Great work today!"')"
 [ "$CHEERED" = "true|true|true|0|You sent a cheer today.|1" ] && step_ok "cheers go both ways, and the shared plant grows" || step_fail "cheers go both ways, and the shared plant grows (got '$CHEERED')"
 
+# A meal that two friends ate together: the friend sends one, and the user sends one back.
+PAL_MEAL="$(friend_api POST /api/meals "{\"date\":\"$TEST_DATE\",\"calories\":900,\"description\":\"Chilli <b>\"}" | sed -E 's/.*"id":([0-9]+).*/\1/')"
+friend_api POST "/api/friends/$SMOKE_ID/meal" "{\"meal_id\":$PAL_MEAL,\"portions\":1.5}" >/dev/null
+playwright-cli click "[data-tab=today]" >/dev/null 2>&1
+friend_eval "loadSharedMeals()" >/dev/null
+TOGETHER="$(friend_eval "document.querySelector('#shared-meal').checkVisibility() + '|' + document.querySelector('#shared-meal-text').textContent.replace('$FRIEND_NAME', 'pal')")"
+playwright-cli resize 390 800 >/dev/null 2>&1
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/shared-meal.png" >/dev/null 2>&1
+playwright-cli click "#shared-meal-add" >/dev/null 2>&1
+playwright-cli fill "#shared-eaten" "0.5" >/dev/null 2>&1
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/shared-meal-form.png" >/dev/null 2>&1
+TOGETHER="$TOGETHER|$(friend_eval "[document.querySelector('#meal-calories').value, document.querySelector('#meal-name').value, document.querySelector('#meal-together').hidden].join('|')")"
+playwright-cli click "#meal-form .log-save" >/dev/null 2>&1; sleep 2
+close_rewards
+TOGETHER="$TOGETHER|$(friend_eval "(async () => [document.querySelector('#shared-meal').hidden, (await fetchJson('/api/meal-shares')).shares.length, (await fetchJson('/api/meals')).entries.filter(m => m.description === 'Chilli <b>' && m.calories === 300).length].join('|'))()")"
+[ "$TOGETHER" = "true|pal shared a meal: Chilli <b>. One portion is about 600 kcal.|300|Chilli <b>|true|true|0|1" ] && step_ok "a meal from a friend is logged only after the user saves it" || step_fail "a meal from a friend is logged only after the user saves it (got '$TOGETHER')"
+open_log meal
+playwright-cli fill "#meal-name" "Soup" >/dev/null 2>&1
+playwright-cli click "#meal-share" >/dev/null 2>&1
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/meal-together.png" >/dev/null 2>&1
+SENT="$(friend_eval "document.querySelector('#meal-share-with').selectedOptions[0].textContent === '$FRIEND_NAME'")"
+playwright-cli click "#meal-form .log-save" >/dev/null 2>&1; sleep 2
+close_rewards
+SENT="$SENT|$(friend_api GET /api/meal-shares | grep -c '"name":"Soup","calories":500')"
+playwright-cli resize 1920 1080 >/dev/null 2>&1
+open_view journey meals
+SENT="$SENT|$(friend_eval "(async () => { const row = [...document.querySelectorAll('#meal-list li')].find(li => li.textContent.includes('Chilli <b>')); row.querySelector('.entry-edit-btn').click(); const send = [...row.querySelectorAll('button')].find(b => b.textContent === 'Send to $FRIEND_NAME'); send.click(); await wait(1000); return send.disabled; })()")|$(friend_api GET /api/meal-shares | grep -o '"id"' | wc -l)"
+[ "$SENT" = "true|1|true|2" ] && step_ok "the user sends a new meal and a logged meal to a friend" || step_fail "the user sends a new meal and a logged meal to a friend (got '$SENT')"
+
 playwright-cli click "[data-tab=me]" >/dev/null 2>&1
 playwright-cli click "[data-view=friends]" >/dev/null 2>&1; sleep 1
 friend_eval "window.confirm = () => true" >/dev/null

@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -246,6 +246,7 @@ function forgetProgress() {
   askFriend(null);
   showFriendError("");
   renderFriends({ friends: [], cheers: {} });
+  showSharedMeals([]);
   prevEarned = prevWorldStage = prevLevel = pendingLevelUp = null;
   prevQuestStatus = prevAchievementKeys = prevCollectibleKeys = null;
 }
@@ -768,6 +769,7 @@ async function loadData() {
   // the journey momentum fetch is separate and failure-scoped (S4b).
   void loadTell();
   void checkRecipe();
+  void loadSharedMeals();
   const r1 = await loadQuestsAndXp();
   await loadJourneyCards(r1.quests, r1.xp);
   await loadRestDays();
@@ -1268,7 +1270,24 @@ function editMealRow(li, entry) {
       toast(`Save failed: ${err.message}`);
     }
   });
-  form.append(date, time, calories, description, save, cancel, keep);
+  const changed = () => date.value !== entry.date || time.value !== (entry.time || "") || Number(calories.value) !== entry.calories || description.value !== (entry.description || "");
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const recent = [todayLocal(), todayLocal(yesterday)].includes(entry.date);
+  const sends = (recent ? mealFriends(friendsData.friends) : []).map((friend) => {
+    const send = textEl("button", `Send to ${friend.username}`, "secondary");
+    send.type = "button";
+    send.addEventListener("click", async () => {
+      if (changed()) {
+        toast("Save your changes first");
+        return;
+      }
+      send.disabled = true;
+      send.disabled = await sendMeal(entry.id, friend.id);
+    });
+    return send;
+  });
+  form.append(date, time, calories, description, save, cancel, keep, ...sends);
   li.append(form);
 }
 
@@ -1321,13 +1340,18 @@ function addMeal(ev) {
   const name = $("meal-name").value.trim();
   const calories = Number($("meal-calories").value);
   const from = openedRecipe;
+  const shared = openedShare;
+  const friend = $("meal-share").checked ? $("meal-share-with").value : null;
+  const portions = $("photo-result").hidden || $("recipe-portions").hidden ? 1 : Number($("recipe-eaten").value);
   return saveLog(ev.target, "/api/meals", {
     date: $("meal-date").value || todayLocal(),
     calories,
     time: $("meal-time").value || null,
     description: name || null,
-  }, "Meal saved", $("meal-keep").checked ? () => postSavedMeal(name, calories) : null, () => {
+  }, "Meal saved", $("meal-keep").checked ? () => postSavedMeal(name, calories) : null, (entry) => {
     if (from && from === recipeJob?.id) dropRecipeJob();
+    if (shared) dropSharedMeal(shared.id);
+    if (friend) void sendMeal(entry.id, friend, portions);
   });
 }
 
@@ -2817,6 +2841,7 @@ function resetLogFields() {
   $("meal-keep").checked = false;
   $("meal-name").required = false;
   hidePhoto();
+  resetMealShare();
   fillWeight(chartData.weightEntries[0]?.weight_kg);
   $("mood-note").value = "";
   $("mood-submit").disabled = true;
@@ -2872,15 +2897,16 @@ function postJson(url, payload, method = "POST") {
 
 /* Send one entry. An error stays in the steps, with the entry still there.
  * `first` runs before the entry, so a second try cannot log the entry twice.
- * `then` runs after a good save. */
+ * `then` gets the stored entry after a good save. */
 async function saveLog(form, url, payload, message, first = null, then = null) {
   const submit = form.querySelector('[type="submit"]');
   if (submit.disabled) return;
   submit.disabled = true;
   showLogError("");
+  let entry;
   try {
     if (first) await first();
-    await postJson(url, payload);
+    entry = await postJson(url, payload);
   } catch (err) {
     showLogError(`Save failed: ${err.message}`);
     return;
@@ -2888,8 +2914,8 @@ async function saveLog(form, url, payload, message, first = null, then = null) {
     submit.disabled = false;
   }
   closeLog();
-  then?.();
   toast(message);
+  then?.(entry);
   try {
     await loadData();
   } catch (err) {
@@ -3489,6 +3515,8 @@ async function readPhoto(input, { side, send, show, nothing }) {
   const read = new AbortController();
   photoRead = read;
   clearPhotoMeal();
+  $("shared-portions").hidden = true; // the photo gives the calories now
+  $("shared-eaten").value = "";
   showLogError("");
   setPhotoReading(true);
   $("log-question").focus();
@@ -4449,6 +4477,78 @@ function onFriendTap(ev) {
   void changeFriend(`/api/friends/${button.dataset.friend}/cheer`, { key: button.dataset.cheer }, "POST", "Cheer sent");
 }
 
+/* ---- a meal that two friends ate together ---- */
+
+let sharedMeals = []; // the meals from friends that wait for an answer
+let openedShare = null; // the one that filled the meal step
+const answeredShares = new Set(); // a list that was on its way must not bring these back
+
+async function loadSharedMeals() {
+  if (document.hidden || trackerEl.hidden) return;
+  const account = recipeAccount;
+  try {
+    const { shares } = await fetchJson("/api/meal-shares");
+    if (account === recipeAccount) showSharedMeals(shares);
+  } catch (_) {} // the card comes with the next load
+}
+
+/* One card at a time; the next meal comes after the answer. */
+function showSharedMeals(shares) {
+  sharedMeals = shares.filter((share) => !answeredShares.has(share.id));
+  const [share] = sharedMeals;
+  $("shared-meal").hidden = !share;
+  $("shared-meal-text").textContent = share ? sharedMealText(share) : "";
+}
+
+/* The usual meal step, filled in. Nothing is stored before the user saves. */
+function openSharedMeal() {
+  const [share] = sharedMeals;
+  if (!share || $("log-flow").open) return;
+  openLog("log-meal");
+  openedShare = share;
+  $("meal-together").hidden = true;
+  $("meal-name").value = share.name;
+  $("meal-date").value = share.date;
+  $("meal-time").value = share.time ?? "";
+  showLogWhen("meal");
+  $("shared-portions").hidden = false;
+  $("shared-eaten").value = 1;
+  fillSharedCalories();
+}
+
+function fillSharedCalories() {
+  $("meal-calories").value = Math.round(openedShare.calories * Number($("shared-eaten").value)) || "";
+}
+
+function dropSharedMeal(id) {
+  answeredShares.add(id);
+  showSharedMeals(sharedMeals);
+  void fetchJson(`/api/meal-shares/${id}`, { method: "DELETE" }).catch(() => {});
+}
+
+function resetMealShare() {
+  openedShare = null;
+  $("shared-portions").hidden = true;
+  $("shared-eaten").value = "";
+  const list = mealFriends(friendsData.friends);
+  $("meal-together").hidden = !list.length;
+  $("meal-share").checked = false;
+  $("meal-share-pick").hidden = true;
+  $("meal-share-with").replaceChildren(...list.map(({ id, username }) => new Option(username, id)));
+}
+
+/* Returns whether the friend gets the copy. */
+async function sendMeal(mealId, friendId, portions = 1) {
+  try {
+    await postJson(`/api/friends/${friendId}/meal`, { meal_id: mealId, portions });
+    toast("Meal sent");
+    return true;
+  } catch (err) {
+    toast(`The meal is saved, but not sent: ${plainError(err)}`);
+    return false;
+  }
+}
+
 /* The user's own choices about one friend, on the Me page. */
 function friendChoices({ id, username, mine }) {
   const box = document.createElement("fieldset");
@@ -4456,8 +4556,8 @@ function friendChoices({ id, username, mine }) {
   box.append(textEl("legend", username));
   for (const [key, text] of [
     ["share_activity", "Show my exercise days and minutes of this week"],
-    ["cheer_push", "Send me a notification for a cheer"],
-    ["paused", "Pause: hide my progress and our plant"],
+    ["cheer_push", "Send me a notification for a cheer or a meal"],
+    ["paused", "Pause: hide my progress and our plant, and stop shared meals"],
   ]) {
     const label = document.createElement("label");
     label.className = "radio-option";
@@ -4839,8 +4939,7 @@ async function saveReminders(ev) {
 
 /* ---- entries ----------------------------------------------------------- */
 
-function todayLocal() {
-  const d = new Date();
+function todayLocal(d = new Date()) {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${m}-${day}`;
@@ -5142,6 +5241,11 @@ async function init() {
   $("recipe-job-open").addEventListener("click", openRecipeJob);
   $("recipe-job-drop").addEventListener("click", dropRecipeJob);
   document.addEventListener("visibilitychange", checkRecipe);
+  document.addEventListener("visibilitychange", loadSharedMeals);
+  $("shared-meal-add").addEventListener("click", openSharedMeal);
+  $("shared-meal-drop").addEventListener("click", () => dropSharedMeal(sharedMeals[0].id));
+  $("shared-eaten").addEventListener("input", fillSharedCalories);
+  $("meal-share").addEventListener("change", () => { $("meal-share-pick").hidden = !$("meal-share").checked; });
   $("plate-pick").addEventListener("click", () => showPlateAsk($("plate-ask").hidden));
   $("plate-choose").addEventListener("click", () => {
     if ($("plate-weight").reportValidity()) $("plate-file").click();

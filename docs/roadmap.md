@@ -16,7 +16,7 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R4 | Health integrations: phone import of steps, sleep and workouts, auto-completed walk quest, personal records | Android connected; iPhone open |
 | R5 | Natural-language logging with the local model | Built; off until `WEIGHT_LOSS_AI_URL` is set. Dictation is off until `WEIGHT_LOSS_DICTATION_PROGRAM` is set |
 | R6 | Adaptive coach | Built. Plan: `docs/plans/2026-12-26-002-feat-r6-coach-plan.md` |
-| R10 | Friends | Built: codes, sharing choices, cheers, shared plant, delete my account. Plan: `docs/plans/2026-12-27-001-feat-r10-friends-plan.md` |
+| R10 | Friends | Built: codes, sharing choices, cheers, shared plant, delete my account, a shared meal. Plans: `docs/plans/2026-12-27-001-feat-r10-friends-plan.md`, `docs/plans/2026-12-27-003-feat-shared-meals-plan.md` |
 | R7–R11 | World expansion, analytics, nutrition, social, maintenance | Not started |
 
 ## Now — close R2A

@@ -14,6 +14,9 @@ from constants import (
     CHOSEN_SOURCE,
     DEFAULT_SETTINGS,
     FRIENDS_MAX,
+    MEAL_SHARE_DAYS,
+    MEAL_SHARES_PER_DAY,
+    SAVED_MEAL_NAME_MAX,
     HABIT_TYPES,
     QUIET_SOURCE,
     SAVED_MEALS_MAX,
@@ -45,6 +48,7 @@ from models import (
     ResetToken,
     SavedMeal,
     Session,
+    SharedMeal,
     User,
     WeeklySnapshot,
     WeeklyState,
@@ -326,6 +330,23 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         cheer_key TEXT NOT NULL,
         date TEXT NOT NULL,
         PRIMARY KEY (user_id, friend_id)
+    );
+    """,
+    # A copy of one meal from ``user_id`` for ``friend_id``. An answered row stays
+    # until it expires, so that the same meal cannot come again.
+    """
+    CREATE TABLE IF NOT EXISTS meal_shares (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        meal_id INTEGER NOT NULL REFERENCES meal_entries(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        calories REAL NOT NULL,
+        date TEXT NOT NULL,
+        time TEXT,
+        sent_on TEXT NOT NULL,
+        answered INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (meal_id, friend_id)
     );
     """,
     # ---- email password reset (password-reset) ----
@@ -1619,8 +1640,11 @@ class Database:
         cheer_push: Optional[bool] = None,
     ) -> bool:
         """Change the user's own choices about a friend; None keeps a choice.
+        A pause deletes the shared meals between the two.
         Returns whether the two are friends."""
         with self._tx() as conn:
+            if paused:
+                _delete_between(conn, "meal_shares", user_id, friend_id)
             cursor = conn.execute(
                 "UPDATE friends SET share_activity = COALESCE(?, share_activity),"
                 " paused = COALESCE(?, paused), cheer_push = COALESCE(?, cheer_push)"
@@ -1630,19 +1654,15 @@ class Database:
             return cursor.rowcount > 0
 
     def remove_friend(self, user_id: int, friend_id: int) -> bool:
-        """End a friendship for both sides and delete the cheers between them.
+        """End a friendship for both sides and delete the cheers and the shared
+        meals between them.
         The user's open code stops too: the removed friend may have it, and must
         not connect again without a new one."""
-        both = (user_id, friend_id, friend_id, user_id)
         with self._tx() as conn:
             conn.execute("DELETE FROM friend_codes WHERE user_id = ?", (user_id,))
-            for table in ("cheers", "friends"):
-                cursor = conn.execute(
-                    f"DELETE FROM {table} WHERE (user_id = ? AND friend_id = ?)"
-                    " OR (user_id = ? AND friend_id = ?)",
-                    both,
-                )
-            return cursor.rowcount > 0
+            for table in ("cheers", "meal_shares"):
+                _delete_between(conn, table, user_id, friend_id)
+            return _delete_between(conn, "friends", user_id, friend_id) > 0
 
     def add_cheer(
         self, user_id: int, friend_id: int, cheer_key: str, day: date
@@ -1668,6 +1688,93 @@ class Database:
             if cursor.rowcount == 0:
                 return "already"
         return "push" if row["cheer_push"] else "muted"
+
+    def add_meal_share(
+        self, user_id: int, friend_id: int, meal_id: int, portions: float, day: date
+    ) -> Literal["muted", "push", "unknown", "paused", "meal", "old", "already", "full"]:
+        """Copy the user's meal for a friend, with the calories of one portion.
+        "push" and "muted" are a good send. If the friend paused, the friend does
+        not get the meal, and the answer is "muted", because the app does not tell
+        the user about the pause."""
+        with self._tx() as conn:
+            _delete_old_shares(conn, day)
+            choices = conn.execute(
+                "SELECT mine.paused, theirs.paused AS friend_paused, theirs.cheer_push"
+                " FROM friends mine JOIN friends theirs"
+                " ON theirs.user_id = mine.friend_id AND theirs.friend_id = mine.user_id"
+                " WHERE mine.user_id = ? AND mine.friend_id = ?",
+                (user_id, friend_id),
+            ).fetchone()
+            if choices is None:
+                return "unknown"
+            if choices["paused"]:
+                return "paused"
+            meal = conn.execute(
+                "SELECT date, time, calories, description FROM meal_entries"
+                " WHERE id = ? AND user_id = ?",
+                (meal_id, user_id),
+            ).fetchone()
+            if meal is None:
+                return "meal"
+            if meal["date"] not in (
+                day.isoformat(),
+                (day - timedelta(days=1)).isoformat(),
+            ):
+                return "old"
+            if conn.execute(
+                "SELECT 1 FROM meal_shares WHERE meal_id = ? AND friend_id = ?",
+                (meal_id, friend_id),
+            ).fetchone():
+                return "already"
+            sent = conn.execute(
+                "SELECT COUNT(*) FROM meal_shares"
+                " WHERE user_id = ? AND friend_id = ? AND sent_on = ?",
+                (user_id, friend_id, day.isoformat()),
+            ).fetchone()[0]
+            if sent >= MEAL_SHARES_PER_DAY:
+                return "full"
+            conn.execute(
+                "INSERT INTO meal_shares (user_id, friend_id, meal_id, name,"
+                " calories, date, time, sent_on, answered)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    user_id,
+                    friend_id,
+                    meal_id,
+                    (meal["description"] or "")[:SAVED_MEAL_NAME_MAX].strip(),
+                    max(1, round(meal["calories"] / portions)),
+                    meal["date"],
+                    meal["time"],
+                    day.isoformat(),
+                    choices["friend_paused"],
+                ),
+            )
+        if choices["friend_paused"] or not choices["cheer_push"]:
+            return "muted"
+        return "push"
+
+    def list_meal_shares(self, user_id: int, day: date) -> list[SharedMeal]:
+        """The meals that friends sent to the user and that wait for an answer."""
+        with self._tx() as conn:
+            _delete_old_shares(conn, day)
+            rows = conn.execute(
+                "SELECT s.id, users.username, s.name, s.calories, s.date, s.time"
+                " FROM meal_shares s JOIN users ON users.id = s.user_id"
+                " WHERE s.friend_id = ? AND s.answered = 0 ORDER BY s.id",
+                (user_id,),
+            ).fetchall()
+        return [SharedMeal(**dict(row)) for row in rows]
+
+    def answer_meal_share(self, user_id: int, share_id: int) -> bool:
+        """Take a meal off the list of the user who got it. The sender cannot see
+        this. Returns whether the meal was on the list."""
+        with self._tx() as conn:
+            cursor = conn.execute(
+                "UPDATE meal_shares SET answered = 1"
+                " WHERE id = ? AND friend_id = ? AND answered = 0",
+                (share_id, user_id),
+            )
+            return cursor.rowcount > 0
 
     # ---- health import (R4) ----
 
@@ -2596,6 +2703,22 @@ def _code_owner(conn: sqlite3.Connection, code_hash: str) -> Optional[User]:
         (code_hash, _utc_now()),
     ).fetchone()
     return _user_from_row(row) if row is not None else None
+
+
+def _delete_between(
+    conn: sqlite3.Connection, table: str, user_id: int, friend_id: int
+) -> int:
+    """Delete the rows of a friend table in both directions; the row count."""
+    return conn.execute(
+        f"DELETE FROM {table} WHERE (user_id = ? AND friend_id = ?)"
+        " OR (user_id = ? AND friend_id = ?)",
+        (user_id, friend_id, friend_id, user_id),
+    ).rowcount
+
+
+def _delete_old_shares(conn: sqlite3.Connection, day: date) -> None:
+    oldest = day - timedelta(days=MEAL_SHARE_DAYS)
+    conn.execute("DELETE FROM meal_shares WHERE sent_on < ?", (oldest.isoformat(),))
 
 
 def _are_friends(conn: sqlite3.Connection, user_id: int, friend_id: int) -> bool:
