@@ -6,6 +6,7 @@ is the sanctioned home for cached constants and the one-time logger setup.
 
 import logging
 import os
+from datetime import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,6 +36,7 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "reminder_time": "20:00",
     "reminder_weekday": 0,  # Monday=0 ... Sunday=6 (datetime.weekday())
     "exercise_time": "17:00",
+    "summary_push": True,  # tell the user on Sunday that the weekly summary is ready
     "start_weight_override": None,
     "height_cm": None,
     "weight_unit": "kg",  # per-user input preference: "kg" | "st-lb"
@@ -335,6 +337,16 @@ COACH_MAX_REPLY = 220
 COACH_MAX_TOKENS = 200
 COACH_TIMEOUT_S = 18.0  # app.js shows the help numbers after 20 s at the latest
 COACH_REQUESTS_PER_HOUR = 20  # per user; the word list has no limit
+
+# ---- the weekly summary (R5, weekly_summary.py) ----
+
+SUMMARY_READY = time(18, 30)  # on Sunday, server time
+SUMMARY_MIN_DAYS = 3  # fewer days with entries give a fixed text; also for averages
+SUMMARY_SHORT_SLEEP_MIN = 390  # an average under 6.5 hours gets a kind fixed sentence
+SUMMARY_MAX_TEMPLATE = 320
+SUMMARY_MAX_TOKENS = 200
+SUMMARY_TIMEOUT_S = 60.0  # nobody waits for it; a recipe photo can hold the model
+SUMMARY_ATTEMPTS = 2
 
 # ---- dictation (dictation.py) ----
 

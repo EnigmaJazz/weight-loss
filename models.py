@@ -171,6 +171,7 @@ class AppSettings:
     reminder_time: str = "20:00"
     reminder_weekday: Optional[int] = 0  # Monday=0 ... Sunday=6
     exercise_time: str = "17:00"
+    summary_push: bool = True  # the Sunday message about the weekly summary
     start_weight_override: Optional[float] = None
     height_cm: Optional[float] = None
     weight_unit: str = "kg"  # preferred input unit: "kg" | "st-lb"
@@ -426,6 +427,22 @@ class WeeklySnapshot:
     done_quests: int = 0
     good_days: int = 0
     awarded: set[str] = field(default_factory=set)
+
+
+@dataclass(frozen=True)
+class SummaryFacts:
+    """What the weekly summary knows about one week. The averages are None when
+    there are too few days."""
+
+    week: str  # ISO date of the week's Monday
+    logged_days: int = 0
+    good_days: int = 0
+    done_quests: int = 0
+    exercise_min: int = 0
+    exercise_before: int = 0  # in the week before
+    rest_days: int = 0
+    steps: Optional[int] = None  # a day
+    sleep_min: Optional[int] = None  # a night
 
 
 @dataclass

@@ -129,6 +129,7 @@ import recommend
 import records
 import rest
 import saved_meals
+import weekly_summary
 import xp
 from messages import RECIPE_MESSAGES
 from quest_catalogue import DEFAULT_QUEST_LEVEL, QUEST_LEVELS
@@ -722,6 +723,7 @@ class SettingsIn(BaseModel):
     reminder_time: Optional[str] = None
     reminder_weekday: Optional[int] = Field(default=None, ge=0, le=6)
     exercise_time: Optional[str] = None
+    summary_push: Optional[bool] = None
     start_weight_override: Optional[float] = Field(default=None, gt=0)
     height_cm: Optional[float] = Field(default=None, gt=0)
     weight_unit: Optional[str] = None  # "kg" | "st-lb"
@@ -1560,10 +1562,7 @@ async def delete_saved_meal(
 
 
 async def _ask_model(state: State, body: dict[str, Any], limit_s: float) -> str:
-    """The model's answer. One request at a time: other programs share the
-    model. The time limit includes the wait for the lock."""
-    async with asyncio.timeout(limit_s), state.ai_lock:
-        return await ai_client.complete(state.ai_url, body)
+    return await ai_client.ask(state.ai_url, state.ai_lock, body, limit_s)
 
 
 @contextmanager
@@ -2358,6 +2357,20 @@ async def get_weekly(
         "history": state.history,
         "met_flips": state.met_flips,
     }
+
+
+@router.get("/api/weekly-summary")
+async def get_weekly_summary(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """The card of the last week, or None without entries. The numbers are the
+    ones of now; the sentences are stored (scheduler.py writes them)."""
+    now = datetime.now()
+    week = weekly_summary.summary_week(now)
+    facts = await run_db(db.weekly_summary_facts, user.id, week, now.date())
+    template = await run_db(db.get_weekly_summary, user.id, week)
+    text = weekly_summary.summary_text(facts, template)
+    return {"summary": {"week_start": facts.week, "text": text} if text else None}
 
 
 @router.get("/api/collectibles")

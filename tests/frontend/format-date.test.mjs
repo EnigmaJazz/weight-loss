@@ -97,3 +97,8 @@ test("chronological is a no-op for a single entry", () => {
 test("chronological of an empty list stays empty", () => {
   assert.deepEqual(chronological([]), []);
 });
+
+test("the title of a week names the month two times only when it changes", () => {
+  assert.equal(format.weekTitle("2026-12-21"), "Your week, 21 to 27 December");
+  assert.equal(format.weekTitle("2026-12-28"), "Your week, 28 December to 3 January");
+});

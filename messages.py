@@ -183,6 +183,9 @@ _WEIGH_IN: tuple[Message, ...] = (
     ("Small changes are normal", "A kilo up or down in a week is often only water."),
 )
 
+# The locked phone can show it, so it says nothing about the week.
+SUMMARY_MESSAGE: Message = ("Your week in a few words", "The fox wrote about your week. Open Journey to read it.")
+
 NOTIFICATION_MESSAGES: dict[str, tuple[Message, ...]] = {
     "tip": _TIPS,
     "reminder": _WEIGH_IN,

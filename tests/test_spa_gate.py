@@ -2232,8 +2232,12 @@ async def test_every_card_of_journey_and_me_opens_its_view(client):
         cards = re.findall(r'<button [^>]*data-view="([^"]+)"', part)
         views = re.findall(r'<div class="view" id="view-([^"]+)" data-title="[^"]+" hidden>', part)
         assert cards == views and len(cards) > 5
-        # No section stays outside the views, on the page of small cards.
-        assert "<section" not in part[: part.index('<div class="view" ')]
+        # Only the weekly summary stays outside the views, on the page of small cards.
+        outside = part[: part.index('<div class="view" ')]
+        assert re.findall(r"<section [^>]*id=\"([^\"]+)\"", outside) == (
+            ["week-summary"] if panel == "tab-journey" else []
+        )
+        assert outside.count("<section") == (panel == "tab-journey")
     body = (await client.get("/static/app.js")).text
     # A new load, for example after a save on Me, must not leave the open view.
     assert "switchTab(" not in _js_fn_body(body, "loadData")
