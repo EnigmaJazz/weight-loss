@@ -306,13 +306,16 @@
               <g id="plant-buds"></g>
               <g id="garden-fox" class="fox-walker" data-pose="wave" aria-hidden="true" transform="translate(262 480) scale(0.977)"><g class="fox-walker-body"><ellipse class="garden-shadow" cx="32" cy="79" rx="25.6" ry="6.4"/><use href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
             </svg>
-            <p id="garden-say" role="status"></p>
-            <button type="button" id="coach-open" class="secondary">How is today?</button>
-            <!-- a light day that began after the quests: nothing changes without a tap. -->
-            <div id="day-offer" role="group" aria-label="Easier quests" hidden>
-              <p id="day-offer-text"></p>
-              <button type="button" id="day-ease">Yes, make it easier</button>
-              <button type="button" id="day-keep" class="secondary">Keep my quests</button>
+            <!-- in the sky, because the fox works at the bottom. -->
+            <div class="garden-top">
+              <p id="garden-say" role="status"></p>
+              <!-- a light day that began after the quests: nothing changes without a tap. -->
+              <div id="day-offer" role="group" aria-label="Easier quests" hidden>
+                <p id="day-offer-text"></p>
+                <button type="button" id="day-ease">Yes, make it easier</button>
+                <button type="button" id="day-keep" class="secondary">Keep my quests</button>
+              </div>
+              <button type="button" id="coach-open" class="secondary">How are you today?</button>
             </div>
             <div id="quests-card" role="group" aria-label="Quest" hidden>
               <ul class="quest-list" id="quests-list"></ul>
@@ -1321,8 +1324,8 @@
          changes before the tap, except a quiet day after a worrying message. -->
     <section class="log-kind" id="log-coach" hidden>
       <form id="coach-form" autocomplete="off">
-        <div class="log-step" data-ask="How is today?">
-          <textarea id="coach-text" class="fox-text" aria-label="How is today? One or two sentences" maxlength="300" rows="4" enterkeyhint="go" placeholder="I am tired and I do not feel like a walk" required></textarea>
+        <div class="log-step" data-ask="How are you today?">
+          <textarea id="coach-text" class="fox-text" aria-label="How are you today? One or two sentences" maxlength="300" rows="4" enterkeyhint="go" placeholder="I am tired and I do not feel like a walk" required></textarea>
           <button type="button" class="secondary fox-speak" id="coach-speak" aria-pressed="false" hidden>Speak</button>
           <p class="hint">The fox does not keep what you write.</p>
           <button type="submit" id="coach-read" class="log-save fox-read">Tell the fox</button>
