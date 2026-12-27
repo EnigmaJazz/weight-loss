@@ -585,8 +585,60 @@
     if (!(eaten > 0)) return null;
     if (recipe.printed_kcal) return Math.round(recipe.printed_kcal * eaten);
     if (!(makes > 0)) return null;
-    const total = recipe.ingredients.reduce((sum, item) => sum + item.kcal, 0);
+    const total = recipe.ingredients.reduce((sum, item) => sum + (recipeFood(item)?.kcal ?? 0), 0);
     return Math.max(1, Math.round((total / makes) * eaten));
+  }
+
+  /** The food of the reading that the user chose; the first one until then. */
+  function recipeFood(item) {
+    return item.useOther ? item.other_food : item.food;
+  }
+
+  /** The words of one reading. The reader writes [?] where it cannot read. */
+  function recipeText(text) {
+    return text.replaceAll("[?]", "…");
+  }
+
+  /** What the user must know about a recipe before the calories are saved. */
+  function recipeNotes(recipe) {
+    const { printed_kcal: printed, other_printed_kcal: otherPrinted, servings, other_servings: otherServings, ingredients } = recipe;
+    const notes = [printed
+      ? `The recipe says ${printed} kcal for one portion.`
+      : "This is an estimate from the ingredients. Check them below."];
+    if (!recipe.read_twice) notes.push("I read this only once. Check the amounts.");
+    if (printed) {
+      if (otherPrinted != null) notes.push(otherPrinted ? `My second reading says ${otherPrinted} kcal. Check the recipe.` : "I saw this number in only one of two readings. Check the recipe.");
+      return notes;
+    }
+    if (!servings && !otherServings) notes.push("How many portions does the recipe make?");
+    else if (servings && otherServings) notes.push(`I read ${servings} portions, and then ${otherServings}. Check the recipe.`);
+    else if (otherServings != null) notes.push("I saw the number of portions in only one of two readings. Check it.");
+    const list = (items) => items.map(recipeText).join("; ");
+    const once = ingredients.filter((item) => item.other === "").map((item) => item.text);
+    if (once.length) notes.push(`I saw these in only one of two readings: ${list(once)}. Check them.`);
+    const uncounted = ingredients.filter((item) => recipeFood(item) && !recipeFood(item).grams).map((item) => recipeFood(item).name);
+    if (uncounted.length) notes.push(`Not counted, because the recipe gives no amount: ${uncounted.join(", ")}.`);
+    if (recipe.unused) notes.push(`I could not use ${recipe.unused} of the ingredients, so the number is too low.`);
+    if (recipe.left_out.length) notes.push(`I did not count these lines. Are they ingredients? ${list(recipe.left_out)}.`);
+    return notes;
+  }
+
+  /** The row on Today for a recipe photo: the text and the words of its two
+   * buttons. "lost" means that the server no longer has the photo. */
+  function recipeJobRow(state) {
+    const again = { open: "Try again", drop: "Close" };
+    switch (state) {
+      case "reading":
+        return { text: "I am reading your recipe. I will tell you when it is ready.", open: null, drop: "Stop" };
+      case "ready":
+        return { text: "Your recipe is ready.", open: "Check it", drop: "Delete" };
+      case "nothing":
+        return { text: "I found no recipe in your photo. Make sure that the ingredients are in it.", ...again };
+      case "lost":
+        return { text: "I no longer have your recipe. Please send the photo again.", ...again };
+      default:
+        return { text: "I could not read your recipe.", ...again };
+    }
   }
 
   /** The API request that saves one checked card of "Tell the fox". `values`
@@ -726,7 +778,7 @@
     ].join("");
   }
 
-  const api = { friendLines, sharedPlantText, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, recipeCalories, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { friendLines, sharedPlantText, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

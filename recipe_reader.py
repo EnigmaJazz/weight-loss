@@ -11,9 +11,19 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any, Optional
 
+import recipe
 import recipe_lines
-from constants import BASE_DIR, RECIPE_OCR_TIMEOUT_S, SAVED_MEAL_NAME_MAX
-from models import CheckedRecipe, LineCrop, TextLine
+from ai_client import ModelError
+from constants import (
+    BASE_DIR,
+    RECIPE_OCR_TIMEOUT_S,
+    RECIPE_READ_TIMEOUT_S,
+    SAVED_MEAL_NAME_MAX,
+    get_logger,
+)
+from models import CheckedFood, CheckedRecipe, LineCrop, RecipeReading, TextLine
+
+logger = get_logger("recipe_reader")
 
 Ask = Callable[[dict[str, Any]], Awaitable[str]]
 
@@ -123,3 +133,41 @@ async def read(
     answer = await ask(recipe_lines.foods_request(checked))
     result.ingredients = recipe_lines.read_foods(answer, checked)
     return result
+
+
+def _from_single(reading: RecipeReading) -> CheckedRecipe:
+    printed = reading.printed_kcal
+    return CheckedRecipe(
+        title=reading.title,
+        servings=reading.servings,
+        printed_kcal=round(printed) if printed else None,
+        ingredients=[CheckedFood(food.name, food=food) for food in reading.ingredients],
+        unused=reading.left_out,
+        read_twice=False,
+    )
+
+
+def _has_calories(result: CheckedRecipe) -> bool:
+    foods = [food for item in result.ingredients for food in (item.food, item.other_food)]
+    return bool(result.printed_kcal or any(food.kcal for food in foods if food))
+
+
+async def read_or_once(python: str, photo: bytes, ask: Ask) -> Optional[CheckedRecipe]:
+    """The recipe in ``photo``. The single reading takes over when ``python`` is
+    empty, or when the two readings fail or find nothing. Raises ModelError,
+    TimeoutError or ValueError when that fails too."""
+    if python:
+        try:
+            async with asyncio.timeout(RECIPE_READ_TIMEOUT_S):
+                result = await read(python, photo, ask)
+            if result and _has_calories(result):
+                result.unused = sum(item.food is None for item in result.ingredients)
+                return result
+            reason = "no recipe found"
+        except (OcrError, ModelError) as exc:
+            reason = str(exc)
+        except (TimeoutError, OSError, ValueError) as exc:
+            reason = type(exc).__name__  # the message can hold text of the photo
+        logger.warning("a recipe photo is read only once: %s", reason)
+    reading = recipe.read_answer(await ask(recipe.build_request(photo)))
+    return _from_single(reading) if reading else None

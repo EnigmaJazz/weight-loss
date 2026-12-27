@@ -15,7 +15,7 @@ Tests: `pytest`, `node --test tests/frontend/*.test.mjs`, `tests/smoke-ui.sh`, `
 ## Tasks
 
 - [x] T1 Reader and measurement, no change in the app: S1-S3. Inline.
-- [ ] T2 Background reading, the message and the screen: S2, S4-S6. Inline. One Codex security review.
+- [x] T2 Background reading, the message and the screen: S2, S4-S6. Inline. One Codex security review.
 
 ## Log
 
@@ -24,3 +24,6 @@ Tests: `pytest`, `node --test tests/frontend/*.test.mjs`, `tests/smoke-ui.sh`, `
 - L3 (27/12/2026) T1 measured on 15 photos of 13 recipes, at 3000 pixels, two times: 222 of 222 ingredients, no silent fault, servings and printed calories all correct. Time: median 21 and 30 s, longest 39 s. Calories against the printed number: median error 6% and 9%, within 20% for 9 and 8 of 13. The single reading on the same photos: 24%, 6 of 13. At 2000 pixels one ingredient was divided in two without a question, so the app sends 3000 pixels.
 - L4 (27/12/2026) Limits of L3: the requests were made with these same photos, so other books can give worse results. The calories change between runs.
 - L5 (27/12/2026) Differences from the plan: printed calories that both readings agree on need no ingredients, so they are not read. A list with one property for each line stopped a fault where the model skipped a line. A crop that the model reads only in part is divided and read again.
+- L6 (27/12/2026) T2: `POST /api/recipe/read` answers 202 and the page asks each 4 s while it is on the screen. If nobody collects the result in 10 s, the phone gets a notification that does not name the dish.
+- L7 (27/12/2026) A question has no answer chosen, and the browser stops the save until there is one. Where the second reading saw nothing, there is no choice, so a note names the ingredient.
+- L8 (27/12/2026) Three real photos through a scratch server: 14, 6 and 9 s. No temporary folder stayed after the server stopped.

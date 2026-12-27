@@ -653,6 +653,10 @@ main {
 #plate-ask { margin-bottom: 12px; }
 #plate-ask label, #photo-result label { display: flex; flex-direction: column; justify-content: end; margin: 0.55rem 0; }
 #photo-result label[hidden] { display: none; }
+#recipe-questions fieldset { margin: 12px 0; padding: 10px 14px; border: 2px solid var(--accent); border-radius: var(--radius-lg); }
+#recipe-questions legend { padding: 0 6px; font-weight: 700; }
+#photo-result #recipe-questions label { flex-direction: row; justify-content: start; align-items: center; gap: 10px; min-height: 44px; margin: 0; }
+#recipe-questions input { flex: none; width: auto; margin: 0; }
 #photo-details summary { min-height: 44px; line-height: 44px; cursor: pointer; }
 #photo-foods { margin: 0; padding-left: 1.2rem; }
 .tell-estimate { margin: 0; color: var(--muted); font-size: 0.9rem; }
@@ -774,7 +778,7 @@ main {
   text-align: center;
 }
 
-#day-offer {
+:is(#day-offer, #recipe-job) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -785,9 +789,9 @@ main {
   box-shadow: var(--shadow-3);
   background: var(--card);
 }
-#day-offer[hidden] { display: none; }
-#day-offer p { flex-basis: 100%; margin: 0; font-weight: 600; text-align: center; }
-#day-offer button { margin: 0; min-height: 44px; }
+:is(#day-offer, #recipe-job)[hidden] { display: none; }
+:is(#day-offer, #recipe-job) p { flex-basis: 100%; margin: 0; font-weight: 600; text-align: center; }
+:is(#day-offer, #recipe-job) button { margin: 0; min-height: 44px; }
 
 #quests-card {
   position: absolute;

@@ -360,6 +360,13 @@ RECIPE_MAX_SERVINGS = 100
 # lines in a recipe photo on this computer.
 RECIPE_OCR_PYTHON = os.environ.get("WEIGHT_LOSS_RECIPE_OCR_PYTHON", "").strip()
 RECIPE_OCR_TIMEOUT_S = 60.0  # a page takes about 12 s
+# Small print needs a larger photo than a plate does.
+RECIPE_PHOTO_MAX_BYTES = 6_000_000
+RECIPE_PHOTO_MAX_SIDE = 3000  # pixels
+RECIPE_READ_TIMEOUT_S = 240.0  # for the two readings; the longest test took 39 s
+RECIPE_KEEP_S = 24 * 60 * 60.0  # how long a result stays in memory
+# An open app asks each 4 s. A result that nobody collected gets a notification.
+RECIPE_NOTICE_WAIT_S = 10.0
 RECIPE_MAX_LINES = 400  # text lines on one page
 RECIPE_MAX_LISTED = 60  # ingredients that the two readings keep
 RECIPE_CROP_LINES = 14  # the model reads large text well and small text badly

@@ -194,12 +194,30 @@ def test_both_readings_get_calories() -> None:
         _food("salt", None, 5, 0), _food("rice", "x", -1, 130),
     ]
     assert recipe_lines.read_foods(json.dumps({"foods": foods}), checked) == [
-        CheckedFood("2 tbsp oil", "2 tsp oil", PhotoFood("oil", 30, 270), PhotoFood("oil", 10, 90)),
+        CheckedFood("2 tbsp oil", "2 tsp oil", PhotoFood("oil", 30, 270), PhotoFood("oil", 10, 90), True),
         CheckedFood("salt", "", PhotoFood("salt", 0, 0)),
         CheckedFood("rice"),  # no usable number
     ]
     with pytest.raises(ValueError):
         recipe_lines.read_foods(json.dumps({"foods": foods[:3]}), checked)
+
+
+@pytest.mark.parametrize(
+    ("other", "kcal", "asks"),
+    [
+        ("2 tsp x", 10, True),
+        ("2 tsp x", 30, False),  # the choice does not change the calories
+        ("11/4 tsp x", 30, True),  # a joined fraction is always a question
+        ("", 0, False),  # nothing to choose
+        (None, 0, False),
+    ],
+)
+def test_a_question_changes_the_calories(other: Optional[str], kcal: int, asks: bool) -> None:
+    texts = ["2 tbsp x", *([other] if other else [])]
+    foods = [_food("x", "2", grams, 100) for grams in (30, kcal)][:len(texts)]
+    answer = json.dumps({"foods": foods})
+    (item,) = recipe_lines.read_foods(answer, [CheckedText("2 tbsp x", other)])
+    assert item.ask is asks
 
 
 # ---- the whole reader ---------------------------------------------------------------------
@@ -283,3 +301,32 @@ async def test_a_program_that_fails_is_an_error(
     monkeypatch.setattr(recipe_reader, "RECIPE_OCR_TIMEOUT_S", 0.1)
     with pytest.raises(recipe_reader.OcrError, match="time limit"):
         await recipe_reader.read(_program(tmp_path, "exec sleep 9"), b"photo", FakeModel())
+
+
+SINGLE = json.dumps({
+    "title": "Chilli", "servings": 4, "printed_kcal": None,
+    "ingredients": [{"name": "beef", "amount": "1kg", "grams": 1000, "kcal_per_100g": 200}],
+})
+
+
+@pytest.mark.asyncio
+async def test_the_single_reading_takes_over(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def single(body: dict[str, Any]) -> str:
+        assert body["response_format"]["json_schema"]["name"] == "recipe"
+        return SINGLE
+
+    broken = _program(tmp_path, "echo secret; exit 3")
+    for python in ("", str(tmp_path / "missing"), broken):
+        result = await recipe_reader.read_or_once(python, b"photo", single)
+        assert result and not result.read_twice
+        assert result.ingredients == [CheckedFood("beef", food=PhotoFood("beef", 1000, 2000))]
+    assert "exit status 3" in caplog.text and "secret" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_two_readings_need_no_single_reading(tmp_path: Path) -> None:
+    model = FakeModel("300 kcal")
+    result = await recipe_reader.read_or_once(_ocr(tmp_path), b"photo", model)
+    assert result and result.read_twice and "recipe" not in model.asked

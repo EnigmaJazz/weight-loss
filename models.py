@@ -653,13 +653,15 @@ class CheckedFood(CheckedText):
 
     food: Optional[PhotoFood] = None
     other_food: Optional[PhotoFood] = None
+    ask: bool = False  # the user must choose between the two readings
 
 
 @dataclass
 class CheckedRecipe:
     """A recipe that was read two times. An ``other_`` value is the second
     reading where it differs. ``left_out`` holds lines near the ingredients that
-    are possibly an ingredient."""
+    are possibly an ingredient, and ``unused`` counts foods without a usable
+    number. ``read_twice`` is False for the single reading."""
 
     title: str
     servings: Optional[int] = None
@@ -668,6 +670,23 @@ class CheckedRecipe:
     other_printed_kcal: Optional[int] = None
     ingredients: list[CheckedFood] = field(default_factory=list)
     left_out: list[str] = field(default_factory=list)
+    unused: int = 0
+    read_twice: bool = True
+
+
+@dataclass
+class RecipeJob:
+    """A recipe photo that the server reads in the background. ``state`` is
+    "reading", "ready", "nothing" (no recipe in the photo) or "failed". ``date``
+    and ``time`` are for the meal. It is only in memory."""
+
+    id: str
+    date: str
+    time: Optional[str]
+    state: str = "reading"
+    recipe: Optional[CheckedRecipe] = None
+    ended: float = 0.0  # time.monotonic()
+    seen: bool = False  # the app got the result, so no notification is necessary
 
 
 @dataclass

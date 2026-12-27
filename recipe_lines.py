@@ -480,6 +480,15 @@ def read_foods(content: str, checked: Sequence[CheckedText]) -> list[CheckedFood
         return next(foods) if text else None
 
     return [
-        CheckedFood(item.text, item.other, take(item.text), take(item.other))
+        _with_question(CheckedFood(item.text, item.other, take(item.text), take(item.other)))
         for item in checked
     ]
+
+
+def _with_question(item: CheckedFood) -> CheckedFood:
+    """``item`` is a question if the choice changes the calories. A joined
+    fraction is always one. Without a second text there is nothing to choose."""
+    if item.other:
+        kcal, other = (food.kcal if food else None for food in (item.food, item.other_food))
+        item.ask = kcal != other or bool(_JOINED_FRACTION.search(item.other))
+    return item
