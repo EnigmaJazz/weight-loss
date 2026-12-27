@@ -16,12 +16,12 @@ from constants import (
     FRIENDS_MAX,
     MEAL_SHARE_DAYS,
     MEAL_SHARES_PER_DAY,
+    MIN_NIGHT_MIN,
     SAVED_MEAL_NAME_MAX,
     HABIT_TYPES,
     QUIET_SOURCE,
     SAVED_MEALS_MAX,
     SUMMARY_MIN_DAYS,
-    SUMMARY_MIN_NIGHT_MIN,
     SWAP_SOURCES,
     WALK_QUEST_ACTIVE_DAYS,
     get_logger,
@@ -2427,7 +2427,7 @@ class Database:
             exercise_before=int(exercise["before_min"]),
             rest_days=sum(start <= day <= min(end, today.isoformat()) for day in rests),
             steps=average("steps", min(end, yesterday)),
-            sleep_min=average("sleep", end, SUMMARY_MIN_NIGHT_MIN),
+            sleep_min=average("sleep", end, MIN_NIGHT_MIN),
         )
 
     def get_weekly_summary(self, user_id: int, week: date) -> Optional[str]:

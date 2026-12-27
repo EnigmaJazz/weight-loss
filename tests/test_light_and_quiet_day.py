@@ -37,6 +37,9 @@ def _rows(*statuses: str, key: str = "log_meal") -> list[Quest]:
     ("sleep", "exercise", "returning", "effort"),
     [
         (None, 0, False, 2),  # no sleep data: the rule does not apply
+        (59, 0, False, 2),  # the watch recorded only a part of the night
+        (179, 0, False, 2),
+        (180, 0, False, 1),
         (359, 0, False, 1),
         (360, 0, False, 2),
         (None, 44, False, 2),

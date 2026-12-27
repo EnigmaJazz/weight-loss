@@ -142,6 +142,8 @@ RECOVERY_MISSED_DAYS = 3  # missed days before the recovery quest appears
 MAX_QUEST_EFFORT = 2
 LIGHT_DAY_EFFORT = 1  # the highest effort that the app gives on a light day
 SHORT_SLEEP_MIN = 6 * 60
+# A shorter night is not a night: a watch often records only a part of one.
+MIN_NIGHT_MIN = 3 * 60
 HARD_EXERCISE_MIN = 45  # yesterday, all types together
 RETURN_DAYS = 3  # light days after a gap of RECOVERY_MISSED_DAYS
 LIGHT_DAY_ATTEMPTS = 10
@@ -343,7 +345,6 @@ COACH_REQUESTS_PER_HOUR = 20  # per user; the word list has no limit
 SUMMARY_READY = time(18, 30)  # on Sunday, server time
 SUMMARY_MIN_DAYS = 3  # fewer days with entries give a fixed text; also for averages
 SUMMARY_SHORT_SLEEP_MIN = 390  # an average under 6.5 hours gets a kind fixed sentence
-SUMMARY_MIN_NIGHT_MIN = 180  # a watch often records only a part of a night
 SUMMARY_MAX_TEMPLATE = 320
 SUMMARY_MAX_TOKENS = 200
 SUMMARY_TIMEOUT_S = 60.0  # nobody waits for it; a recipe photo can hold the model
