@@ -2100,7 +2100,7 @@ async def test_every_fox_pose_has_arms(client):
     scripts = "".join([(await client.get(f"/static/{name}.js")).text for name in ("app", "format", "gardener")])
     arms = set(re.findall(r'class="fox-arms fox-arms-([a-z]+)"', html)) - {"rest"}
     used = set(re.findall(r'data-pose="([a-z]+)"', html)) | set(re.findall(r'pose: "([a-z]+)"', scripts))
-    assert used | {"left", "right"} == arms
+    assert used | {"left", "right", "read"} == arms
     for pose in arms:
         assert f".fox-arms-{pose} {{ display: var(--fox-{pose}, none); }}" in css
         assert f'[data-pose="{pose}"] {{ --fox-{pose}: inline; }}' in css

@@ -3468,6 +3468,7 @@ async function shrinkPhoto(file, side) {
 }
 
 function setPhotoReading(reading) {
+  $("log-fox").dataset.pose = reading ? "read" : "think";
   $("log-flow").setAttribute("aria-busy", String(reading));
   for (const control of $("meal-form").querySelectorAll("button, input")) control.disabled = reading;
   $("log-question").textContent = reading ? "Let me look at it. This can take a minute…" : logSteps[logStep].dataset.ask;
@@ -3639,6 +3640,7 @@ function showRecipeJob(job) {
   if (job && job.state !== "lost") localStorage.setItem(RECIPE_KEY, job.id);
   else localStorage.removeItem(RECIPE_KEY);
   $("recipe-job").hidden = !job;
+  setFoxMood();
   clearTimeout(recipeTimer);
   if (!job) return;
   const { text, open, drop } = recipeJobRow(job.state);
@@ -3734,13 +3736,19 @@ let plantQuests = [];
 // so that the user sees them open.
 const freshBuds = new Set();
 
+/* The fox holds a book while the server reads a recipe photo. */
+function setFoxMood() {
+  const pose = recipeJob?.state === "reading" ? "read" : plantState(plantQuests, dayNote).pose;
+  $("garden-fox").dataset.mood = pose;
+  todayFox.setMood(pose);
+}
+
 function drawPlantState() {
   const state = plantState(plantQuests, dayNote);
   const done = plantQuests.filter((q) => q.status === "done").length;
   $("plant-root").dataset.state = state.inBloom && !freshBuds.size ? "bloom" : "growing";
   $("plant-root").setAttribute("aria-label", `Today's plant, ${done} of ${plantQuests.length} buds in bloom`);
-  $("garden-fox").dataset.mood = state.pose;
-  todayFox.setMood(state.pose);
+  setFoxMood();
   $("garden-say").textContent = state.say;
 }
 
@@ -3825,7 +3833,7 @@ async function roam() {
     await wait(4000 + Math.random() * 4000);
     if (document.hidden || reducedMotion() || tending) continue;
     const island = onIsland();
-    if (!island && !onToday()) continue;
+    if (!island && (!onToday() || recipeJob?.state === "reading")) continue; // it stays with its book
     const spots = island ? islandSpots() : SCENE_PLANTS;
     await (island ? islandFox() : todayFox).tend(spots[Math.floor(Math.random() * spots.length)], nextTask());
   }
