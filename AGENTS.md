@@ -42,6 +42,7 @@ project-specific.
 - `momentum.py` — rolling-window day classification (`momentum_state`)
 - `weekly.py` — weekly goals and good-day counts (`goal_state`)
 - `collectibles.py` — island collectible states from checkpoint/weekly-token dates
+- `friends.py` — what one friend sees of another (`progress`, `view`), the shared plant, the fixed list of cheers (`CHEERS`), pure
 - `mailer.py` — SMTP password-reset email (`smtp_configured`, `send_reset_email`)
 - `notifications.py` — VAPID load/generate/persist (persisted payload loads via `_vapid_from_payload`), `send_push`, `send_to_all` (pywebpush)
 - `scheduler.py` — asyncio background loop, daily due-check, dedupe via `notifications_sent`

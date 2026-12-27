@@ -10,6 +10,8 @@ import hmac
 import secrets
 
 from constants import (
+    FRIEND_CODE_ALPHABET,
+    FRIEND_CODE_LENGTH,
     IMPORT_KEY_BYTES,
     RESET_TOKEN_BYTES,
     SCRIPT_DKLEN,
@@ -72,3 +74,17 @@ def generate_import_key() -> str:
 def hash_import_key(key: str) -> str:
     """Return the SHA-256 hex digest that is stored instead of the raw key."""
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
+def generate_friend_code() -> str:
+    """Return a fresh random friend code (never persisted in plaintext)."""
+    return "".join(
+        secrets.choice(FRIEND_CODE_ALPHABET) for _ in range(FRIEND_CODE_LENGTH)
+    )
+
+
+def hash_friend_code(code: str) -> str:
+    """Return the SHA-256 hex digest that is stored instead of the code. Case,
+    spaces and dashes do not matter, because a person types the code."""
+    typed = "".join(ch for ch in code.upper() if ch.isalnum())
+    return hashlib.sha256(typed.encode("utf-8")).hexdigest()

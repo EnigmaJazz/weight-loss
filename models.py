@@ -614,3 +614,72 @@ class ProposedEntry:
     weight_kg: Optional[float] = None
     mood: Optional[int] = None
     habit_type: Optional[str] = None
+
+
+# ---- friends (R10) ----
+
+
+@dataclass
+class FriendChoices:
+    """What one user chose about one friend. Only that user sees it."""
+
+    share_activity: bool = False
+    paused: bool = False
+    cheer_push: bool = True
+
+
+@dataclass
+class FriendLink:
+    """One friendship from the side of one user. ``cheer`` is the key of the
+    cheer that the friend sent today; ``cheered`` tells that the user sent one."""
+
+    friend_id: int
+    username: str
+    since: str
+    mine: FriendChoices
+    friend_shares_activity: bool
+    friend_paused: bool
+    cheer: Optional[str] = None
+    cheered: bool = False
+
+
+@dataclass
+class FriendActivity:
+    """The exercise of this week, for a friend who may see it."""
+
+    active_days: int
+    minutes: int
+
+
+@dataclass
+class FriendProgress:
+    """All that a friend sees of a user's progress. Do not add weight, food,
+    mood, sleep, notes, quest titles, or anything that shows a bad day."""
+
+    level: int
+    title: str
+    quests_done: int
+    plants: int
+    activity: Optional[FriendActivity]
+
+
+@dataclass
+class SharedPlant:
+    """The plant of this week that two friends grow, and the number of their
+    weekly plants that came into bloom."""
+
+    stage: int
+    grown: int
+
+
+@dataclass
+class FriendView:
+    """One row of the friend list, as the API sends it."""
+
+    id: int
+    username: str
+    mine: FriendChoices
+    progress: Optional[FriendProgress]
+    plant: Optional[SharedPlant]
+    cheer: Optional[str]
+    cheered: bool

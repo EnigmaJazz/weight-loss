@@ -1,7 +1,7 @@
 ---
 date: 2026-12-27
 topic: r10-friends
-status: draft, waits for the owner's decisions D1-D6
+status: approved by the owner on 2026-12-27 (D1-D6 as recommended; the shared plant is built now)
 ---
 
 # R10 Friends: plan
@@ -46,7 +46,7 @@ Threat model: in scope are a user who sees data that was not shared, a guessed o
 | 1 | Friend codes, the friend list, the choices for each friend, the friend view, pause and remove | Codex or Gemini, because it opens data of one user to another |
 | 2 | Cheers and their notification | Same review, smaller |
 | 3 | Delete my account | Same review; it deletes data |
-| 4 | Shared weekly plant | Decide after two weeks of use of slices 1 and 2 |
+| 4 | Shared weekly plant (owner decision: build it now, not after two weeks) | Same review, smaller |
 
 ## Design notes
 

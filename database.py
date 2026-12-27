@@ -8,11 +8,12 @@ import threading
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from itertools import takewhile
-from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
+from typing import Any, Callable, Iterable, Iterator, Literal, Optional, Sequence
 
 from constants import (
     CHOSEN_SOURCE,
     DEFAULT_SETTINGS,
+    FRIENDS_MAX,
     HABIT_TYPES,
     QUIET_SOURCE,
     SAVED_MEALS_MAX,
@@ -28,6 +29,8 @@ from models import (
     DayTotal,
     ExerciseDayFacts,
     ExerciseEntry,
+    FriendChoices,
+    FriendLink,
     HabitEntry,
     HealthImport,
     HealthSample,
@@ -292,6 +295,37 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         token_hash TEXT NOT NULL UNIQUE,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         expires_at TEXT NOT NULL
+    );
+    """,
+    # ---- friends (R10) ----
+    # One code for each host. A friendship is two rows, one for each side, and a
+    # row holds the choices of ``user_id`` about ``friend_id``. A cheer from
+    # ``user_id`` to ``friend_id`` replaces the one of an earlier day.
+    """
+    CREATE TABLE IF NOT EXISTS friend_codes (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        code_hash TEXT NOT NULL UNIQUE,
+        expires_at TEXT NOT NULL
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS friends (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        since TEXT NOT NULL,
+        share_activity INTEGER NOT NULL DEFAULT 0,
+        paused INTEGER NOT NULL DEFAULT 0,
+        cheer_push INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (user_id, friend_id)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS cheers (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        cheer_key TEXT NOT NULL,
+        date TEXT NOT NULL,
+        PRIMARY KEY (user_id, friend_id)
     );
     """,
     # ---- email password reset (password-reset) ----
@@ -1146,6 +1180,22 @@ class Database:
             ).fetchall()
         return [_user_from_row(row) for row in rows]
 
+    def delete_user(self, user_id: int) -> None:
+        """Delete a user and every row they own, in one transaction. The tables
+        come from the schema, so a new table with a ``user_id`` is included.
+        Rows that point at the user from the other side of a friendship go with
+        the users row (ON DELETE CASCADE)."""
+        with self._tx() as conn:
+            tables = conn.execute(
+                "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c"
+                " WHERE m.type = 'table' AND c.name = 'user_id'"
+            ).fetchall()
+            for table in tables:
+                conn.execute(
+                    f"DELETE FROM {table['name']} WHERE user_id = ?", (user_id,)
+                )
+            conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
     # ---- identity: sessions ----
 
     def create_session(
@@ -1469,6 +1519,152 @@ class Database:
                 (user_id, date, notif_type, sent_at or _local_now()),
             )
 
+
+    # ---- friends (R10) ----
+
+    def set_friend_code(self, user_id: int, code_hash: str, expires_at: str) -> None:
+        """Store a new code; the user's previous code stops working."""
+        with self._tx() as conn:
+            conn.execute(
+                "INSERT INTO friend_codes (user_id, code_hash, expires_at)"
+                " VALUES (?, ?, ?)"
+                " ON CONFLICT(user_id) DO UPDATE SET"
+                " code_hash = excluded.code_hash, expires_at = excluded.expires_at",
+                (user_id, code_hash, expires_at),
+            )
+
+    def delete_friend_code(self, user_id: int) -> None:
+        with self._tx() as conn:
+            conn.execute("DELETE FROM friend_codes WHERE user_id = ?", (user_id,))
+
+    def get_friend_code_owner(self, code_hash: str) -> Optional[User]:
+        """The user who made a code that still works, or None."""
+        with self._tx() as conn:
+            return _code_owner(conn, code_hash)
+
+    def add_friend(
+        self, user_id: int, code_hash: str, day: date
+    ) -> Literal["added", "unknown", "own", "already", "full"]:
+        """Connect ``user_id`` with the owner of the code, and use up the code.
+        Any other result changes nothing."""
+        with self._tx() as conn:
+            owner = _code_owner(conn, code_hash)
+            if owner is None:
+                return "unknown"
+            if owner.id == user_id:
+                return "own"
+            if _are_friends(conn, user_id, owner.id):
+                return "already"
+            for person in (user_id, owner.id):
+                count = conn.execute(
+                    "SELECT COUNT(*) FROM friends WHERE user_id = ?", (person,)
+                ).fetchone()[0]
+                if count >= FRIENDS_MAX:
+                    return "full"
+            conn.executemany(
+                "INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, ?)",
+                [
+                    (user_id, owner.id, day.isoformat()),
+                    (owner.id, user_id, day.isoformat()),
+                ],
+            )
+            conn.execute("DELETE FROM friend_codes WHERE user_id = ?", (owner.id,))
+        return "added"
+
+    def list_friends(self, user_id: int, day: date) -> list[FriendLink]:
+        """The friends of one user by name, with both sides' choices and the
+        cheers of ``day``."""
+        with self._tx() as conn:
+            rows = conn.execute(
+                "SELECT mine.friend_id, users.username, mine.since,"
+                " mine.share_activity, mine.paused, mine.cheer_push,"
+                " theirs.share_activity AS friend_shares_activity,"
+                " theirs.paused AS friend_paused,"
+                " received.cheer_key AS cheer, sent.cheer_key AS sent"
+                " FROM friends mine"
+                " JOIN friends theirs ON theirs.user_id = mine.friend_id"
+                " AND theirs.friend_id = mine.user_id"
+                " JOIN users ON users.id = mine.friend_id"
+                " LEFT JOIN cheers received ON received.user_id = mine.friend_id"
+                " AND received.friend_id = mine.user_id AND received.date = ?"
+                " LEFT JOIN cheers sent ON sent.user_id = mine.user_id"
+                " AND sent.friend_id = mine.friend_id AND sent.date = ?"
+                " WHERE mine.user_id = ? ORDER BY users.username",
+                (day.isoformat(), day.isoformat(), user_id),
+            ).fetchall()
+        return [
+            FriendLink(
+                friend_id=row["friend_id"],
+                username=row["username"],
+                since=row["since"],
+                mine=FriendChoices(
+                    share_activity=bool(row["share_activity"]),
+                    paused=bool(row["paused"]),
+                    cheer_push=bool(row["cheer_push"]),
+                ),
+                friend_shares_activity=bool(row["friend_shares_activity"]),
+                friend_paused=bool(row["friend_paused"]),
+                cheer=row["cheer"],
+                cheered=row["sent"] is not None,
+            )
+            for row in rows
+        ]
+
+    def update_friend_choices(
+        self,
+        user_id: int,
+        friend_id: int,
+        share_activity: Optional[bool] = None,
+        paused: Optional[bool] = None,
+        cheer_push: Optional[bool] = None,
+    ) -> bool:
+        """Change the user's own choices about a friend; None keeps a choice.
+        Returns whether the two are friends."""
+        with self._tx() as conn:
+            cursor = conn.execute(
+                "UPDATE friends SET share_activity = COALESCE(?, share_activity),"
+                " paused = COALESCE(?, paused), cheer_push = COALESCE(?, cheer_push)"
+                " WHERE user_id = ? AND friend_id = ?",
+                (share_activity, paused, cheer_push, user_id, friend_id),
+            )
+            return cursor.rowcount > 0
+
+    def remove_friend(self, user_id: int, friend_id: int) -> bool:
+        """End a friendship for both sides and delete the cheers between them."""
+        both = (user_id, friend_id, friend_id, user_id)
+        with self._tx() as conn:
+            for table in ("cheers", "friends"):
+                cursor = conn.execute(
+                    f"DELETE FROM {table} WHERE (user_id = ? AND friend_id = ?)"
+                    " OR (user_id = ? AND friend_id = ?)",
+                    both,
+                )
+            return cursor.rowcount > 0
+
+    def add_cheer(
+        self, user_id: int, friend_id: int, cheer_key: str, day: date
+    ) -> Literal["muted", "push", "already", "unknown"]:
+        """Store the one cheer of ``day`` from a user to a friend. "push" and
+        "muted" both store it; "muted" means that the friend wants no
+        notification."""
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT cheer_push FROM friends WHERE user_id = ? AND friend_id = ?",
+                (friend_id, user_id),
+            ).fetchone()
+            if row is None:
+                return "unknown"
+            cursor = conn.execute(
+                "INSERT INTO cheers (user_id, friend_id, cheer_key, date)"
+                " VALUES (?, ?, ?, ?)"
+                " ON CONFLICT(user_id, friend_id) DO UPDATE SET"
+                " cheer_key = excluded.cheer_key, date = excluded.date"
+                " WHERE cheers.date != excluded.date",
+                (user_id, friend_id, cheer_key, day.isoformat()),
+            )
+            if cursor.rowcount == 0:
+                return "already"
+        return "push" if row["cheer_push"] else "muted"
 
     # ---- health import (R4) ----
 
@@ -2386,6 +2582,24 @@ def _momentum_day_rows(
 async def run_db(func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     """Run a synchronous Database method on a thread so callers stay async."""
     return await asyncio.to_thread(func, *args, **kwargs)
+
+
+def _code_owner(conn: sqlite3.Connection, code_hash: str) -> Optional[User]:
+    """The user who made a friend code that has not expired."""
+    row = conn.execute(
+        "SELECT users.* FROM friend_codes"
+        " JOIN users ON users.id = friend_codes.user_id"
+        " WHERE friend_codes.code_hash = ? AND friend_codes.expires_at > ?",
+        (code_hash, _utc_now()),
+    ).fetchone()
+    return _user_from_row(row) if row is not None else None
+
+
+def _are_friends(conn: sqlite3.Connection, user_id: int, friend_id: int) -> bool:
+    return conn.execute(
+        "SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?",
+        (user_id, friend_id),
+    ).fetchone() is not None
 
 
 def _user_from_row(row: sqlite3.Row) -> User:

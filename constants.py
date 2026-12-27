@@ -196,6 +196,14 @@ IMPORT_SLEEP_AWAKE_STAGES: tuple[str, ...] = ("1", "3", "7")
 IMPORT_SLEEP_AWAKE_NAMES: tuple[str, ...] = ("awake", "awake_in_bed", "out_of_bed")
 IMPORT_SLEEP_IN_BED = "in_bed"
 
+# ---- friends (R10, friends.py) ----
+
+# No 0, O, 1, I or L: people read a code aloud or copy it by hand.
+FRIEND_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+FRIEND_CODE_LENGTH = 8
+FRIEND_CODE_HOURS = 24
+FRIENDS_MAX = 10
+
 # ---- achievements (r2-achievements) ----
 
 # Achievement catalogue as ordered (key, title) pairs. Order is normative:
