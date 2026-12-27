@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -48,8 +48,10 @@ function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function toast(msg) {
+/* `onTap` runs when the user taps the message. */
+function toast(msg, onTap = null) {
   toastEl.textContent = msg;
+  toastEl.onclick = onTap;
   toastEl.hidden = false;
   // Class-swap reveal: paint the base state first so the .is-visible
   // opacity/transform transition actually animates (no @starting-style).
@@ -221,6 +223,8 @@ function setSignedInFrame(signedIn) {
 }
 
 function showAuthScreen() {
+  recipeAccount += 1;
+  showRecipeJob(null);
   $("password-form").reset();
   authScreen.hidden = false;
   onboardingScreen.hidden = true;
@@ -763,6 +767,7 @@ async function loadData() {
   // S4a payloads feed both Today (quests card + chip) and the Journey cards;
   // the journey momentum fetch is separate and failure-scoped (S4b).
   void loadTell();
+  void checkRecipe();
   const r1 = await loadQuestsAndXp();
   await loadJourneyCards(r1.quests, r1.xp);
   await loadRestDays();
@@ -1315,12 +1320,15 @@ function addMeal(ev) {
   ev.preventDefault();
   const name = $("meal-name").value.trim();
   const calories = Number($("meal-calories").value);
+  const from = openedRecipe;
   return saveLog(ev.target, "/api/meals", {
     date: $("meal-date").value || todayLocal(),
     calories,
     time: $("meal-time").value || null,
     description: name || null,
-  }, "Meal saved", $("meal-keep").checked ? () => postSavedMeal(name, calories) : null);
+  }, "Meal saved", $("meal-keep").checked ? () => postSavedMeal(name, calories) : null, () => {
+    if (from && from === recipeJob?.id) dropRecipeJob();
+  });
 }
 
 /* ---- streaks ------------------------------------------------------------ */
@@ -2863,8 +2871,9 @@ function postJson(url, payload, method = "POST") {
 }
 
 /* Send one entry. An error stays in the steps, with the entry still there.
- * `first` runs before the entry, so a second try cannot log the entry twice. */
-async function saveLog(form, url, payload, message, first = null) {
+ * `first` runs before the entry, so a second try cannot log the entry twice.
+ * `then` runs after a good save. */
+async function saveLog(form, url, payload, message, first = null, then = null) {
   const submit = form.querySelector('[type="submit"]');
   if (submit.disabled) return;
   submit.disabled = true;
@@ -2879,6 +2888,7 @@ async function saveLog(form, url, payload, message, first = null) {
     submit.disabled = false;
   }
   closeLog();
+  then?.();
   toast(message);
   try {
     await loadData();
@@ -3411,6 +3421,7 @@ async function saveTell(ev) {
 /* ---- calories from a photo of a recipe or a plate ------------------------ */
 
 const PHOTO_SIDE = 1600; // pixels; the server refuses more than 2000
+const RECIPE_SIDE = 3000; // small print needs more; also the limit of the server
 let photoRead = null; // the AbortController of the photo that the model reads
 let recipe = null; // what the model found in the photo of a recipe
 
@@ -3423,21 +3434,29 @@ function showPlateAsk(open) {
 
 function hidePhoto() {
   showPlateAsk(false);
+  clearQuestions();
   $("photo-result").hidden = true;
   for (const id of ["recipe-makes", "recipe-eaten"]) $(id).value = "";
+}
+
+/* The meal on the screen is no longer the one of the recipe photo. */
+function clearQuestions() {
+  $("recipe-questions").replaceChildren();
+  openedRecipe = null;
 }
 
 /* A new photo replaces the last one, so the numbers of the last one go. */
 function clearPhotoMeal() {
   if ($("photo-result").hidden) return;
+  clearQuestions();
   $("photo-result").hidden = true;
   for (const id of ["meal-calories", "meal-name", "recipe-makes", "recipe-eaten"]) $(id).value = "";
 }
 
 /* A smaller JPEG copy. The copy has no location or other data of the photo. */
-async function shrinkPhoto(file) {
+async function shrinkPhoto(file, side) {
   const photo = await createImageBitmap(file);
-  const { width, height } = fitWithin(photo.width, photo.height, PHOTO_SIDE);
+  const { width, height } = fitWithin(photo.width, photo.height, side);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -3455,13 +3474,14 @@ function setPhotoReading(reading) {
 }
 
 function photoError(err) {
+  if (err.message.startsWith("409: ")) return "I am still reading your last recipe. Wait for it, or stop it on the Today page.";
   if (err.message.startsWith("429: ")) return `I need a rest: ${err.message.slice(5)}.`;
   return "I cannot read photos at the moment.";
 }
 
 /* Send the photo from a file input. `send` gives the request for the small
  * photo, `show` returns false when the model found nothing. */
-async function readPhoto(input, { send, show, nothing }) {
+async function readPhoto(input, { side, send, show, nothing }) {
   const [file] = input.files;
   input.value = ""; // the same photo can be chosen again
   if (!file || photoRead) return;
@@ -3474,7 +3494,7 @@ async function readPhoto(input, { send, show, nothing }) {
   let answer = null;
   let error = nothing;
   try {
-    const photo = await shrinkPhoto(file).catch(() => null);
+    const photo = await shrinkPhoto(file, side).catch(() => null);
     if (photo) {
       const { url, type, body } = await send(photo);
       answer = await fetchJson(url, { method: "POST", headers: { "Content-Type": type }, body, signal: read.signal });
@@ -3490,13 +3510,21 @@ async function readPhoto(input, { send, show, nothing }) {
   if (!answer || !show(answer)) showLogError(error);
 }
 
+/* The server reads in the background, so the steps close and the user continues. */
 function readRecipe() {
   clearPhotoMeal();
   hidePhoto();
+  const date = $("meal-date").value || todayLocal();
+  const time = $("meal-time").value || (date === todayLocal() ? new Date().toTimeString().slice(0, 5) : "");
   return readPhoto($("recipe-file"), {
-    send: (photo) => ({ url: "/api/recipe/read", type: "image/jpeg", body: photo }),
-    show: showRecipe,
-    nothing: "I found no recipe in this photo. Make sure that the ingredients are in it.",
+    side: RECIPE_SIDE,
+    send: (photo) => ({ url: `${RECIPE_URL}?${new URLSearchParams({ date, time })}`, type: "image/jpeg", body: photo }),
+    show: ({ job }) => {
+      closeLog();
+      showRecipeJob(job);
+      toast(recipeJobRow("reading").text);
+      return true;
+    },
   });
 }
 
@@ -3513,19 +3541,20 @@ function readPlate() {
   const name = $("plate-name").value.trim();
   const weight = Number($("plate-weight").value) || null;
   return readPhoto($("plate-file"), {
+    side: PHOTO_SIDE,
     send: async (photo) => ({ url: "/api/plate/read", type: "application/json", body: JSON.stringify({ photo: await base64Of(photo), name, weight_g: weight }) }),
     show: ({ plate }) => showPlate(plate, name),
     nothing: "I see no food in this photo. Try a different one.",
   });
 }
 
+/* `foods` is a list of [words, food]. */
 function showPhoto(notes, foods) {
   $("photo-note").textContent = notes.join(" ");
   $("photo-details").hidden = !foods.length;
-  $("photo-details").open = false;
-  $("photo-foods").replaceChildren(...foods.map((item) => {
+  $("photo-foods").replaceChildren(...foods.map(([words, food]) => {
     const li = document.createElement("li");
-    li.textContent = `${item.name}, ${item.grams} g: ${item.kcal} kcal`;
+    li.textContent = `${words}, ${food.grams} g: ${food.kcal} kcal`;
     return li;
   }));
   $("photo-result").hidden = false;
@@ -3534,39 +3563,139 @@ function showPhoto(notes, foods) {
 /* The boxes for the name and the weight stay open, so that the user can try again. */
 function showPlate(plate, name) {
   if (!plate) return false;
+  clearQuestions();
+  $("photo-details").open = false;
   $("recipe-portions").hidden = true;
   if (name) $("meal-name").value = name;
   $("meal-calories").value = Math.max(1, plate.foods.reduce((sum, item) => sum + item.kcal, 0));
   showPhoto([plate.weighed
     ? "This is an estimate from the photo and your weight. Check the foods below."
-    : "This is a rough estimate, because I had to guess the weight. Check the foods below."], plate.foods);
+    : "This is a rough estimate, because I had to guess the weight. Check the foods below."], plate.foods.map((food) => [food.name, food]));
   return true;
 }
 
-function showRecipe(answer) {
-  ({ recipe } = answer);
-  if (!recipe) return false;
-  const { title, servings, printed_kcal: printed, ingredients, left_out: leftOut } = recipe;
-  $("meal-name").value = title;
+function showRecipe(found) {
+  recipe = found;
+  const servings = recipe.servings || recipe.other_servings;
+  $("meal-name").value = recipe.title;
   $("recipe-portions").hidden = false;
-  $("recipe-makes-label").hidden = Boolean(printed);
+  $("recipe-makes-label").hidden = Boolean(recipe.printed_kcal);
   $("recipe-makes").value = servings ?? "";
   $("recipe-eaten").value = 1;
-  const notes = [printed
-    ? `The recipe says ${Math.round(printed)} kcal for one portion.`
-    : "This is an estimate from the ingredients. Check them below."];
-  if (!printed && leftOut) notes.push(`I could not use ${leftOut} of them, so the number is too low.`);
-  const uncounted = ingredients.filter((item) => !item.grams).map((item) => item.name);
-  if (!printed && uncounted.length) notes.push(`Not counted, because the recipe gives no amount: ${uncounted.join(", ")}.`);
-  if (!printed && !servings) notes.push("How many portions does the recipe make?");
-  showPhoto(notes, printed ? [] : ingredients.filter((item) => item.grams));
+  $("photo-details").open = false;
+  $("recipe-questions").replaceChildren(...recipe.ingredients.filter((item) => item.ask).map(recipeQuestion));
+  showRecipeFoods();
+}
+
+function showRecipeFoods() {
+  showPhoto(recipeNotes(recipe), recipe.printed_kcal ? [] : recipe.ingredients
+    .filter((item) => recipeFood(item)?.grams)
+    .map((item) => {
+      const words = recipeText(item.useOther ? item.other : item.text);
+      return [item.other && !item.ask ? `${words} (or "${recipeText(item.other)}")` : words, recipeFood(item)];
+    }));
   fillRecipeCalories();
-  return true;
+}
+
+/* No answer is chosen, and the browser stops the save until there is one. */
+function recipeQuestion(item, number) {
+  const box = document.createElement("fieldset");
+  const legend = document.createElement("legend");
+  legend.textContent = "Which is correct?";
+  box.append(legend, ...[[item.text, item.food], [item.other, item.other_food]].map(([text, food], i) => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = `recipe-question-${number}`;
+    input.required = true;
+    input.addEventListener("change", () => {
+      item.useOther = i === 1;
+      showRecipeFoods();
+    });
+    label.append(input, `${recipeText(text)} (${food ? `${food.kcal} kcal` : "calories not known"})`);
+    return label;
+  }));
+  return box;
 }
 
 /* Without the number of portions there is no sum, so the field stays empty. */
 function fillRecipeCalories() {
   $("meal-calories").value = recipeCalories(recipe, Number($("recipe-makes").value), Number($("recipe-eaten").value)) ?? "";
+}
+
+/* ---- a recipe photo that the server reads ---- */
+
+const RECIPE_URL = "/api/recipe/read";
+const RECIPE_POLL_MS = 4000; // less than RECIPE_NOTICE_WAIT_S of the server
+const RECIPE_KEY = "recipe-job"; // the id of a photo with no answer from the user yet
+let recipeJob = null; // the last answer of the server
+let recipeTimer = null;
+let openedRecipe = null; // the id of the photo that filled the meal step
+let droppedRecipe = null; // the id of a photo that the user stopped, deleted or saved
+let recipeAccount = 0; // changes at each sign-out, so that a late answer is not shown
+
+function showRecipeJob(job) {
+  recipeJob = job;
+  if (job && job.state !== "lost") localStorage.setItem(RECIPE_KEY, job.id);
+  else localStorage.removeItem(RECIPE_KEY);
+  $("recipe-job").hidden = !job;
+  clearTimeout(recipeTimer);
+  if (!job) return;
+  const { text, open, drop } = recipeJobRow(job.state);
+  if ($("recipe-job-text").textContent !== text) $("recipe-job-text").textContent = text;
+  $("recipe-job-open").hidden = !open;
+  $("recipe-job-open").textContent = open ?? "";
+  $("recipe-job-drop").textContent = drop;
+  if (job.state === "reading") recipeTimer = setTimeout(checkRecipe, RECIPE_POLL_MS);
+}
+
+/* A page on the screen tells the server that it shows the result, and then the
+ * server sends no notification. */
+async function checkRecipe() {
+  clearTimeout(recipeTimer);
+  if (document.hidden || trackerEl.hidden) return;
+  const before = recipeJob;
+  const account = recipeAccount;
+  let job;
+  try {
+    ({ job } = await fetchJson(RECIPE_URL));
+  } catch (_) {
+    if (before?.state === "reading" && account === recipeAccount) recipeTimer = setTimeout(checkRecipe, RECIPE_POLL_MS);
+    return;
+  }
+  if (recipeJob !== before || account !== recipeAccount) return; // the user sent or stopped a photo in the meantime
+  if (job && job.id === droppedRecipe) job = null; // the server did not delete it yet
+  if (!job && localStorage.getItem(RECIPE_KEY)) job = { id: "", state: "lost" };
+  if (!job && before?.state === "lost") return;
+  showRecipeJob(job);
+  if (job?.id && job.state !== "reading" && !document.hidden && (before?.state === "reading" || $("recipe-job").checkVisibility())) {
+    void fetchJson(`${RECIPE_URL}/${job.id}/seen`, { method: "POST" }).catch(() => {});
+  }
+  if (before?.state === "reading" && job && job.state !== "reading") {
+    toast(recipeJobRow(job.state).text, job.state === "ready" ? openRecipeJob : null);
+  }
+}
+
+function openRecipeJob() {
+  if (!recipeJob || $("log-flow").open) return;
+  const { id, state, date, time, recipe: found } = recipeJob;
+  openLog("log-meal");
+  if (state !== "ready") {
+    $("recipe-file").click();
+    return;
+  }
+  $("meal-date").value = date;
+  $("meal-time").value = time ?? "";
+  showLogWhen("meal");
+  showRecipe(structuredClone(found)); // the choices stay out of the saved answer
+  openedRecipe = id;
+}
+
+function dropRecipeJob() {
+  const id = recipeJob?.id;
+  droppedRecipe = id;
+  showRecipeJob(null);
+  if (id) void fetchJson(`${RECIPE_URL}/${id}`, { method: "DELETE" }).catch(() => {});
 }
 
 /* The page loads once, after the steps close, so the rewards show once. */
@@ -5002,6 +5131,9 @@ async function init() {
   for (const name of ["tell", "coach"]) $(`${name}-speak`).addEventListener("click", () => void speak(name));
   $("recipe-pick").addEventListener("click", () => $("recipe-file").click());
   $("recipe-file").addEventListener("change", readRecipe);
+  $("recipe-job-open").addEventListener("click", openRecipeJob);
+  $("recipe-job-drop").addEventListener("click", dropRecipeJob);
+  document.addEventListener("visibilitychange", checkRecipe);
   $("plate-pick").addEventListener("click", () => showPlateAsk($("plate-ask").hidden));
   $("plate-choose").addEventListener("click", () => {
     if ($("plate-weight").reportValidity()) $("plate-file").click();

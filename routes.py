@@ -5,6 +5,7 @@ import base64
 import hmac
 import json
 import re
+import secrets
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -13,7 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal, Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.datastructures import State
 from pydantic import (
@@ -67,6 +68,8 @@ from constants import (
     PHOTO_TIMEOUT_S,
     PLATE_MAX_GRAMS,
     QUIET_SOURCE,
+    RECIPE_PHOTO_MAX_BYTES,
+    RECIPE_PHOTO_MAX_SIDE,
     RECOMMEND_HISTORY_DAYS,
     RESET_TOKEN_EXPIRY_SECONDS,
     REST_DAYS_PER_SPAN,
@@ -102,6 +105,7 @@ from models import (
     MoodEntry,
     Quest,
     QuestPlan,
+    RecipeJob,
     User,
     WeightEntry,
     XpState,
@@ -119,11 +123,13 @@ import notifications
 import plate
 import quests
 import recipe
+import recipe_reader
 import recommend
 import records
 import rest
 import saved_meals
 import xp
+from messages import RECIPE_MESSAGES
 from quest_catalogue import DEFAULT_QUEST_LEVEL, QUEST_LEVELS
 from rewards import (
     compute_baseline,
@@ -1160,6 +1166,7 @@ async def delete_account(
     )
     if not correct:
         raise HTTPException(status_code=403, detail="the password is wrong")
+    request.app.state.recipe_jobs.drop(user.id)
     await run_db(db.delete_user, user.id)
     request.app.state.account_throttle.clear(account)
     response.delete_cookie(SESSION_COOKIE_NAME, path=SESSION_COOKIE_PATH)
@@ -1619,27 +1626,99 @@ async def dictate(
 async def _ask_about_photo(
     state: State, user: User, photo: bytes, body: dict[str, Any]
 ) -> str:
-    """The model's answer about ``photo``. Both kinds of photo share one limit."""
+    """The model's answer about ``photo`` of a plate."""
     if not recipe.is_small_jpeg(photo):
         raise HTTPException(status_code=422, detail="the photo must be a small JPEG")
     _refuse_wait(state.photo_limit.take(user.id, time.monotonic()))
     return await _ask_model(state, body, PHOTO_TIMEOUT_S)
 
 
-@router.post("/api/recipe/read")
-async def read_recipe(
-    request: Request, user: User = Depends(require_user)
+def _recipe_job_view(job: Optional[RecipeJob]) -> dict[str, Any]:
+    if job is None:
+        return {"job": None}
+    return {"job": {
+        "id": job.id, "state": job.state, "date": job.date, "time": job.time,
+        "recipe": asdict(job.recipe) if job.recipe else None,
+    }}
+
+
+async def _push_recipe(state: State, user_id: int, job: RecipeJob) -> None:
+    """Tell a user whose app is closed. The dish stays out of the message."""
+    subscriptions = await run_db(state.db.list_subscriptions, user_id)
+    if subscriptions:
+        title, body = RECIPE_MESSAGES[job.state]
+        await notifications.send_to_user(
+            state.db, user_id, subscriptions, title, body, state.vapid, notif_type="recipe"
+        )
+
+
+@router.post("/api/recipe/read", status_code=202)
+async def start_recipe(
+    request: Request,
+    meal_date: str = Query(alias="date"),
+    meal_time: Optional[str] = Query(None, alias="time"),
+    user: User = Depends(require_user),
 ) -> dict[str, Any]:
-    """Read the recipe in one JPEG photo, sent as the request body. This stores
-    nothing: the photo goes only to the model at WEIGHT_LOSS_AI_URL."""
+    """Begin to read the recipe in one JPEG photo, sent as the request body. The
+    photo goes only to a temporary folder and to the model at
+    WEIGHT_LOSS_AI_URL. ``date`` and ``time`` are for the meal."""
     state = request.app.state
     if not state.ai_url:
         raise HTTPException(status_code=503, detail="not available")
-    photo = await _read_body(request, PHOTO_MAX_BYTES)
-    with _model_faults():
-        answer = await _ask_about_photo(state, user, photo, recipe.build_request(photo))
-        reading = recipe.read_answer(answer)
-    return {"recipe": asdict(reading) if reading else None}
+    try:
+        job = RecipeJob(
+            secrets.token_urlsafe(12), _valid_date(meal_date), _valid_activity_time(meal_time)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    jobs = state.recipe_jobs
+    # Before the body, so that one user cannot fill the memory with photos.
+    if jobs.is_reading(user.id):
+        raise HTTPException(status_code=409, detail="a photo is in progress")
+    _refuse_wait(state.photo_limit.take(user.id, time.monotonic()))
+    photo = await _read_body(request, RECIPE_PHOTO_MAX_BYTES)
+    if not recipe.is_small_jpeg(photo, RECIPE_PHOTO_MAX_SIDE):
+        raise HTTPException(status_code=422, detail="the photo must be a small JPEG")
+    if jobs.is_reading(user.id):  # another photo came first
+        raise HTTPException(status_code=409, detail="a photo is in progress")
+
+    async def ask(body: dict[str, Any]) -> str:
+        return await _ask_model(state, body, PHOTO_TIMEOUT_S)
+
+    jobs.start(
+        user.id, job,
+        lambda: recipe_reader.read_or_once(state.recipe_ocr_python, photo, ask),
+        lambda done: _push_recipe(state, user.id, done),
+    )
+    return _recipe_job_view(job)
+
+
+@router.get("/api/recipe/read")
+async def get_recipe(
+    request: Request, user: User = Depends(require_user)
+) -> dict[str, Any]:
+    """The recipe photo of this user that is in progress or that has a result."""
+    return _recipe_job_view(request.app.state.recipe_jobs.get(user.id))
+
+
+@router.post("/api/recipe/read/{job_id}/seen")
+async def see_recipe(
+    job_id: str, request: Request, user: User = Depends(require_user)
+) -> dict[str, bool]:
+    """The app showed the result, so the user needs no notification."""
+    job = request.app.state.recipe_jobs.get(user.id)
+    if job is None or job.id != job_id or job.state == "reading":
+        return {"seen": False}
+    job.seen = True
+    return {"seen": True}
+
+
+@router.delete("/api/recipe/read/{job_id}")
+async def drop_recipe(
+    job_id: str, request: Request, user: User = Depends(require_user)
+) -> dict[str, bool]:
+    """Stop the reading, or forget the result."""
+    return {"deleted": request.app.state.recipe_jobs.drop(user.id, job_id)}
 
 
 @router.post("/api/plate/read")

@@ -16,6 +16,7 @@ os.environ["WEIGHT_LOSS_INVITE_CODE"] = INVITE_CODE
 # Tests never call the live model; a test that needs one sets app.state.ai_url.
 os.environ["WEIGHT_LOSS_AI_URL"] = ""
 os.environ["WEIGHT_LOSS_DICTATION_PROGRAM"] = ""
+os.environ["WEIGHT_LOSS_RECIPE_OCR_PYTHON"] = ""
 
 from datetime import date, timedelta
 

@@ -21,6 +21,7 @@ from constants import (
     DICTATION_REQUESTS_PER_HOUR,
     NL_REQUESTS_PER_HOUR,
     PHOTO_REQUESTS_PER_HOUR,
+    RECIPE_OCR_PYTHON,
     STATIC_DIR,
     SW_PATH,
     THROTTLE_FREE_PER_ACCOUNT,
@@ -30,6 +31,7 @@ from constants import (
 )
 from database import Database
 from notifications import load_or_generate_vapid
+from recipe_jobs import RecipeJobs
 from routes import router
 from scheduler import scheduler_loop
 from throttle import RateLimit, Throttle
@@ -99,6 +101,8 @@ def init_app_state(
     app.state.dictation_lock = asyncio.Lock()
     app.state.dictation_limit = RateLimit(DICTATION_REQUESTS_PER_HOUR, 60 * 60)
     app.state.photo_limit = RateLimit(PHOTO_REQUESTS_PER_HOUR, 60 * 60)
+    app.state.recipe_ocr_python = RECIPE_OCR_PYTHON
+    app.state.recipe_jobs = RecipeJobs()
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.
     app.state.version = _cache_stamp()
@@ -126,6 +130,7 @@ def create_app(
             with suppress(asyncio.CancelledError):
                 await scheduler_task
             logger.info("scheduler stopped")
+        await app.state.recipe_jobs.close()
         app.state.db.close()
 
     app = FastAPI(title=APP_NAME, lifespan=lifespan)

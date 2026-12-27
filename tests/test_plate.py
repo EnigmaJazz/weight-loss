@@ -167,6 +167,6 @@ async def test_plates_and_recipes_share_one_limit_for_each_user(
     for _ in range(PHOTO_REQUESTS_PER_HOUR):
         assert (await _read(alice)).status_code == 200
     assert (await _read(alice)).status_code == 429
-    recipe = await alice.post("/api/recipe/read", content=JPEG)
+    recipe = await alice.post("/api/recipe/read?date=2026-12-27", content=JPEG)
     assert recipe.status_code == 429
     assert (await _read(bob)).status_code == 200

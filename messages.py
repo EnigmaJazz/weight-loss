@@ -206,6 +206,14 @@ OPEN_QUESTS_MESSAGES: tuple[Message, ...] = (
     ("A quest for you", "{quest}. One small step, one flower."),
 )
 
+# Sent when a recipe photo is read and the app is closed, by RecipeJob.state.
+# These words show on a locked phone, so they never name the dish.
+RECIPE_MESSAGES: dict[str, Message] = {
+    "ready": ("Your recipe is ready", "Open Thrivefox to check it."),
+    "nothing": ("I found no recipe in your photo", "Open Thrivefox to try again."),
+    "failed": ("I could not read your recipe", "Open Thrivefox to try again."),
+}
+
 # Sent when the user earns a checkpoint. pick_celebration puts the percentage
 # of the goal in place of {percent}.
 CELEBRATION_MESSAGES: tuple[Message, ...] = (

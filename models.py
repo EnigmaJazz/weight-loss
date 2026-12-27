@@ -589,6 +589,107 @@ class RecipeReading:
 
 
 @dataclass
+class TextLine:
+    """One line of text that recipe_ocr.py found in a photo. The corners of
+    ``box`` go from the top left, clockwise, in pixels."""
+
+    text: str
+    box: list[tuple[int, int]]
+    score: float = 1.0
+    gap: bool = False  # more white space than usual above it
+
+    @property
+    def x(self) -> int:
+        return self.box[0][0]
+
+    @property
+    def y(self) -> int:
+        return self.box[0][1]
+
+    @property
+    def bottom(self) -> int:
+        return max(y for _, y in self.box)
+
+    @property
+    def high(self) -> int:
+        return max(self.box[3][1] - self.y, 1)
+
+
+@dataclass
+class RecipeParts:
+    """Which text lines hold which part of a recipe, as line numbers."""
+
+    title: list[int] = field(default_factory=list)
+    servings: list[int] = field(default_factory=list)
+    calories: list[int] = field(default_factory=list)
+    ingredients: list[list[int]] = field(default_factory=list)
+    left_out: list[int] = field(default_factory=list)  # possibly an ingredient
+
+
+@dataclass
+class LineCrop:
+    """An enlarged picture of some text lines of block number ``block``.
+    ``first`` and ``last``: it holds the start and the end of its column."""
+
+    block: int
+    lines: list[int]
+    first: bool
+    last: bool
+
+
+@dataclass
+class CheckedText:
+    """One ingredient after the comparison of the two readings. ``other`` is the
+    reading that was not chosen: None when both agree, "" when it saw nothing."""
+
+    text: str
+    other: Optional[str] = None
+
+
+@dataclass
+class CheckedFood(CheckedText):
+    """An ingredient with its weight and calories for both readings. None means
+    that the model gave no usable number."""
+
+    food: Optional[PhotoFood] = None
+    other_food: Optional[PhotoFood] = None
+    ask: bool = False  # the user must choose between the two readings
+    check_weight: bool = False  # the food does not weigh what the text says
+
+
+@dataclass
+class CheckedRecipe:
+    """A recipe that was read two times. An ``other_`` value is the second
+    reading where it differs. ``left_out`` holds lines near the ingredients that
+    are possibly an ingredient, and ``unused`` counts foods without a usable
+    number. ``read_twice`` is False for the single reading."""
+
+    title: str
+    servings: Optional[int] = None
+    other_servings: Optional[int] = None
+    printed_kcal: Optional[int] = None
+    other_printed_kcal: Optional[int] = None
+    ingredients: list[CheckedFood] = field(default_factory=list)
+    left_out: list[str] = field(default_factory=list)
+    unused: int = 0
+    read_twice: bool = True
+
+
+@dataclass
+class RecipeJob:
+    """A recipe photo that the server reads in the background. ``state`` is
+    "reading", "ready", "nothing" (no recipe in the photo) or "failed". ``date``
+    and ``time`` are for the meal. It is only in memory."""
+
+    id: str
+    date: str
+    time: Optional[str]
+    state: str = "reading"
+    recipe: Optional[CheckedRecipe] = None
+    seen: bool = False  # the app showed the result, so no notification is necessary
+
+
+@dataclass
 class PlateReading:
     """What the model saw on a plate, for the user to check. ``weighed`` is
     False when the weights are the model's guess."""
