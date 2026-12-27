@@ -28,6 +28,7 @@ Shipped:
 Backlog:
 - [x] **Island theme polish (R2A)** — Duolingo-style fox at every island stage, 16 progressive collectible plants, richer scenery, coloured quest badges; presentation-only (R10); strategy §RELEASE 2A. PRs #69–#76.
 - [x] **Accent colour selection (R2B)** — per-user accent colour (purple explicitly requested by a user, plus a small curated set: teal/blue/green/orange), token-only, extends the three-state theme preference; strategy §RELEASE 2B. **Done — PR #67.**
-- [ ] Mascot personality pass — reuse the fox from `static/icons/`; reaction states on milestones/streaks (strategy: World/Coach surfaces, later releases).
+- [x] Mascot personality pass — the fox has arms and a pose for each context (PR #93), gardens, and reads a book while a photo is read (PR #121).
 - [ ] **Ongoing asset improvement (R2A+) — CONTINUOUS** — the reference-style fox + icon regen was a significant improvement; keep iterating on the icon/illustration assets: refine the PWA icons, plant artwork polish, fox pose variants, favicon/metadata treatment, and any asset the reference set can inform. Low-frequency maintenance item; pick up whenever asset polish is wanted (does NOT gate R2A delivery).
-- [ ] Coach (R6) + World screens — personalised recommendations and progression maps per strategy.
+- [x] Coach (R6) — PRs #112, #113, #115, #116.
+- [ ] World expansion (R7) — progression maps per strategy.
