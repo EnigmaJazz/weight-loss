@@ -25,10 +25,12 @@ from py_vapid import Vapid
 import ai_client
 import mailer
 from auth import (
+    generate_friend_code,
     generate_import_key,
     generate_password_salt,
     generate_reset_token,
     generate_session_token,
+    hash_friend_code,
     hash_import_key,
     hash_password,
     hash_reset_token,
@@ -46,6 +48,8 @@ from constants import (
     DAILY_PLANT_SPOTS,
     EASED_SOURCE,
     EXERCISE_TYPES,
+    FRIEND_CODE_HOURS,
+    FRIENDS_MAX,
     HABIT_TYPES,
     IMPORT_CHART_DAYS,
     IMPORT_MAX_BODY_BYTES,
@@ -108,6 +112,7 @@ import collectibles
 import day_limit
 import health_import
 import dictation
+import friends
 import momentum
 import nl_log
 import notifications
@@ -321,6 +326,47 @@ class ChangePasswordIn(BaseModel):
     @classmethod
     def validate_new_password(cls, value: str) -> str:
         return _valid_password(value)
+
+
+class DeleteAccountIn(BaseModel):
+    """Body for POST /api/auth/delete-account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    password: str
+
+
+class FriendCodeIn(BaseModel):
+    """Body for POST /api/friends and /api/friends/check."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(max_length=40)
+
+
+class FriendChoicesIn(BaseModel):
+    """Body for PUT /api/friends/{id}; a missing field keeps its value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    share_activity: Optional[bool] = None
+    paused: Optional[bool] = None
+    cheer_push: Optional[bool] = None
+
+
+class CheerIn(BaseModel):
+    """Body for POST /api/friends/{id}/cheer: a key of the fixed list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str
+
+    @field_validator("key")
+    @classmethod
+    def validate_key(cls, value: str) -> str:
+        if value not in friends.CHEERS:
+            raise ValueError("unknown cheer")
+        return value
 
 
 # ---- request bodies -----------------------------------------------------
@@ -1094,6 +1140,30 @@ async def change_password(
     await run_db(db.change_user_password, user.id, password_hash, salt, session)
     request.app.state.account_throttle.clear(account)
     logger.info("password changed for user %s", user.username)
+    return {"ok": True}
+
+
+@router.post("/api/auth/delete-account")
+async def delete_account(
+    payload: DeleteAccountIn,
+    request: Request,
+    response: Response,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, bool]:
+    """Delete the account and all its data after a check of the password. It
+    shares the guess limit with the password change, for the same reasons."""
+    account = account_key("password", user.username)
+    _refuse_wait(request.app.state.account_throttle.take(account, time.monotonic()))
+    correct = await asyncio.to_thread(
+        verify_password, payload.password, user.salt, user.password_hash
+    )
+    if not correct:
+        raise HTTPException(status_code=403, detail="the password is wrong")
+    await run_db(db.delete_user, user.id)
+    request.app.state.account_throttle.clear(account)
+    response.delete_cookie(SESSION_COOKIE_NAME, path=SESSION_COOKIE_PATH)
+    logger.info("deleted the account of user %d", user.id)
     return {"ok": True}
 
 
@@ -2312,6 +2382,180 @@ async def delete_rest_day(
         raise HTTPException(status_code=404, detail="rest day not found")
     logger.info("removed rest day %s for user %s", day, user.username)
     return await _rest_view(db, user)
+
+
+# ---- friends (R10) -------------------------------------------------------
+
+
+async def _friends_view(db: Database, user: User) -> dict[str, Any]:
+    """The friend list. friends.view decides what each friend shows."""
+    today = date.today()
+    links = await run_db(db.list_friends, user.id, today)
+    if not links:
+        return {"friends": [], "cheers": friends.CHEERS}
+    own_facts = await run_db(db.achievement_facts, user.id)
+    rows: list[dict[str, Any]] = []
+    for link in links:
+        facts = await run_db(db.achievement_facts, link.friend_id)
+        total = await run_db(db.total_xp_for_user, link.friend_id)
+        rows.append(asdict(friends.view(link, own_facts, facts, total, today)))
+    return {"friends": rows, "cheers": friends.CHEERS}
+
+
+def _count_code_attempt(request: Request, user: User) -> str:
+    """Count one friend code that the user entered; 429 after too many."""
+    account = account_key("friend", user.username)
+    _refuse_wait(request.app.state.account_throttle.take(account, time.monotonic()))
+    return account
+
+
+def _friend_not_found() -> HTTPException:
+    """The one answer for a stranger, a removed friend and an unknown id."""
+    return HTTPException(status_code=404, detail="friend not found")
+
+
+@router.get("/api/friends")
+async def get_friends(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    return await _friends_view(db, user)
+
+
+@router.post("/api/friends/code", status_code=201)
+async def create_friend_code(
+    response: Response,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Make a new friend code and stop the old one. This is the only response
+    that ever contains the code."""
+    code = generate_friend_code()
+    expires = datetime.now(timezone.utc) + timedelta(hours=FRIEND_CODE_HOURS)
+    await run_db(
+        db.set_friend_code,
+        user.id,
+        hash_friend_code(code),
+        expires.strftime("%Y-%m-%d %H:%M:%S"),
+    )
+    response.headers["Cache-Control"] = "no-store"
+    logger.info("created friend code for user %s", user.username)
+    return {"code": code, "hours": FRIEND_CODE_HOURS}
+
+
+@router.delete("/api/friends/code")
+async def delete_friend_code(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, bool]:
+    """Stop the friend code. Idempotent."""
+    await run_db(db.delete_friend_code, user.id)
+    return {"ok": True}
+
+
+@router.post("/api/friends/check")
+async def check_friend_code(
+    payload: FriendCodeIn,
+    request: Request,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, str]:
+    """The name behind a code, so that the user can confirm the person."""
+    account = _count_code_attempt(request, user)
+    owner = await run_db(db.get_friend_code_owner, hash_friend_code(payload.code))
+    if owner is None:
+        raise HTTPException(status_code=404, detail=_BAD_FRIEND_CODE)
+    request.app.state.account_throttle.give_back(account)
+    if owner.id == user.id:
+        raise HTTPException(status_code=409, detail=_FRIEND_REFUSALS["own"])
+    return {"username": owner.username}
+
+
+_BAD_FRIEND_CODE = "this code does not work, ask for a new one"
+_FRIEND_REFUSALS: dict[str, str] = {
+    "own": "this is your own code, give it to a friend",
+    "already": "you are friends already",
+    "full": f"one of you has {FRIENDS_MAX} friends, which is the limit",
+}
+
+
+@router.post("/api/friends", status_code=201)
+async def add_friend(
+    payload: FriendCodeIn,
+    request: Request,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    account = _count_code_attempt(request, user)
+    result = await run_db(
+        db.add_friend, user.id, hash_friend_code(payload.code), date.today()
+    )
+    if result == "unknown":
+        raise HTTPException(status_code=404, detail=_BAD_FRIEND_CODE)
+    request.app.state.account_throttle.give_back(account)
+    if result != "added":
+        raise HTTPException(status_code=409, detail=_FRIEND_REFUSALS[result])
+    logger.info("user %s added a friend", user.username)
+    return await _friends_view(db, user)
+
+
+@router.put("/api/friends/{friend_id}")
+async def update_friend(
+    friend_id: int,
+    payload: FriendChoicesIn,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Change what this user shares with one friend, from now on."""
+    if not await run_db(
+        db.update_friend_choices, user.id, friend_id, **payload.model_dump()
+    ):
+        raise _friend_not_found()
+    return await _friends_view(db, user)
+
+
+@router.delete("/api/friends/{friend_id}")
+async def remove_friend(
+    friend_id: int,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """End the friendship for both. The app does not tell the other person."""
+    if not await run_db(db.remove_friend, user.id, friend_id):
+        raise _friend_not_found()
+    logger.info("user %s removed a friend", user.username)
+    return await _friends_view(db, user)
+
+
+async def _push_cheer(
+    db: Database, vapid: Vapid, friend_id: int, sender: str, key: str
+) -> None:
+    subscriptions = await run_db(db.list_subscriptions, friend_id)
+    if subscriptions:
+        await notifications.send_to_user(
+            db, friend_id, subscriptions, f"A cheer from {sender}",
+            friends.CHEERS[key], vapid, notif_type="cheer",
+        )
+
+
+@router.post("/api/friends/{friend_id}/cheer")
+async def cheer_friend(
+    friend_id: int,
+    payload: CheerIn,
+    request: Request,
+    background: BackgroundTasks,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Send one cheer to a friend; a second one on the same day is 409."""
+    result = await run_db(db.add_cheer, user.id, friend_id, payload.key, date.today())
+    if result == "unknown":
+        raise _friend_not_found()
+    if result == "already":
+        raise HTTPException(status_code=409, detail="you sent a cheer today already")
+    if result == "push":
+        background.add_task(
+            _push_cheer, db, request.app.state.vapid, friend_id, user.username, payload.key
+        )
+    return await _friends_view(db, user)
 
 
 # ---- health import (R4) --------------------------------------------------

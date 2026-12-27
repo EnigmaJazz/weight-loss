@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS } = globalThis.WeightFormat;
+const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -236,6 +236,12 @@ function forgetProgress() {
   celebrationQueue = [];
   freshBuds.clear();
   gardenDay = null;
+  $("delete-form").reset();
+  $("friend-form").reset();
+  showFriendCode("");
+  askFriend(null);
+  showFriendError("");
+  renderFriends({ friends: [], cheers: {} });
   prevEarned = prevWorldStage = prevLevel = pendingLevelUp = null;
   prevQuestStatus = prevAchievementKeys = prevCollectibleKeys = null;
 }
@@ -352,6 +358,10 @@ async function logout() {
   } catch (_) {
     /* session already gone — the gate still opens below */
   }
+  leaveAccount();
+}
+
+function leaveAccount() {
   setAuthMode("login");
   $("auth-username").value = "";
   $("auth-password").value = "";
@@ -758,6 +768,7 @@ async function loadData() {
   await loadRestDays();
   await loadHealth();
   await loadImportKey();
+  await loadFriends();
 }
 
 /* ---- summary ----------------------------------------------------------- */
@@ -1563,6 +1574,7 @@ function switchTab(name) {
   }
   closeViews();
   if (name === "today") void openFreshBuds();
+  if (name === "world") void loadFriends(); // a friend can finish a quest at any time
 }
 
 /* ---- views: the small cards of Journey and Me ----------------------------- */
@@ -1580,6 +1592,7 @@ function openView(name) {
   title.textContent = view.dataset.title;
   if (history.state?.view) history.replaceState({ view: name }, "");
   else history.pushState({ view: name }, "");
+  if (name === "friends") void loadFriends();
   // The canvases have zero width while their view is hidden, so the charts
   // are drawn here, on visibility, from the cached data — not only at load.
   if (panel.id === "tab-journey") {
@@ -2841,9 +2854,9 @@ function closeLog() {
   window.scrollTo(0, 0);
 }
 
-function postJson(url, payload) {
+function postJson(url, payload, method = "POST") {
   return fetchJson(url, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
@@ -4200,6 +4213,229 @@ function onIslandTap(plant) {
   if (gardenDay) $("garden-day").scrollIntoView({ block: "nearest" }); // a short screen ends above the list
 }
 
+/* ---- friends (R10) ------------------------------------------------------ */
+
+/* The server decides what a friend shows; this only draws it. Names go in as
+ * text, never as HTML, because another person chose them. */
+let friendsData = { friends: [], cheers: {} };
+let friendCode = ""; // the code that the user checked and can confirm
+
+const plainError = (err) => err.message.replace(/^\d+: /, "");
+
+function textEl(tag, text, className = "") {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = className;
+  return el;
+}
+
+function showFriendError(text) {
+  for (const id of ["friend-error", "friends-error"]) {
+    $(id).textContent = text;
+    $(id).hidden = !text;
+  }
+}
+
+async function loadFriends() {
+  try {
+    renderFriends(await fetchJson("/api/friends"));
+    showFriendError("");
+  } catch (_) {
+    showFriendError("Could not load your friends");
+  }
+}
+
+function renderFriends(data) {
+  friendsData = data;
+  const focused = document.activeElement?.closest?.("#friends-list, #friend-choices") ? document.activeElement.id : "";
+  const open = document.querySelector("#friends-list .friend-cheers:not([hidden])")?.id;
+  $("friends-card").hidden = $("friend-choices-card").hidden = !data.friends.length;
+  $("friends-list").replaceChildren(...data.friends.map(friendRow));
+  $("friend-choices").replaceChildren(...data.friends.map(friendChoices));
+  if (open && $(open)) showCheers($(open).previousElementSibling, true);
+  if (focused) $(focused)?.focus({ preventScroll: true });
+}
+
+/* One friend on the Island page. */
+function friendRow(friend) {
+  const row = document.createElement("li");
+  row.className = "friend";
+  const about = document.createElement("div");
+  about.append(textEl("h3", friend.username), ...friendLines(friend.progress).map((line) => textEl("p", line)));
+  if (friend.plant) {
+    const plant = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    plant.setAttribute("viewBox", "0 0 60 80");
+    plant.setAttribute("class", "shared-plant");
+    plant.setAttribute("aria-hidden", "true");
+    plant.innerHTML = sharedPlantArt(friend.plant.stage);
+    row.append(plant);
+    about.append(textEl("p", sharedPlantText(friend.plant), "friend-plant"));
+  }
+  if (friend.cheer) about.append(textEl("p", `${friend.username} says: ${friend.cheer}`, "friend-cheer"));
+  row.append(about);
+  if (friend.cheered) {
+    about.append(textEl("p", "You sent a cheer today.", "hint"));
+    return row;
+  }
+  const toggle = textEl("button", "Send a cheer", "secondary");
+  toggle.type = "button";
+  toggle.id = `cheer-open-${friend.id}`;
+  toggle.setAttribute("aria-expanded", "false");
+  const list = document.createElement("div");
+  list.className = "friend-cheers";
+  list.id = `cheers-${friend.id}`;
+  list.hidden = true;
+  list.append(...Object.entries(friendsData.cheers).map(([key, text]) => {
+    const button = textEl("button", text, "secondary");
+    button.type = "button";
+    button.dataset.cheer = key;
+    button.dataset.friend = friend.id;
+    return button;
+  }));
+  row.append(toggle, list);
+  return row;
+}
+
+function showCheers(toggle, open) {
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.nextElementSibling.hidden = !open;
+}
+
+function onFriendTap(ev) {
+  const button = ev.target.closest("button");
+  if (!button) return;
+  if (!button.dataset.cheer) {
+    showCheers(button, button.getAttribute("aria-expanded") !== "true");
+    return;
+  }
+  for (const other of button.parentElement.children) other.disabled = true;
+  void changeFriend(`/api/friends/${button.dataset.friend}/cheer`, { key: button.dataset.cheer }, "POST", "Cheer sent");
+}
+
+/* The user's own choices about one friend, on the Me page. */
+function friendChoices({ id, username, mine }) {
+  const box = document.createElement("fieldset");
+  box.className = "unit-group friend-choice";
+  box.append(textEl("legend", username));
+  for (const [key, text] of [
+    ["share_activity", "Show my exercise days and minutes of this week"],
+    ["cheer_push", "Send me a notification for a cheer"],
+    ["paused", "Pause: hide my progress and our plant"],
+  ]) {
+    const label = document.createElement("label");
+    label.className = "radio-option";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.id = `friend-${id}-${key}`;
+    input.checked = mine[key];
+    input.dataset.friend = id;
+    input.dataset.choice = key;
+    label.append(input, ` ${text}`);
+    box.append(label);
+  }
+  const remove = textEl("button", "Remove friend", "secondary");
+  remove.type = "button";
+  remove.dataset.friend = id;
+  remove.dataset.name = username;
+  box.append(remove);
+  return box;
+}
+
+/* Every change answers with the new list. After an error the old list is drawn
+ * again, so that a checkbox never shows a choice that is not stored. */
+async function changeFriend(url, body, method, done) {
+  try {
+    renderFriends(await (body ? postJson(url, body, method) : fetchJson(url, { method })));
+    showFriendError("");
+    if (done) toast(done);
+    return true;
+  } catch (err) {
+    renderFriends(friendsData);
+    showFriendError(plainError(err));
+    return false;
+  }
+}
+
+function onFriendChoice(ev) {
+  const { friend, choice } = ev.target.dataset;
+  void changeFriend(`/api/friends/${friend}`, { [choice]: ev.target.checked }, "PUT");
+}
+
+function onFriendRemove(ev) {
+  const button = ev.target.closest("button");
+  if (!button || !window.confirm(`Remove ${button.dataset.name}? Your plants together and your cheers go too.`)) return;
+  showFriendCode(""); // the server stops an open code too
+  void changeFriend(`/api/friends/${button.dataset.friend}`, null, "DELETE", "Friend removed");
+}
+
+function showFriendCode(code) {
+  $("friend-code").textContent = code && `${code.slice(0, 4)}-${code.slice(4)}`;
+  $("friend-code-new").hidden = !code;
+  $("friend-code-make").textContent = code ? "Make a new code" : "Make a friend code";
+}
+
+async function makeFriendCode() {
+  try {
+    showFriendCode((await fetchJson("/api/friends/code", { method: "POST" })).code);
+    showFriendError("");
+  } catch (err) {
+    showFriendError(`Could not make a code: ${plainError(err)}`);
+  }
+}
+
+async function copyFriendCode() {
+  try {
+    await navigator.clipboard.writeText($("friend-code").textContent);
+    toast("Code copied");
+  } catch (_) {
+    toast("Copy does not work here. Select the code by hand.");
+  }
+}
+
+async function stopFriendCode() {
+  try {
+    await fetchJson("/api/friends/code", { method: "DELETE" });
+    showFriendCode("");
+    showFriendError("");
+  } catch (err) {
+    showFriendError(`Could not stop the code: ${plainError(err)}`);
+  }
+}
+
+/* Ask the user to confirm the person behind a code; null closes the question. */
+function askFriend(username) {
+  $("friend-confirm").hidden = !username;
+  $("friend-form").hidden = Boolean(username);
+  if (!username) return;
+  $("friend-confirm-text").textContent = `This code is from ${username}. Do you want to connect? You can stop at any time.`;
+  $("friend-confirm-text").focus();
+}
+
+async function checkFriendCode(ev) {
+  ev.preventDefault();
+  const button = ev.target.querySelector("button");
+  const code = $("friend-code-in").value;
+  button.disabled = true; // one check at a time, so the name always belongs to the code
+  try {
+    const { username } = await postJson("/api/friends/check", { code });
+    friendCode = code;
+    showFriendError("");
+    askFriend(username);
+  } catch (err) {
+    showFriendError(plainError(err));
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function connectFriend() {
+  $("friend-connect").disabled = true;
+  const added = await changeFriend("/api/friends", { code: friendCode }, "POST", "You are connected");
+  $("friend-connect").disabled = false;
+  askFriend(null);
+  if (added) $("friend-form").reset();
+}
+
 /* Recolour plants for the stage renderWorld last drew (used after a successful
  * collectibles read; renderWorld drives the same helper during XP renders). */
 function renderIslandPlantsForCurrentStage() {
@@ -4332,6 +4568,23 @@ async function changePassword(ev) {
     toast("Password changed");
   } catch (err) {
     toast(`Password not changed: ${err.message.replace(/^\d+: /, "")}`);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteAccount(ev) {
+  ev.preventDefault();
+  if (!window.confirm("Delete your account and all your data? You cannot undo this.")) return;
+  const button = ev.target.querySelector("button");
+  button.disabled = true;
+  try {
+    await postJson("/api/auth/delete-account", { password: $("delete-password").value });
+    localStorage.removeItem(recordsStorageKey);
+    leaveAccount();
+    toast("Your account is deleted");
+  } catch (err) {
+    toast(`Account not deleted: ${plainError(err)}`);
   } finally {
     button.disabled = false;
   }
@@ -4758,6 +5011,16 @@ async function init() {
   $("meal-keep").addEventListener("change", () => { $("meal-name").required = $("meal-keep").checked; });
   $("account-form").addEventListener("submit", saveAccount);
   $("password-form").addEventListener("submit", changePassword);
+  $("delete-form").addEventListener("submit", deleteAccount);
+  $("friends-list").addEventListener("click", onFriendTap);
+  $("friend-code-make").addEventListener("click", () => void makeFriendCode());
+  $("friend-code-copy").addEventListener("click", () => void copyFriendCode());
+  $("friend-code-stop").addEventListener("click", () => void stopFriendCode());
+  $("friend-form").addEventListener("submit", checkFriendCode);
+  $("friend-connect").addEventListener("click", () => void connectFriend());
+  $("friend-cancel").addEventListener("click", () => askFriend(null));
+  $("friend-choices").addEventListener("change", onFriendChoice);
+  $("friend-choices").addEventListener("click", onFriendRemove);
   $("goal-form").addEventListener("submit", saveGoal);
   $("goals-lifestyle-settings-form").addEventListener("submit", saveGoalsLifestyle);
   $("reminders-form").addEventListener("submit", saveReminders);
