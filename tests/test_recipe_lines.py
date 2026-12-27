@@ -231,6 +231,9 @@ def test_a_question_changes_the_calories(other: Optional[str], kcal: int, asks: 
         ("200-250g rice", 100, False),  # no single weight
         ("2 onions, about 70g each", 140, False),
         ("0g x", 5, True),
+        ("1/0 kg x", 5, True),
+        ("2 × 250 g packs of mince", 250, True),
+        ("2 x 250g packs of mince", 500, False),
         ("salt", 5, False),
     ],
 )
@@ -240,10 +243,17 @@ def test_a_weight_that_the_text_does_not_give_is_marked(text: str, grams: int, o
     assert item.check_weight is odd
 
 
-@pytest.mark.parametrize("entries", [("1¼ tsp oil", "11/4 tsp oil"), ("11/4 tsp oil", "1¼ tsp oil")])
+@pytest.mark.parametrize(
+    "entries",
+    [
+        ("1¼ tsp oil", "11/4 tsp oil"),
+        ("11/4 tsp oil", "1¼ tsp oil"),
+        ("1¼ tsp sugar", "11/4 tsp suugar"),
+    ],
+)
 def test_a_joined_fraction_in_either_reading_is_a_question(entries: tuple[str, str]) -> None:
     (item,) = recipe_lines.compare([entries[0]], entries[1])
-    assert item.other == "11/4 tsp oil" and "11/4" not in item.text
+    assert item.other and "11/4" in item.other and "11/4" not in item.text
 
 
 # ---- the whole reader ---------------------------------------------------------------------

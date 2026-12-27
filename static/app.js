@@ -3668,7 +3668,7 @@ async function checkRecipe() {
   if (!job && localStorage.getItem(RECIPE_KEY)) job = { id: "", state: "lost" };
   if (!job && before?.state === "lost") return;
   showRecipeJob(job);
-  if (job?.id && job.state !== "reading" && !document.hidden) {
+  if (job?.id && job.state !== "reading" && !document.hidden && (before?.state === "reading" || $("recipe-job").checkVisibility())) {
     void fetchJson(`${RECIPE_URL}/${job.id}/seen`, { method: "POST" }).catch(() => {});
   }
   if (before?.state === "reading" && job && job.state !== "reading") {

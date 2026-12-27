@@ -115,7 +115,7 @@ async def check(page: dict[str, Any], clock: Clock, score: Score, single: bool) 
         return
     asked, silent = _faults(result, page["ingredients"])
     score.silent += len(silent)
-    questions = [item for item in result.ingredients if item.other is not None]
+    questions = [item for item in result.ingredients if item.ask]
     report.append(
         f"{score.seconds[-1]:.0f} s, {len(result.ingredients)} of {len(page['ingredients'])}"
         f" ingredients, {len(questions)} questions, {asked} faults with a question;"
