@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -1975,7 +1975,7 @@ async function loadQuestsAndXp() {
  * (spec 'Journey Data Loading'). Weekly joins the same allSettled batch so it
  * refreshes after every relevant UI reload (r2-completion S3). */
 async function loadJourneyCards(questsPayload, xpPayload) {
-  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes, gardenRes] = await Promise.allSettled([
+  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes, gardenRes, summaryRes] = await Promise.allSettled([
     fetchJson("/api/momentum"),
     fetchJson("/api/achievements"),
     fetchJson("/api/weekly"),
@@ -1984,7 +1984,9 @@ async function loadJourneyCards(questsPayload, xpPayload) {
     fetchJson("/api/habits"),
     fetchJson("/api/records"),
     fetchJson("/api/garden"),
+    fetchJson("/api/weekly-summary"),
   ]);
+  renderWeekSummary(summaryRes.value?.summary);
   renderJourneyXp(xpPayload);
   renderQuestHistory(questsPayload);
   if (momRes.status === "fulfilled") {
@@ -2017,6 +2019,13 @@ async function loadJourneyCards(questsPayload, xpPayload) {
   }
   enqueueCelebrationEvents(drainCelebrationSignals());
   void flushCelebrationQueue();
+}
+
+/* The fox's sentences about the last week (R5). No card without entries. */
+function renderWeekSummary(summary) {
+  $("week-summary").hidden = !summary;
+  $("week-summary-title").textContent = summary ? weekTitle(summary.week_start) : "";
+  $("week-summary-text").textContent = summary?.text ?? "";
 }
 
 function renderJourneyXp(xp) {
@@ -4730,6 +4739,7 @@ function renderSettings(s, me) {
   $("reminder-time").value = s.reminder_time ?? "";
   $("reminder-weekday").value = s.reminder_weekday ?? 0;
   $("exercise-time").value = s.exercise_time ?? "";
+  $("summary-push").checked = s.summary_push !== false;
   $("start-override").value = s.start_weight_override ?? "";
   // Per-user input units: each radio group opens in the saved preference
   // (kg / cm by default).
@@ -4958,6 +4968,7 @@ async function saveReminders(ev) {
         reminder_time: time("reminder-time"),
         reminder_weekday: Number($("reminder-weekday").value),
         exercise_time: time("exercise-time"),
+        summary_push: $("summary-push").checked,
       }),
     });
     toast("Reminders saved");

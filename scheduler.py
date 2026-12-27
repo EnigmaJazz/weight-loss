@@ -4,15 +4,21 @@ import asyncio
 from datetime import date, datetime
 from typing import Any
 
+import ai_client
 from constants import (
     NOTIFICATION_TYPES,
     SCHEDULER_INTERVAL_SECONDS,
+    SUMMARY_ATTEMPTS,
+    SUMMARY_READY,
+    SUMMARY_TIMEOUT_S,
     get_logger,
 )
 from database import Database, run_db
-from models import NotificationDay
+from messages import SUMMARY_MESSAGE
+from models import NotificationDay, SummaryFacts, User
 import notifications
 import quests
+import weekly_summary
 
 logger = get_logger("scheduler")
 
@@ -120,6 +126,61 @@ async def run_due_checks(app_state: Any, now: datetime) -> int:
     return sent_count
 
 
+async def _write_template(app_state: Any, facts: SummaryFacts) -> str | None:
+    """The model's text for the week, or None when it gave no usable one."""
+    if not app_state.ai_url:
+        return None
+    body = weekly_summary.build_request(facts)
+    for _ in range(SUMMARY_ATTEMPTS):
+        try:
+            content = await ai_client.ask(
+                app_state.ai_url, app_state.ai_lock, body, SUMMARY_TIMEOUT_S
+            )
+            return weekly_summary.read_template(content, weekly_summary.phrases(facts))
+        except (ai_client.ModelError, TimeoutError, ValueError) as exc:
+            logger.warning("no usable weekly summary: %s", type(exc).__name__)
+    return None
+
+
+async def _write_summary(app_state: Any, user: User, now: datetime) -> None:
+    """Write one user's summary, and on Sunday tell the user."""
+    db: Database = app_state.db
+    week = weekly_summary.summary_week(now)
+    facts = await run_db(db.weekly_summary_facts, user.id, week, now.date())
+    if weekly_summary.is_thin(facts):
+        return
+    stored = await run_db(db.get_weekly_summary, user.id, week)
+    if stored is None or not weekly_summary.fits(stored, weekly_summary.phrases(facts)):
+        template = await _write_template(app_state, facts)
+        if template is not None:
+            await run_db(db.save_weekly_summary, user.id, week, template)
+    if now.weekday() != 6 or not (await run_db(db.get_settings, user.id)).summary_push:
+        return
+    subscriptions = await run_db(db.list_subscriptions, user.id)
+    if subscriptions:
+        title, body = SUMMARY_MESSAGE
+        await notifications.send_to_user(
+            db, user.id, subscriptions, title, body, app_state.vapid, notif_type="summary"
+        )
+
+
+async def write_summaries(app_state: Any, now: datetime) -> None:
+    """The weekly summaries: on Sunday evening, and on Monday for a text that is
+    missing or no longer fits. Each user gets one try on each of the two days."""
+    sunday = now.weekday() == 6 and now.time() >= SUMMARY_READY
+    if not sunday and now.weekday() != 0:
+        return
+    db: Database = app_state.db
+    today = now.date().isoformat()
+    for user in await run_db(db.list_users):
+        if await run_db(db.is_notification_sent, user.id, today, "summary"):
+            continue
+        await run_db(
+            db.mark_notification_sent, user.id, today, "summary", f"{now:%Y-%m-%d %H:%M:%S}"
+        )
+        await _write_summary(app_state, user, now)
+
+
 async def scheduler_loop(app_state: Any) -> None:
     """Long-running task started in lifespan. This loop boundary is allowed to
     catch broad exceptions so one bad tick never kills the scheduler."""
@@ -127,5 +188,6 @@ async def scheduler_loop(app_state: Any) -> None:
         await asyncio.sleep(SCHEDULER_INTERVAL_SECONDS)
         try:
             await run_due_checks(app_state, datetime.now())
+            await write_summaries(app_state, datetime.now())
         except Exception:
             logger.exception("scheduler tick failed")

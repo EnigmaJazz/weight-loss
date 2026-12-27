@@ -341,6 +341,10 @@
                app.js fills the figures. -->
           <div class="view-menu">
             <h2>Your journey</h2>
+            <section class="card" id="week-summary" aria-labelledby="week-summary-title" hidden>
+              <h3 id="week-summary-title"></h3>
+              <p id="week-summary-text"></p>
+            </section>
             <div class="tiles">
               <button type="button" class="tile" data-view="weight"><span>Weight</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
               <button type="button" class="tile" data-view="exercise"><span>Exercise</span><strong>—</strong><small></small><svg class="tile-graph" viewBox="0 0 140 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>
@@ -1113,6 +1117,7 @@
               </select>
               <label for="exercise-time">Exercise nudge time (HH:MM) — leave blank to disable</label>
               <input type="time" id="exercise-time">
+              <label class="radio-option"><input type="checkbox" id="summary-push"> Tell me on Sunday evening when my week summary is ready</label>
               <button type="submit">Save reminders</button>
             </form>
           </section>

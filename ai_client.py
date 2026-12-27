@@ -3,6 +3,7 @@
 The address comes from WEIGHT_LOSS_AI_URL. The body holds health text, so this
 module never logs it, never follows a redirect and never uses a proxy."""
 
+import asyncio
 from ipaddress import ip_address
 from typing import Any
 from urllib.parse import urlparse
@@ -21,6 +22,13 @@ def is_local(url: str) -> bool:
         return host == "localhost" or ip_address(host).is_loopback
     except ValueError:  # no address, or a name
         return False
+
+
+async def ask(url: str, lock: asyncio.Lock, body: dict[str, Any], limit_s: float) -> str:
+    """The model's answer. One request at a time: other programs share the
+    model. The time limit includes the wait for the lock."""
+    async with asyncio.timeout(limit_s), lock:
+        return await complete(url, body)
 
 
 async def complete(url: str, body: dict[str, Any]) -> str:

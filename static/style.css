@@ -476,6 +476,9 @@ main {
 
 /* Journey and Me (interface redesign step 4): small cards that open a view. */
 .view-menu h2 { margin: 0 0 14px; font-size: 1.7rem; line-height: 1.2; }
+#week-summary { margin-bottom: 14px; }
+#week-summary h3 { margin: 0 0 6px; }
+#week-summary p { margin: 0; line-height: 1.5; }
 .view-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .view-title { margin: 0; font-size: 1.5rem; line-height: 1.2; }
 .view-title:focus { outline: none; }

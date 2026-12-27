@@ -41,6 +41,7 @@ project-specific.
 - `ai_client.py` — the one HTTP call to the language model (`complete`)
 - `momentum.py` — rolling-window day classification (`momentum_state`)
 - `weekly.py` — weekly goals and good-day counts (`goal_state`)
+- `weekly_summary.py` — the sentences about one week: phrases with the numbers by code, the check of the model's template, pure
 - `collectibles.py` — island collectible states from checkpoint/weekly-token dates
 - `recipe_lines.py` — the two readings of a recipe photo, pure: line roles, crops, comparison, questions
 - `recipe_reader.py` — runs `recipe_ocr.py` and the model calls in order (`read`), and falls back to the single reading of `recipe.py` (`read_or_once`)

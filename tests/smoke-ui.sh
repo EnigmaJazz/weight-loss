@@ -905,6 +905,7 @@ playwright-cli click "[data-view=look]" >/dev/null 2>&1
 playwright-cli click 'input[name="appearance"][value="light"]' >/dev/null 2>&1
 sleep 1
 playwright-cli route "**/api/weekly" --body="$WEEKLY_MOCK" >/dev/null 2>&1
+playwright-cli route "**/api/weekly-summary" --body='{"summary":{"week_start":"2026-12-28","text":"You had 4 good days."}}' --content-type=application/json >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1
 sleep 1
 WEEKLY_SEAM="$(playwright-cli --raw eval "weeklyMetSignals.length + '|' + (document.querySelector('.toast.is-visible')?.textContent.trim() ?? '')" 2>&1 | tr -d '"')"
@@ -921,6 +922,10 @@ WEEKLY_TODAY_COPY="$(playwright-cli --raw eval "document.querySelector('#weekly-
 printf '%s' "$WEEKLY_TODAY_COPY" | grep -Eq 'XP' && step_fail "weekly Today scope has no XP award copy" || step_ok "weekly Today scope has no XP award copy"
 playwright-cli screenshot --filename="artifacts/r2-completion-s3/weekly-light.png" --full-page >/dev/null 2>&1
 playwright-cli click "[data-tab=journey]" >/dev/null 2>&1
+WEEK_SUMMARY="$(playwright-cli --raw eval "(() => { const c = document.querySelector('#week-summary'); return c.offsetHeight > 0 ? c.innerText.replace(/\\s+/g, ' ').trim() : 'hidden'; })()" 2>&1 | tr -d '"')"
+[ "$WEEK_SUMMARY" = "Your week, 28 December to 3 January You had 4 good days." ] && step_ok "journey shows the weekly summary" || step_fail "journey shows the weekly summary (got '$WEEK_SUMMARY')"
+playwright-cli screenshot --filename="artifacts/week-summary.png" >/dev/null 2>&1
+playwright-cli unroute "**/api/weekly-summary" >/dev/null 2>&1
 playwright-cli click "[data-view=streaks]" >/dev/null 2>&1
 sleep 1
 WEEKLY_JOURNEY_STATES="$(playwright-cli --raw eval "[...document.querySelectorAll('#weekly-current-status .weekly-status-state')].map(e => e.textContent.trim()).join('|')" 2>&1)"

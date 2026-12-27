@@ -20,6 +20,8 @@ from constants import (
     HABIT_TYPES,
     QUIET_SOURCE,
     SAVED_MEALS_MAX,
+    SUMMARY_MIN_DAYS,
+    SUMMARY_MIN_NIGHT_MIN,
     SWAP_SOURCES,
     WALK_QUEST_ACTIVE_DAYS,
     get_logger,
@@ -49,12 +51,14 @@ from models import (
     SavedMeal,
     Session,
     SharedMeal,
+    SummaryFacts,
     User,
     WeeklySnapshot,
     WeeklyState,
     WeightEntry,
 )
 from rewards import reward_state
+import records
 import rest
 import weekly
 
@@ -349,6 +353,15 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         sent_on TEXT NOT NULL,
         answered INTEGER NOT NULL DEFAULT 0,
         UNIQUE (meal_id, friend_id)
+    );
+    """,
+    # The model's text for one week, with names in place of numbers (R5).
+    """
+    CREATE TABLE IF NOT EXISTS weekly_summaries (
+        user_id INTEGER NOT NULL,
+        week_start TEXT NOT NULL,
+        template TEXT NOT NULL,
+        PRIMARY KEY (user_id, week_start)
     );
     """,
     # ---- email password reset (password-reset) ----
@@ -1389,6 +1402,9 @@ class Database:
             exercise_time=str(
                 stored.get("exercise_time", DEFAULT_SETTINGS["exercise_time"])
             ),
+            summary_push=_optional_bool(
+                stored.get("summary_push", str(DEFAULT_SETTINGS["summary_push"]))
+            ),
             start_weight_override=_optional_float(
                 stored.get("start_weight_override")
             ),
@@ -2375,6 +2391,60 @@ class Database:
             ).fetchall()
         for row in rows:
             self.reconcile_weekly_awards(int(row["user_id"]), today)
+
+    # ---- the weekly summary (R5) ----
+
+    def weekly_summary_facts(self, user_id: int, week: date, today: date) -> SummaryFacts:
+        """One user's facts for the week that starts on ``week``. The steps of
+        ``today`` do not count, because the day is not over."""
+        start, end = week.isoformat(), (week + timedelta(days=6)).isoformat()
+        before = (week - timedelta(days=7)).isoformat()
+        with self._tx() as conn:
+            snapshot = self._weekly_snapshot_conn(conn, user_id, week)
+            days = _merge_momentum_day_facts(*_momentum_day_rows(conn, user_id, start, end))
+            exercise = conn.execute(
+                "SELECT COALESCE(SUM(CASE WHEN date >= ? THEN duration_min END), 0) AS now_min,"
+                " COALESCE(SUM(CASE WHEN date < ? THEN duration_min END), 0) AS before_min"
+                " FROM exercise_entries WHERE user_id = ? AND date BETWEEN ? AND ?",
+                (start, start, user_id, before, end),
+            ).fetchone()
+            rests = _rest_days(conn, user_id)
+
+        def average(kind: str, last: str, least: int = 0) -> Optional[int]:
+            totals = [
+                day.value for day in self.list_health_days(user_id, kind, start)
+                if day.date <= last and day.value >= least
+            ]
+            return round(sum(totals) / len(totals)) if len(totals) >= SUMMARY_MIN_DAYS else None
+
+        yesterday = (today - timedelta(days=1)).isoformat()
+        return SummaryFacts(
+            week=start,
+            logged_days=len(records.active_days(days, today)),
+            good_days=snapshot.good_days,
+            done_quests=snapshot.done_quests,
+            exercise_min=int(exercise["now_min"]),
+            exercise_before=int(exercise["before_min"]),
+            rest_days=sum(start <= day <= min(end, today.isoformat()) for day in rests),
+            steps=average("steps", min(end, yesterday)),
+            sleep_min=average("sleep", end, SUMMARY_MIN_NIGHT_MIN),
+        )
+
+    def get_weekly_summary(self, user_id: int, week: date) -> Optional[str]:
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT template FROM weekly_summaries WHERE user_id = ? AND week_start = ?",
+                (user_id, week.isoformat()),
+            ).fetchone()
+        return row["template"] if row else None
+
+    def save_weekly_summary(self, user_id: int, week: date, template: str) -> None:
+        with self._tx() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO weekly_summaries (user_id, week_start, template)"
+                " VALUES (?, ?, ?)",
+                (user_id, week.isoformat(), template),
+            )
 
     # ---- collectibles (r2-completion · S4) ----
 
