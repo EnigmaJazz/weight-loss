@@ -1,6 +1,6 @@
 # Roadmap & Consolidated TODO
 
-Snapshot: 2026-12-24. Governing product plan: `docs/strategy.md` (releases R0–R11, §838–1397).
+Snapshot: 2026-12-27. Governing product plan: `docs/strategy.md` (releases R0–R11, §838–1397).
 This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` and repo state into one ordered list. Update it when an item ships.
 
 ## Where we are
@@ -13,11 +13,11 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R2B | Per-user accent colour | Shipped (#67) |
 | R2A | Island theme polish (Duolingo-style fox, 16 progressive plants, scenery, quest badges) | Shipped (PRs #69–#76) |
 | R3 | Rules-based personalisation (scoring, rerolls, easy/challenge, planned rest, recovery quests) | Shipped (PRs #79–#82) |
-| R4 | Health integrations: phone import of steps, sleep and workouts, auto-completed walk quest, personal records | Android connected; iPhone open |
-| R5 | Natural-language logging with the local model | Built; off until `WEIGHT_LOSS_AI_URL` is set. Dictation is off until `WEIGHT_LOSS_DICTATION_PROGRAM` is set |
-| R6 | Adaptive coach | Built. Plan: `docs/plans/2026-12-26-002-feat-r6-coach-plan.md` |
-| R10 | Friends | Built: codes, sharing choices, cheers, shared plant, delete my account, a shared meal. Plans: `docs/plans/2026-12-27-001-feat-r10-friends-plan.md`, `docs/plans/2026-12-27-003-feat-shared-meals-plan.md` |
-| R7–R11 | World expansion, analytics, nutrition, social, maintenance | Not started |
+| R4 | Health integrations: phone import of steps, sleep and workouts, auto-completed walk quest, personal records | Android connected; iPhone sends steps, but no sleep data yet |
+| R5 | Natural-language logging with the local model | Shipped, except the weekly summaries. Off until `WEIGHT_LOSS_AI_URL` is set. Dictation is off until `WEIGHT_LOSS_DICTATION_PROGRAM` is set |
+| R6 | Adaptive coach | Shipped (PRs #112, #113, #115, #116). Plan: `docs/plans/2026-12-26-002-feat-r6-coach-plan.md` |
+| R10 | Friends | Shipped (PRs #119, #122): codes, sharing choices, cheers, shared plant, delete my account, a shared meal. Plans: `docs/plans/2026-12-27-001-feat-r10-friends-plan.md`, `docs/plans/2026-12-27-003-feat-shared-meals-plan.md` |
+| R7–R9, R11 | World expansion, analytics, nutrition expansion, maintenance | Not started |
 
 ## Now — close R2A
 
@@ -48,14 +48,14 @@ Scope per `docs/strategy.md` §1018. Requirements and decisions D1–D7: `docs/b
 - [x] Planned rest days: at most 2 in any 7 days
 - [x] Recovery quest after 3 missed days
 - [x] Adaptation rules: 3 misses in a row give an easier level, 5 completions a harder one; rejected quests become less likely
-- Coach screen: moved to R6 (D7)
+- Coach screen: moved to R6 (D7), and shipped there
 
 ## Continuous / unscheduled
 
 - [ ] Asset polish (R2A+): PWA icons, plant artwork, favicon/metadata — does not gate any release
 - [x] Mascot personality pass: the fox has arms and a pose for each context (PR #93)
 
-## R4 health integrations (in progress)
+## R4 health integrations (iPhone sleep open)
 
 Requirements and phone setup: `docs/brainstorms/2026-12-25-r4-health-import-requirements.md`.
 
@@ -65,7 +65,8 @@ Requirements and phone setup: `docs/brainstorms/2026-12-25-r4-health-import-requ
 - [x] "Walk 5,000 steps" quest that completes from phone data
 - [x] Android phone and Pixel Watch connected and checked with real data (2026-12-25)
 - [x] The server reads the format of the Life Dashboard iPhone app (owner decision: this app, with Sleep Cycle for sleep)
-- [ ] iPhone connected and checked with real data
+- [x] iPhone connected; steps arrive (2026-12-26)
+- [ ] iPhone sleep data arrives and is checked
 - [x] Personal records and active days per week on Journey; no sleep or weight record, no XP
 
 ## Interface redesign (done)
@@ -84,7 +85,7 @@ Approved mock-up: a quest path on the island, one large task per screen, bright 
 
 Public access without Tailscale is live (`docs/public-access.md`).
 
-## R5 natural-language logging (in progress)
+## R5 natural-language logging (weekly summaries open)
 
 Plan and decisions: `docs/plans/2026-12-25-001-feat-r5-natural-language-logging-plan.md`.
 
@@ -96,8 +97,9 @@ Plan and decisions: `docs/plans/2026-12-25-001-feat-r5-natural-language-logging-
 - [x] Recipe photos are read two times in the background, and a doubtful amount is a question (`docs/plans/2026-12-27-002-feat-recipe-two-readers-plan.md`)
 - [x] Dictation: a Speak button in "Tell the fox"
 - [x] Notifications: a large set of messages, and no repeat before all are shown. They fit the day: nothing asks for a thing that is done, and some name an open quest
-- [ ] Weekly AI summaries: a separate plan after two weeks of use
+- [x] The fox reads a book while a photo is read (PR #121)
+- [ ] Weekly AI summaries: a separate plan after two weeks of use (about 2027-01-09)
 
 ## Future releases (not yet planned)
 
-R6 AI quest generation, coach, adaptive difficulty · R7 world expansion · R8 analytics & experiments · R9 nutrition expansion · R10 social · R11 maintenance & graduation. See `docs/strategy.md` §1068–1397 and the development order at §1399.
+R7 world expansion · R8 analytics & experiments · R9 nutrition expansion · R11 maintenance & graduation. See `docs/strategy.md` §1068–1397 and the development order at §1399.
