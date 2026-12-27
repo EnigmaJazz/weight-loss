@@ -79,7 +79,7 @@ Code looks for a list of words first, and the model is the second check. The own
    - The swap uses the one replacement of the day. If that is used, the coach offers only an easier level or a quiet day.
    - A coach swap does not count as a rejection. Otherwise three tired days would make all movement quests rare.
 9. **Without the model.** The word list still works. Three buttons replace the free reply: "Something easier", "Something shorter" and "A quiet day". After 20 seconds without an answer, the app shows the help numbers above these buttons, because the second check did not run.
-10. **Screen.** A button "How is today?" below the plant on Today opens it. It reuses the Speak button. There is no new tab. The screen always shows: "The fox cannot help in an emergency. Call 999 or 111."
+10. **Screen.** A button "How are you today?" at the top of Today opens it. It reuses the Speak button. There is no new tab. The screen always shows: "The fox cannot help in an emergency. Call 999 or 111."
 
 ## Slices
 
