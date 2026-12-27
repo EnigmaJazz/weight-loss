@@ -220,6 +220,32 @@ def test_a_question_changes_the_calories(other: Optional[str], kcal: int, asks: 
     assert item.ask is asks
 
 
+@pytest.mark.parametrize(
+    ("text", "grams", "odd"),
+    [
+        ("1¼kg beef", 1250, False),
+        ("1¼kg beef", 750, True),
+        ("100 g oats", 10, True),
+        ("1.5kg chicken", 1400, False),
+        ("400g tin tomatoes", 240, False),  # without the liquid
+        ("200-250g rice", 100, False),  # no single weight
+        ("2 onions, about 70g each", 140, False),
+        ("0g x", 5, True),
+        ("salt", 5, False),
+    ],
+)
+def test_a_weight_that_the_text_does_not_give_is_marked(text: str, grams: int, odd: bool) -> None:
+    answer = json.dumps({"foods": [_food("x", "y", grams, 100)]})
+    (item,) = recipe_lines.read_foods(answer, [CheckedText(text)])
+    assert item.check_weight is odd
+
+
+@pytest.mark.parametrize("entries", [("1¼ tsp oil", "11/4 tsp oil"), ("11/4 tsp oil", "1¼ tsp oil")])
+def test_a_joined_fraction_in_either_reading_is_a_question(entries: tuple[str, str]) -> None:
+    (item,) = recipe_lines.compare([entries[0]], entries[1])
+    assert item.other == "11/4 tsp oil" and "11/4" not in item.text
+
+
 # ---- the whole reader ---------------------------------------------------------------------
 
 PAGE = [("CHILLI", "title"), ("Serves 4", "servings"), ("300 kcal", "calories"),

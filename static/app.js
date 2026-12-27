@@ -223,6 +223,8 @@ function setSignedInFrame(signedIn) {
 }
 
 function showAuthScreen() {
+  recipeAccount += 1;
+  showRecipeJob(null);
   $("password-form").reset();
   authScreen.hidden = false;
   onboardingScreen.hidden = true;
@@ -364,7 +366,6 @@ async function logout() {
 }
 
 function leaveAccount() {
-  showRecipeJob(null);
   setAuthMode("login");
   $("auth-username").value = "";
   $("auth-password").value = "";
@@ -3630,6 +3631,8 @@ const RECIPE_KEY = "recipe-job"; // the id of a photo with no answer from the us
 let recipeJob = null; // the last answer of the server
 let recipeTimer = null;
 let openedRecipe = null; // the id of the photo that filled the meal step
+let droppedRecipe = null; // the id of a photo that the user stopped, deleted or saved
+let recipeAccount = 0; // changes at each sign-out, so that a late answer is not shown
 
 function showRecipeJob(job) {
   recipeJob = job;
@@ -3646,23 +3649,28 @@ function showRecipeJob(job) {
   if (job.state === "reading") recipeTimer = setTimeout(checkRecipe, RECIPE_POLL_MS);
 }
 
-/* Only a page on the screen may ask: the server sends no notification for a
- * result that it gave. */
+/* A page on the screen tells the server that it shows the result, and then the
+ * server sends no notification. */
 async function checkRecipe() {
   clearTimeout(recipeTimer);
   if (document.hidden || trackerEl.hidden) return;
   const before = recipeJob;
+  const account = recipeAccount;
   let job;
   try {
     ({ job } = await fetchJson(RECIPE_URL));
   } catch (_) {
-    if (before?.state === "reading") recipeTimer = setTimeout(checkRecipe, RECIPE_POLL_MS);
+    if (before?.state === "reading" && account === recipeAccount) recipeTimer = setTimeout(checkRecipe, RECIPE_POLL_MS);
     return;
   }
-  if (recipeJob !== before) return; // the user sent or stopped a photo in the meantime
+  if (recipeJob !== before || account !== recipeAccount) return; // the user sent or stopped a photo in the meantime
+  if (job && job.id === droppedRecipe) job = null; // the server did not delete it yet
   if (!job && localStorage.getItem(RECIPE_KEY)) job = { id: "", state: "lost" };
   if (!job && before?.state === "lost") return;
   showRecipeJob(job);
+  if (job?.id && job.state !== "reading" && !document.hidden) {
+    void fetchJson(`${RECIPE_URL}/${job.id}/seen`, { method: "POST" }).catch(() => {});
+  }
   if (before?.state === "reading" && job && job.state !== "reading") {
     toast(recipeJobRow(job.state).text, job.state === "ready" ? openRecipeJob : null);
   }
@@ -3685,6 +3693,7 @@ function openRecipeJob() {
 
 function dropRecipeJob() {
   const id = recipeJob?.id;
+  droppedRecipe = id;
   showRecipeJob(null);
   if (id) void fetchJson(`${RECIPE_URL}/${id}`, { method: "DELETE" }).catch(() => {});
 }

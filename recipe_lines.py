@@ -11,6 +11,7 @@ import json
 import re
 from collections.abc import Iterable, Sequence
 from difflib import SequenceMatcher
+from fractions import Fraction
 from typing import Any, Optional
 
 from constants import (
@@ -364,6 +365,10 @@ def compare(entries: Sequence[str], second: str) -> list[CheckedText]:
                 doubts.add(n)
     checked = []
     for n, entry in enumerate(entries):
+        joined = _printed(other, spans[n])
+        if n not in changed and _JOINED_FRACTION.search(joined) and not _JOINED_FRACTION.search(entry):
+            checked.append(CheckedText(entry, joined))  # "1¼" and "11/4" hold the same figures
+            continue
         text = _printed(other, spans[n]) if n in changed else entry
         # The second reader sometimes doubles a letter: "pureee".
         if n in changed and n not in doubts and _single(text) == _single(entry):
@@ -491,4 +496,23 @@ def _with_question(item: CheckedFood) -> CheckedFood:
     if item.other:
         kcal, other = (food.kcal if food else None for food in (item.food, item.other_food))
         item.ask = kcal != other or bool(_JOINED_FRACTION.search(item.other))
+    item.check_weight = _odd_weight(item.text, item.food) or _odd_weight(
+        item.other or "", item.other_food
+    )
     return item
+
+
+def _odd_weight(text: str, food: Optional[PhotoFood]) -> bool:
+    """Whether a text that starts with a weight, such as "1¼kg", does not agree
+    with ``food``. A tin is weighed without its liquid."""
+    pieces = [piece for piece, _ in _words(text)]
+    unit = next((n for n, piece in enumerate(pieces) if piece in ("g", "kg")), 0)
+    figures = pieces[:unit]
+    if not food or not food.grams or not figures or {"tin", "tins", "can", "cans"} & set(pieces):
+        return False
+    if len(figures) > 2 or not all(figure[0].isdigit() for figure in figures):
+        return False
+    if len(figures) == 2 and "/" not in figures[1]:  # "200-250g"
+        return False
+    weight = sum(float(Fraction(figure.replace(",", "."))) for figure in figures)
+    return not 0.8 <= food.grams / (weight * (1000 if pieces[unit] == "kg" else 1) or 1) <= 1.25

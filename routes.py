@@ -1671,13 +1671,16 @@ async def start_recipe(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    photo = await _read_body(request, RECIPE_PHOTO_MAX_BYTES)
-    if not recipe.is_small_jpeg(photo, RECIPE_PHOTO_MAX_SIDE):
-        raise HTTPException(status_code=422, detail="the photo must be a small JPEG")
     jobs = state.recipe_jobs
+    # Before the body, so that one user cannot fill the memory with photos.
     if jobs.is_reading(user.id):
         raise HTTPException(status_code=409, detail="a photo is in progress")
     _refuse_wait(state.photo_limit.take(user.id, time.monotonic()))
+    photo = await _read_body(request, RECIPE_PHOTO_MAX_BYTES)
+    if not recipe.is_small_jpeg(photo, RECIPE_PHOTO_MAX_SIDE):
+        raise HTTPException(status_code=422, detail="the photo must be a small JPEG")
+    if jobs.is_reading(user.id):  # another photo came first
+        raise HTTPException(status_code=409, detail="a photo is in progress")
 
     async def ask(body: dict[str, Any]) -> str:
         return await _ask_model(state, body, PHOTO_TIMEOUT_S)
@@ -1694,13 +1697,20 @@ async def start_recipe(
 async def get_recipe(
     request: Request, user: User = Depends(require_user)
 ) -> dict[str, Any]:
-    """The recipe photo of this user that is in progress or that has a result.
-    Only an app that is on the screen may ask: a result that it got sends no
-    notification."""
+    """The recipe photo of this user that is in progress or that has a result."""
+    return _recipe_job_view(request.app.state.recipe_jobs.get(user.id))
+
+
+@router.post("/api/recipe/read/{job_id}/seen")
+async def see_recipe(
+    job_id: str, request: Request, user: User = Depends(require_user)
+) -> dict[str, bool]:
+    """The app showed the result, so the user needs no notification."""
     job = request.app.state.recipe_jobs.get(user.id)
-    if job and job.state != "reading":
-        job.seen = True
-    return _recipe_job_view(job)
+    if job is None or job.id != job_id or job.state == "reading":
+        return {"seen": False}
+    job.seen = True
+    return {"seen": True}
 
 
 @router.delete("/api/recipe/read/{job_id}")

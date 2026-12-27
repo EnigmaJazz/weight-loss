@@ -12,7 +12,7 @@ from fastapi import FastAPI
 
 import ai_client
 import recipe_jobs
-from constants import PHOTO_REQUESTS_PER_HOUR, RECIPE_KEEP_S, RECIPE_PHOTO_MAX_BYTES
+from constants import PHOTO_REQUESTS_PER_HOUR, RECIPE_PHOTO_MAX_BYTES
 from messages import RECIPE_MESSAGES
 from recipe_jobs import RecipeJobs
 from tests.conftest import DEFAULT_PASSWORD
@@ -185,12 +185,16 @@ async def test_a_closed_app_gets_a_notification_without_the_dish(
     monkeypatch.setattr(recipe_jobs, "RECIPE_NOTICE_WAIT_S", 0.2)
     await _subscribe(auth_client)
     await _send(auth_client)
-    await _result(auth_client)  # the open app got it
+    job = await _result(auth_client)
+    seen = await auth_client.post(f"{URL}/{job['id']}/seen")  # the open app showed it
+    assert seen.json() == {"seen": True}
+    assert (await auth_client.post(f"{URL}/other/seen")).json() == {"seen": False}
     await asyncio.sleep(0.4)
     assert stub_push == []
     for content, state in ((_answer(), "ready"), (_answer(ingredients=[]), "nothing"), ("x", "failed")):
         reader.content = content
         await _send(auth_client)
+        await _result(auth_client)  # an answer that the app possibly never showed
         await asyncio.sleep(0.4)
         title, body = RECIPE_MESSAGES[state]
         last = stub_push.pop()
@@ -200,15 +204,15 @@ async def test_a_closed_app_gets_a_notification_without_the_dish(
 
 @pytest.mark.asyncio
 async def test_a_result_is_forgotten_after_a_day(
-    app: FastAPI, auth_client: httpx.AsyncClient, reader: FakeReader
+    app: FastAPI, auth_client: httpx.AsyncClient, reader: FakeReader,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(recipe_jobs, "RECIPE_KEEP_S", 0.2)
     await _send(auth_client)
     await _result(auth_client)
-    (job,) = app.state.recipe_jobs._jobs.values()
-    job.ended -= RECIPE_KEEP_S - 60
     assert await _job(auth_client) is not None
-    job.ended -= 60
-    assert await _job(auth_client) is None
+    await asyncio.sleep(0.3)
+    assert app.state.recipe_jobs._jobs == {}  # also if nobody asks again
 
 
 @pytest.mark.asyncio

@@ -54,7 +54,8 @@ def _faults(result: Optional[CheckedRecipe], truth: list[str]) -> tuple[int, lis
         if operation == "equal":
             continue
         got = found[b0:b1]
-        if len(got) == a1 - a0 and all(item.other is not None for item in got):
+        # What the screen shows: a question, or a note for a text that was seen once.
+        if len(got) == a1 - a0 and all(item.ask or item.other == "" for item in got):
             asked += len(got)
         else:
             silent.append(f"{truth[a0:a1]} -> {[(i.text, i.other) for i in got]}")

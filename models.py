@@ -654,6 +654,7 @@ class CheckedFood(CheckedText):
     food: Optional[PhotoFood] = None
     other_food: Optional[PhotoFood] = None
     ask: bool = False  # the user must choose between the two readings
+    check_weight: bool = False  # the food does not weigh what the text says
 
 
 @dataclass
@@ -685,8 +686,7 @@ class RecipeJob:
     time: Optional[str]
     state: str = "reading"
     recipe: Optional[CheckedRecipe] = None
-    ended: float = 0.0  # time.monotonic()
-    seen: bool = False  # the app got the result, so no notification is necessary
+    seen: bool = False  # the app showed the result, so no notification is necessary
 
 
 @dataclass

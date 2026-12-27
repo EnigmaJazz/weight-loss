@@ -616,6 +616,8 @@
     const list = (items) => items.map(recipeText).join("; ");
     const once = ingredients.filter((item) => item.other === "").map((item) => item.text);
     if (once.length) notes.push(`I saw these in only one of two readings: ${list(once)}. Check them.`);
+    const odd = ingredients.filter((item) => item.check_weight).map((item) => item.text);
+    if (odd.length) notes.push(`Check the weight that I used for: ${list(odd)}.`);
     const uncounted = ingredients.filter((item) => recipeFood(item) && !recipeFood(item).grams).map((item) => recipeFood(item).name);
     if (uncounted.length) notes.push(`Not counted, because the recipe gives no amount: ${uncounted.join(", ")}.`);
     if (recipe.unused) notes.push(`I could not use ${recipe.unused} of the ingredients, so the number is too low.`);

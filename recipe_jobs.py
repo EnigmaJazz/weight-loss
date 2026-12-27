@@ -4,7 +4,6 @@ The user continues in the app, so the result waits here. It is only in memory,
 for RECIPE_KEEP_S, and each user can only reach their own."""
 
 import asyncio
-import time
 from collections.abc import Awaitable, Callable
 from typing import Optional
 
@@ -25,11 +24,6 @@ class RecipeJobs:
         self._turn = asyncio.Lock()  # reading uses many processor cores
 
     def get(self, user_id: int) -> Optional[RecipeJob]:
-        """The job of this user. This forgets the results that are too old."""
-        now = time.monotonic()
-        for owner, job in list(self._jobs.items()):
-            if job.state != "reading" and now - job.ended >= RECIPE_KEEP_S:
-                del self._jobs[owner]
         return self._jobs.get(user_id)
 
     def is_reading(self, user_id: int) -> bool:
@@ -41,7 +35,7 @@ class RecipeJobs:
         if the app does not collect the result."""
         self.drop(user_id)
         self._jobs[user_id] = job
-        self._tasks[user_id] = asyncio.create_task(self._run(job, read, tell))
+        self._tasks[user_id] = asyncio.create_task(self._run(user_id, job, read, tell))
 
     def drop(self, user_id: int, job_id: Optional[str] = None) -> bool:
         """Stop and forget the job of this user, or only the job ``job_id``."""
@@ -61,7 +55,7 @@ class RecipeJobs:
             self.drop(user_id)
         await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def _run(self, job: RecipeJob, read: Read, tell: Tell) -> None:
+    async def _run(self, user_id: int, job: RecipeJob, read: Read, tell: Tell) -> None:
         state = "failed"  # also after an error that nobody expected
         try:
             async with self._turn:
@@ -72,7 +66,8 @@ class RecipeJobs:
             reason = str(exc) if isinstance(exc, ai_client.ModelError) else type(exc).__name__
             logger.warning("a recipe photo could not be read: %s", reason)
         finally:
-            job.state, job.ended = state, time.monotonic()
+            job.state = state
+            asyncio.get_running_loop().call_later(RECIPE_KEEP_S, self.drop, user_id, job.id)
         await asyncio.sleep(RECIPE_NOTICE_WAIT_S)
         if not job.seen:
             await tell(job)
