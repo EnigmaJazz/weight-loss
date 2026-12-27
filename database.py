@@ -21,6 +21,7 @@ from constants import (
     QUIET_SOURCE,
     SAVED_MEALS_MAX,
     SUMMARY_MIN_DAYS,
+    SUMMARY_MIN_NIGHT_MIN,
     SWAP_SOURCES,
     WALK_QUEST_ACTIVE_DAYS,
     get_logger,
@@ -2409,10 +2410,10 @@ class Database:
             ).fetchone()
             rests = _rest_days(conn, user_id)
 
-        def average(kind: str, last: str) -> Optional[int]:
+        def average(kind: str, last: str, least: int = 0) -> Optional[int]:
             totals = [
                 day.value for day in self.list_health_days(user_id, kind, start)
-                if day.date <= last
+                if day.date <= last and day.value >= least
             ]
             return round(sum(totals) / len(totals)) if len(totals) >= SUMMARY_MIN_DAYS else None
 
@@ -2426,7 +2427,7 @@ class Database:
             exercise_before=int(exercise["before_min"]),
             rest_days=sum(start <= day <= min(end, today.isoformat()) for day in rests),
             steps=average("steps", min(end, yesterday)),
-            sleep_min=average("sleep", end),
+            sleep_min=average("sleep", end, SUMMARY_MIN_NIGHT_MIN),
         )
 
     def get_weekly_summary(self, user_id: int, week: date) -> Optional[str]:

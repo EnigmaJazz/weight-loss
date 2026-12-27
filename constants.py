@@ -343,6 +343,7 @@ COACH_REQUESTS_PER_HOUR = 20  # per user; the word list has no limit
 SUMMARY_READY = time(18, 30)  # on Sunday, server time
 SUMMARY_MIN_DAYS = 3  # fewer days with entries give a fixed text; also for averages
 SUMMARY_SHORT_SLEEP_MIN = 390  # an average under 6.5 hours gets a kind fixed sentence
+SUMMARY_MIN_NIGHT_MIN = 180  # a watch often records only a part of a night
 SUMMARY_MAX_TEMPLATE = 320
 SUMMARY_MAX_TOKENS = 200
 SUMMARY_TIMEOUT_S = 60.0  # nobody waits for it; a recipe photo can hold the model

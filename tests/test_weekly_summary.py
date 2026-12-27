@@ -190,6 +190,25 @@ def test_facts_count_only_this_user_and_this_week(app):
     assert db.weekly_summary_facts(user.id, MONDAY, date(2026, 12, 28)).steps == 4522
 
 
+def test_a_night_that_the_watch_recorded_in_part_does_not_count(app):
+    db = app.state.db
+    user = db.create_user("one", "h", "salt")
+    nights = [(21, 59), (22, 50), (23, 179), (24, 420), (25, 440)]
+
+    def add(rows):
+        with db._tx() as conn:
+            conn.executemany(
+                "INSERT INTO health_samples (user_id, kind, start_s, end_s, date, value)"
+                " VALUES (?, 'sleep', ?, ?, ?, ?)",
+                [(user.id, day, day + 1, f"2026-12-{day}", value) for day, value in rows],
+            )
+
+    add(nights)
+    assert db.weekly_summary_facts(user.id, MONDAY, date(2026, 12, 28)).sleep_min is None
+    add([(26, 400)])
+    assert db.weekly_summary_facts(user.id, MONDAY, date(2026, 12, 28)).sleep_min == 420
+
+
 @pytest.mark.asyncio
 async def test_sunday_writes_the_text_and_sends_one_message(ready, monkeypatch):
     app, db, user, sent = ready
