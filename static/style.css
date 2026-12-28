@@ -519,6 +519,7 @@ main {
 .menu-row .line-icon { grid-area: 1 / 2 / 3; color: var(--muted); }
 
 /* Logging steps (interface redesign step 3): a dialog that fills the screen. */
+#friend-garden,
 #log-flow {
   width: 100%;
   max-width: none;
@@ -535,6 +536,7 @@ main {
 .log-kind,
 .log-kind > form,
 .log-step { display: flex; flex-direction: column; }
+#friend-garden[open],
 #log-flow[open] { animation: sheet-up 0.22s ease-out; }
 .log-kind,
 .log-kind > form,
@@ -2212,6 +2214,20 @@ a:focus-visible,
 .friend-cheers:not([hidden]) { display: grid; gap: 0.6rem; }
 .friend-cheers button { margin: 0; }
 .shared-plant { width: 72px; height: 96px; }
+
+/* The garden of two friends: two pictures, side by side on a wide screen. */
+#friend-garden { padding-inline: max(16px, calc(50% - 30rem)); }
+.pair-gardens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 1.25rem; }
+#friend-garden h2 { margin: 0; font-size: 1.4rem; overflow-wrap: anywhere; }
+#friend-garden h2:focus { outline: none; }
+#friend-garden h3 { margin: 1.25rem 0 0.5rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+#friend-garden p { margin: 0.5rem 0 0; }
+#friend-garden .friend-cheer { font-weight: 700; overflow-wrap: anywhere; }
+.pair-scene { display: block; width: 100%; border-radius: var(--radius-lg); }
+.pair-sky { fill: var(--island-sky); }
+.qi-friend { color: var(--island-flower); }
+#pair-actions { display: grid; gap: 0.6rem; margin-top: 1.25rem; }
+#pair-actions button { margin: 0; }
 .shared-stem { fill: none; stroke: var(--island-foliage-shade); stroke-width: 3; stroke-linecap: round; }
 .friend-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 #friend-code { display: block; margin: 0.75rem 0 0; font-size: 2rem; font-weight: 700; letter-spacing: 0.08em; user-select: all; }

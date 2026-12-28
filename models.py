@@ -827,10 +827,12 @@ class FriendProgress:
 @dataclass
 class SharedPlant:
     """The plant of this week that two friends grow, and the number of their
-    weekly plants that came into bloom."""
+    weekly plants that came into bloom. ``quests_left`` starts the next stage;
+    it is None when the plant is in bloom."""
 
     stage: int
     grown: int
+    quests_left: Optional[int]
 
 
 @dataclass

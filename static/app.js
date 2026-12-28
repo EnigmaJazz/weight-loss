@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -4490,7 +4490,7 @@ function textEl(tag, text, className = "") {
 }
 
 function showFriendError(text) {
-  for (const id of ["friend-error", "friends-error"]) {
+  for (const id of ["friend-error", "friends-error", "pair-error"]) {
     $(id).textContent = text;
     $(id).hidden = !text;
   }
@@ -4507,13 +4507,16 @@ async function loadFriends() {
 
 function renderFriends(data) {
   friendsData = data;
-  const focused = document.activeElement?.closest?.("#friends-list, #friend-choices") ? document.activeElement.id : "";
-  const open = document.querySelector("#friends-list .friend-cheers:not([hidden])")?.id;
+  const inside = document.activeElement?.closest?.("#friends-list, #friend-choices, #pair-actions");
+  const focused = inside ? document.activeElement.id : "";
+  const open = [...document.querySelectorAll(".friend-cheers:not([hidden])")].map(({ id }) => id);
   $("friends-card").hidden = $("friend-choices-card").hidden = !data.friends.length;
   $("friends-list").replaceChildren(...data.friends.map(friendRow));
   $("friend-choices").replaceChildren(...data.friends.map(friendChoices));
-  if (open && $(open)) showCheers($(open).previousElementSibling, true);
+  if ($("friend-garden").open) drawFriendGarden();
+  for (const id of open) if ($(id)) showCheers($(id).previousElementSibling, true);
   if (focused) $(focused)?.focus({ preventScroll: true });
+  else if (inside?.id === "pair-actions" && $("friend-garden").open) $("pair-title").focus({ preventScroll: true });
 }
 
 /* One friend on the Island page. */
@@ -4533,17 +4536,28 @@ function friendRow(friend) {
   }
   if (friend.cheer) about.append(textEl("p", `${friend.username} says: ${friend.cheer}`, "friend-cheer"));
   row.append(about);
-  if (friend.cheered) {
-    about.append(textEl("p", "You sent a cheer today.", "hint"));
-    return row;
+  if (friend.plant) {
+    const open = textEl("button", "Open the garden");
+    open.type = "button";
+    open.id = `garden-open-${friend.id}`;
+    open.dataset.garden = friend.id;
+    row.append(open);
   }
+  if (friend.cheered) about.append(textEl("p", "You sent a cheer today.", "hint"));
+  else row.append(...cheerButtons(friend, "cheer"));
+  return row;
+}
+
+/* "Send a cheer" and the fixed list that it opens. `prefix` keeps the ids of
+ * the list and of the garden apart. */
+function cheerButtons(friend, prefix) {
   const toggle = textEl("button", "Send a cheer", "secondary");
   toggle.type = "button";
-  toggle.id = `cheer-open-${friend.id}`;
+  toggle.id = `${prefix}-open-${friend.id}`;
   toggle.setAttribute("aria-expanded", "false");
   const list = document.createElement("div");
   list.className = "friend-cheers";
-  list.id = `cheers-${friend.id}`;
+  list.id = `${prefix}-list-${friend.id}`;
   list.hidden = true;
   list.append(...Object.entries(friendsData.cheers).map(([key, text]) => {
     const button = textEl("button", text, "secondary");
@@ -4552,8 +4566,54 @@ function friendRow(friend) {
     button.dataset.friend = friend.id;
     return button;
   }));
-  row.append(toggle, list);
-  return row;
+  return [toggle, list];
+}
+
+/* ---- the garden of two friends ---- */
+
+let gardenFriend = null; // the id of the friend whose garden is open
+
+const GARDEN_BACK = '<rect class="pair-sky" width="400" height="320"/><path class="garden-cloud" d="M40 74a13 13 0 0 1 3-25 19 19 0 0 1 35-3 15 15 0 0 1 13 28Z"/><path class="garden-cloud" opacity="0.7" d="M318 60a10 10 0 0 1 2-20 15 15 0 0 1 28-2 11 11 0 0 1 9 22Z"/><path class="garden-ground-shade" d="M0 226Q200 180 400 226V320H0Z"/><path class="garden-ground" d="M0 238Q200 194 400 238V320H0Z"/>';
+
+/* A friend's plant of today and the plants of their Great Days. All flowers have
+ * one colour, because the colour of a quest can show weight, food or mood. */
+function friendPlantArt({ quests_done: done, plants }) {
+  const buds = BUD_SPOTS.map(([x, y], i) => `<g transform="translate(${x} ${y})"><path class="bud-leaf" d="M-46-6C-45 30-22 50 0 52C22 50 45 30 46-6C34 8 18 14 0 14C-18 14-34 8-46-6Z"/>${i < done ? `${petals("friend")}<circle class="garden-heart" r="20"/>` : '<path class="garden-petal" d="M0-34C24-12 24 12 0 26C-24 12-24-12 0-34Z"/>'}</g>`).join("");
+  const days = [...Array(plants).keys()].map((i) => `<use href="#garden-flower" x="${200 + (i - (plants - 1) / 2) * 52 - 16}" y="264" width="32" height="48"/>`).join("");
+  return `${GARDEN_BACK}<g transform="translate(56 -146) scale(0.72)"><ellipse class="garden-shadow" cx="200" cy="558" rx="70" ry="13"/><path class="plant-stem" d="M200 545C200 470 108 480 108 372M200 545V300M200 545C200 470 292 480 292 372"/><path class="garden-leaf" d="M196 506C162 510 136 496 126 470C162 464 190 480 196 506ZM204 506C238 510 264 496 274 470C238 464 210 480 204 506Z"/><path class="garden-trunk" d="M138 558Q150 526 200 526T262 558Q200 574 138 558Z"/>${buds}</g>${days}`;
+}
+
+function openFriendGarden(id) {
+  gardenFriend = id;
+  if (!drawFriendGarden()) return;
+  $("friend-garden").showModal();
+  $("friend-garden").scrollTo(0, 0);
+  $("pair-title").focus({ preventScroll: true });
+  void loadFriends(); // the friend can have finished a quest since the page was drawn
+}
+
+/* Draw the open garden from the newest list. A friend who paused or left has no
+ * garden, so the screen closes. */
+function drawFriendGarden() {
+  const friend = friendsData.friends.find(({ id }) => id === gardenFriend);
+  if (!friend?.plant || !friend.progress) {
+    gardenFriend = null;
+    $("friend-garden").close();
+    return false;
+  }
+  const { quests_done: done, plants } = friend.progress;
+  $("pair-title").textContent = `You and ${friend.username}`;
+  $("pair-plant").innerHTML = `${GARDEN_BACK}<g transform="translate(98 22) scale(3.4)">${sharedPlantArt(friend.plant.stage)}</g>`;
+  $("pair-plant-text").textContent = `${sharedPlantText(friend.plant)} ${sharedPlantNext(friend.plant)}`.trim();
+  $("pair-friend-title").textContent = `The garden of ${friend.username}`;
+  $("pair-friend").innerHTML = friendPlantArt(friend.progress);
+  $("pair-friend-text").textContent = [
+    done ? `${done} ${done === 1 ? "quest" : "quests"} finished today.` : "The buds of today open when a quest is finished.",
+    plants ? `The ${plants === 1 ? "flower" : `${plants} flowers`} at the front ${plants === 1 ? "is from a Great Day" : "are from Great Days"}.` : "",
+  ].join(" ").trim();
+  $("pair-cheer").textContent = friend.cheer ? `${friend.username} says: ${friend.cheer}` : "";
+  $("pair-actions").replaceChildren(...(friend.cheered ? [textEl("p", "You sent a cheer today.", "hint")] : cheerButtons(friend, "pair")));
+  return true;
 }
 
 function showCheers(toggle, open) {
@@ -4564,6 +4624,10 @@ function showCheers(toggle, open) {
 function onFriendTap(ev) {
   const button = ev.target.closest("button");
   if (!button) return;
+  if (button.dataset.garden) {
+    openFriendGarden(Number(button.dataset.garden));
+    return;
+  }
   if (!button.dataset.cheer) {
     showCheers(button, button.getAttribute("aria-expanded") !== "true");
     return;
@@ -5362,6 +5426,8 @@ async function init() {
   $("password-form").addEventListener("submit", changePassword);
   $("delete-form").addEventListener("submit", deleteAccount);
   $("friends-list").addEventListener("click", onFriendTap);
+  $("pair-actions").addEventListener("click", onFriendTap);
+  $("pair-close").addEventListener("click", () => $("friend-garden").close());
   $("friend-code-make").addEventListener("click", () => void makeFriendCode());
   $("friend-code-copy").addEventListener("click", () => void copyFriendCode());
   $("friend-code-stop").addEventListener("click", () => void stopFriendCode());

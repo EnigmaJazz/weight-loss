@@ -1294,6 +1294,29 @@
   <!-- logging steps (interface redesign step 3): one full screen for each kind
        of entry. app.js shows one .log-kind and one .log-step at a time; data-ask
        is the question that the fox asks. -->
+  <!-- the garden of two friends (R10): app.js draws it from the friend list -->
+  <dialog id="friend-garden" aria-labelledby="pair-title">
+    <div class="log-head">
+      <button type="button" class="log-nav" id="pair-close" aria-label="Close"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <h2 id="pair-title" tabindex="-1"></h2>
+    </div>
+    <p class="hint error" id="pair-error" role="alert" hidden></p>
+    <div class="pair-gardens">
+    <section aria-labelledby="pair-plant-title">
+      <h3 id="pair-plant-title">The plant you grow together</h3>
+      <svg id="pair-plant" class="pair-scene" viewBox="0 0 400 320" aria-hidden="true"></svg>
+      <p id="pair-plant-text"></p>
+    </section>
+    <section aria-labelledby="pair-friend-title">
+      <h3 id="pair-friend-title"></h3>
+      <svg id="pair-friend" class="pair-scene" viewBox="0 0 400 320" aria-hidden="true"></svg>
+      <p id="pair-friend-text"></p>
+      <p id="pair-cheer" class="friend-cheer"></p>
+    </section>
+    </div>
+    <div id="pair-actions"></div>
+  </dialog>
+
   <dialog id="log-flow" aria-labelledby="log-question">
     <div class="log-head">
       <button type="button" class="log-nav" id="log-close" aria-label="Close"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="log-x" d="M6 6l12 12M18 6 6 18"/><path class="log-arrow" d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
