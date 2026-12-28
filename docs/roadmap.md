@@ -17,8 +17,8 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R5 | Natural-language logging with the local model | Shipped. Off until `WEIGHT_LOSS_AI_URL` is set. Dictation is off until `WEIGHT_LOSS_DICTATION_PROGRAM` is set |
 | R6 | Adaptive coach | Shipped (PRs #112, #113, #115, #116). Plan: `docs/plans/2026-12-26-002-feat-r6-coach-plan.md` |
 | R10 | Friends | Shipped (PRs #119, #122): codes, sharing choices, cheers, shared plant, delete my account, a shared meal. Plans: `docs/plans/2026-12-27-001-feat-r10-friends-plan.md`, `docs/plans/2026-12-27-003-feat-shared-meals-plan.md` |
-| R7 | World expansion | In progress: `docs/plans/2026-12-27-005-feat-r7-island-places-plan.md` |
-| R8, R9, R11 | Analytics, nutrition expansion, maintenance | Not started |
+| R7 | World expansion | The valley is shipped (PR #126); visitors, currency and challenges are scheduled below. Plan: `docs/plans/2026-12-27-005-feat-r7-island-places-plan.md` |
+| R8, R9, R11 | Analytics, nutrition expansion, maintenance | Not started; scheduled below |
 
 ## Now — close R2A
 
@@ -100,6 +100,24 @@ Plan and decisions: `docs/plans/2026-12-25-001-feat-r5-natural-language-logging-
 - [x] Notifications: a large set of messages, and no repeat before all are shown. They fit the day: nothing asks for a thing that is done, and some name an open quest
 - [x] The fox reads a book while a photo is read (PR #121)
 - [x] Weekly summaries: a card on Journey and one message on Sunday evening (`docs/plans/2026-12-27-004-feat-weekly-summary-plan.md`). The owner brought them forward on 2026-12-27
+
+## Schedule (owner, 2026-12-28)
+
+Rough start dates, not deadlines. Todoist holds one task for each row; change both together.
+
+| Start | Item | Release |
+|---|---|---|
+| 2027-01-02 | Packet scan and nutrients: test the food data, then plan. One item, because the product database gives exact nutrients for a packet | R9 |
+| 2027-01-11 | Animal visitors and the album (S7 of the valley plan) | R7 |
+| 2027-01-18 | Better pictures: plants, fox poses, app icons | R2A+ |
+| 2027-01-25 | Currency, shop and customisation: plan first | R7 |
+| 2027-02-15 | Patterns in the user's data, if there is enough data | R8 |
+| 2027-03-01 | Themed challenges | R7 |
+| 2027-03-29 | Two-week experiments, after the patterns | R8 |
+| 2027-04-19 | A quest that two friends do together | R10 |
+| 2027-05-17 | Maintenance mode, or earlier if a user is near the goal | R11 |
+
+Nutrients for a recipe need a test first: the UK food table (CoFID) had some very large errors for calories (`docs/plans/2026-12-26-001-feat-meal-calories-plan.md`).
 
 ## Future releases (not yet planned)
 
