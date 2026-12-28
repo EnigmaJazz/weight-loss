@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import format from "../../static/format.js";
 
-const { friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantArt } = format;
+const { friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = format;
 const progress = { level: 3, title: "Sprout", quests_done: 1, plants: 4, activity: null };
 
 test("a friend shows good news only, in the singular and the plural", () => {
@@ -22,6 +22,13 @@ test("each stage of the shared plant has its own words and drawing", () => {
   assert.equal(new Set(stages.map(sharedPlantArt)).size, 5);
   assert.match(sharedPlantText({ stage: 1, grown: 1 }), /sprout\. You grew 1 plant together\.$/);
   assert.doesNotMatch(sharedPlantText({ stage: 1, grown: 0 }), /grew/);
+});
+
+test("the garden says how far the next stage of the shared plant is", () => {
+  assert.equal(sharedPlantNext({ stage: 0, quests_left: 1 }), "");
+  assert.equal(sharedPlantNext({ stage: 1, quests_left: 6 }), "6 more quests until the next stage.");
+  assert.equal(sharedPlantNext({ stage: 3, quests_left: 1 }), "1 more quest until the next stage.");
+  assert.equal(sharedPlantNext({ stage: 4, quests_left: null }), "A new plant starts on Monday.");
 });
 
 test("the card of a shared meal names the friend, the meal and one portion", () => {

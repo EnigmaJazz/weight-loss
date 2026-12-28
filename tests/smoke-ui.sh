@@ -1751,10 +1751,17 @@ SMOKE_ID="$(friend_api GET /api/friends | sed -E 's/.*"friends":\[\{"id":([0-9]+
 friend_api POST "/api/friends/$SMOKE_ID/cheer" '{"key":"proud"}' >/dev/null
 playwright-cli click "[data-tab=world]" >/dev/null 2>&1; sleep 1
 CHEERED="$(friend_eval "document.querySelector('.friend-cheer').textContent.endsWith('I am proud of you!') + '|' + !!document.querySelector('.shared-plant .shared-stem') + '|' + document.querySelector('.friend-cheers').hidden")"
-playwright-cli click "[id^=cheer-open]" >/dev/null 2>&1
-playwright-cli click "[data-cheer=great]" >/dev/null 2>&1; sleep 1
-CHEERED="$CHEERED|$(friend_eval "document.querySelectorAll('[data-cheer]').length + '|' + document.querySelector('#friends-list .hint').textContent")|$(friend_api GET /api/friends | grep -c '"cheer":"Great work today!"')"
+playwright-cli resize 390 844 >/dev/null 2>&1
+playwright-cli click "[data-garden]" >/dev/null 2>&1; sleep 1
+GARDEN="$(friend_eval "[document.querySelector('#friend-garden').open, document.querySelector('#pair-title').textContent === 'You and $FRIEND_NAME', !!document.querySelector('#pair-plant .shared-stem'), document.querySelectorAll('#pair-friend .bud-leaf').length, document.querySelectorAll('#pair-friend .bud-petals').length, /until the next stage|starts on Monday/.test(document.querySelector('#pair-plant-text').textContent), document.querySelector('#friend-garden').scrollWidth <= innerWidth].join('|')")"
+playwright-cli screenshot --filename="artifacts/r2-completion-s6/friend-garden.png" >/dev/null 2>&1
+[ "$GARDEN" = "true|true|true|3|0|true|true" ] && step_ok "the garden shows the shared plant and the friend's plant" || step_fail "the garden shows the shared plant and the friend's plant (got '$GARDEN')"
+playwright-cli click "[id^=pair-open]" >/dev/null 2>&1
+playwright-cli click "#pair-actions [data-cheer=great]" >/dev/null 2>&1; sleep 1
+CHEERED="$CHEERED|$(friend_eval "document.querySelectorAll('[data-cheer]').length + '|' + document.querySelector('#pair-actions .hint').textContent")|$(friend_api GET /api/friends | grep -c '"cheer":"Great work today!"')"
 [ "$CHEERED" = "true|true|true|0|You sent a cheer today.|1" ] && step_ok "cheers go both ways, and the shared plant grows" || step_fail "cheers go both ways, and the shared plant grows (got '$CHEERED')"
+playwright-cli press Escape >/dev/null 2>&1
+playwright-cli resize 1920 1080 >/dev/null 2>&1
 
 # A meal that two friends ate together: the friend sends one, and the user sends one back.
 PAL_MEAL="$(friend_api POST /api/meals "{\"date\":\"$TEST_DATE\",\"calories\":900,\"description\":\"Chilli <b>\"}" | sed -E 's/.*"id":([0-9]+).*/\1/')"

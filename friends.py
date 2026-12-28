@@ -45,9 +45,11 @@ def shared_plant(days: Iterable[date], since: date, today: date) -> SharedPlant:
     plant, and every plant that came into bloom stays."""
     this_week = weekly.week_start(today)
     weeks = Counter(weekly.week_start(day) for day in days if since <= day <= today)
+    done = weeks[this_week]
     return SharedPlant(
-        stage=sum(weeks[this_week] >= least for least in PLANT_STAGES),
+        stage=sum(done >= least for least in PLANT_STAGES),
         grown=sum(count >= PLANT_STAGES[-1] for count in weeks.values()),
+        quests_left=next((least - done for least in PLANT_STAGES if done < least), None),
     )
 
 

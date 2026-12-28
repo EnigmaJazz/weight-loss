@@ -317,12 +317,15 @@ async def test_a_cheer_has_no_free_text(app, pair):
 
 
 @pytest.mark.parametrize(
-    "count, stage",
-    [(0, 0), (1, 1), (6, 1), (7, 2), (13, 2), (14, 3), (19, 3), (20, 4), (60, 4)],
+    "count, stage, left",
+    [
+        (0, 0, 1), (1, 1, 6), (6, 1, 1), (7, 2, 7), (13, 2, 1),
+        (14, 3, 6), (19, 3, 1), (20, 4, None), (60, 4, None),
+    ],
 )
-def test_the_shared_plant_grows_with_the_quests_of_both(count, stage):
+def test_the_shared_plant_grows_with_the_quests_of_both(count, stage, left):
     plant = friends.shared_plant([MONDAY] * count, MONDAY, TODAY)
-    assert (plant.stage, plant.grown) == (stage, 1 if stage == 4 else 0)
+    assert plant == SharedPlant(stage=stage, grown=1 if stage == 4 else 0, quests_left=left)
 
 
 def test_plants_in_bloom_stay_counted_and_a_new_week_starts_a_new_one():
@@ -336,8 +339,8 @@ def test_plants_in_bloom_stay_counted_and_a_new_week_starts_a_new_one():
 def test_quests_from_before_the_friendship_do_not_grow_the_plant():
     tuesday = date(2026, 12, 22)
     days = [tuesday - timedelta(days=1)] * 20
-    assert friends.shared_plant(days, tuesday, tuesday) == SharedPlant(stage=0, grown=0)
-    assert friends.shared_plant([*days, tuesday], tuesday, tuesday) == SharedPlant(stage=1, grown=0)
+    assert friends.shared_plant(days, tuesday, tuesday) == SharedPlant(stage=0, grown=0, quests_left=1)
+    assert friends.shared_plant([*days, tuesday], tuesday, tuesday) == SharedPlant(stage=1, grown=0, quests_left=6)
 
 
 @pytest.mark.asyncio
@@ -347,4 +350,4 @@ async def test_both_friends_see_the_same_plant(app, pair):
     for name in ("alice", "bob"):
         mark_done(app.state.db, user_id(app, name), TODAY, ["log_meal", "mood_checkin", "habit_checkin", "exercise_10"])
     plants = [(await only_friend(client))["plant"] for client in pair]
-    assert plants == [{"stage": 2, "grown": 0}] * 2
+    assert plants == [{"stage": 2, "grown": 0, "quests_left": 6}] * 2

@@ -54,3 +54,7 @@ Threat model: in scope are a user who sees data that was not shared, a guessed o
 - Codes are stored as a hash, and wrong attempts count against the present attempt limit.
 - `tests/test_user_isolation.py` gets a test for each new endpoint: a stranger, a paused friend and a removed friend all get the same "not found" answer.
 - Friends show on the Island tab. The choices are in Me.
+
+## The garden of two friends (owner, 2026-12-28)
+
+"Open the garden" on the Island page shows the shared plant and the friend's own plants at full size. It draws from the numbers that the friend list already sends, plus `quests_left`, the number of quests until the next stage of the shared plant. The friend's flowers all have one colour and no badge, because the domain of a quest can show weight, food or mood. There are always three buds, so that a light day or a skipped quest does not show.
