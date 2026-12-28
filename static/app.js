@@ -3031,7 +3031,8 @@ let speech = null; // the recording: { name, stop, cancelled }
 
 function setSpeaking(name, label) {
   const button = $(`${name}-speak`);
-  button.textContent = label ?? "Speak";
+  button.querySelector("span").textContent = label ?? "Speak";
+  button.classList.toggle("busy", Boolean(label));
   button.setAttribute("aria-pressed", String(label === "Stop"));
   button.disabled = Boolean(label) && label !== "Stop";
   $(`${name}-read`).disabled = Boolean(label);
@@ -3086,7 +3087,7 @@ async function speak(name) {
   try {
     const blob = await record(mine);
     if (blob && !mine.cancelled) {
-      setSpeaking(name, "Writing it down…");
+      setSpeaking(name, "Writing…");
       const { text } = await fetchJson("/api/dictate", {
         method: "POST",
         headers: { "Content-Type": "application/octet-stream" },

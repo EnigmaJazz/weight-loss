@@ -608,11 +608,21 @@ main {
 .log-when summary { min-height: 44px; line-height: 44px; text-align: center; color: var(--muted); cursor: pointer; }
 
 /* Tell the fox (R5): one text box, then one card for each entry. */
-.fox-text { width: 100%; padding: 12px 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--text); font: inherit; font-size: 1.2rem; resize: none; }
-/* Directly below the text, so that the keyboard of the phone does not hide it. */
-.fox-speak:not([hidden]) { display: block; margin: 10px auto 0; }
-.fox-speak[aria-pressed="true"] { border-color: var(--danger); }
-.fox-read { position: static; margin-top: 16px; box-shadow: 0 4px 0 var(--edge); }
+.fox-compose { padding: 4px 10px 12px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
+.fox-compose:focus-within { border-color: var(--accent); }
+.fox-text { display: block; width: 100%; padding: 8px 4px; border: none; background: none; color: var(--text); font: inherit; font-size: 1.2rem; resize: none; }
+.fox-text:focus-visible { outline: none; } /* the box shows the focus */
+/* The microphone is a round picture on the left, and the main button is on the
+ * right, so that a thumb does not press the wrong one. Both stay directly below
+ * the text, so that the keyboard of the phone does not hide them. */
+.fox-bar { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.fox-bar button { margin: 0; white-space: nowrap; }
+.fox-speak:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 48px; padding: 0 10px; border: none; border-radius: var(--radius-pill); background: var(--border); box-shadow: none; color: var(--text); }
+.fox-speak:not(.busy) .fox-speak-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fox-speak:not([hidden]):hover { background: var(--border); }
+.fox-speak.busy { padding: 0 16px; }
+.fox-speak[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--danger); }
+.fox-bar .fox-read { margin-left: auto; padding: 0 24px; }
 #log-flow[aria-busy="true"] .log-ask svg { animation: fox-ponder 1.2s ease-in-out infinite alternate; }
 @keyframes fox-ponder { to { transform: translateY(-6px) rotate(-3deg); } }
 /* The two forms share the section, and only one shows a step. */

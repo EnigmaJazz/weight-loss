@@ -1681,6 +1681,8 @@ playwright-cli route "**/api/dictate" --body='{"text":"and a banana"}' --content
 tell_eval "navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(); const o = c.createOscillator(); const d = c.createMediaStreamDestination(); o.connect(d); o.start(); window.micTrack = d.stream.getTracks()[0]; return d.stream; }" >/dev/null
 tell_eval "loadTell()" >/dev/null; sleep 1
 open_log tell
+FOX_GAP="$(tell_eval "(() => { const s = document.querySelector('#tell-speak').getBoundingClientRect(); const r = document.querySelector('#tell-read').getBoundingClientRect(); return s.width >= 48 && s.width < 60 && s.height >= 48 && r.left - s.right >= 80; })()")"
+[ "$FOX_GAP" = "true" ] && step_ok "Speak is a small button far from Read it" || step_fail "Speak is a small button far from Read it (got '$FOX_GAP')"
 playwright-cli fill "#tell-text" "toast" >/dev/null 2>&1
 playwright-cli click "#tell-speak" >/dev/null 2>&1; sleep 1
 SPOKEN="$(tell_eval "document.querySelector('#tell-speak').textContent + '|' + document.querySelector('#tell-read').disabled")"

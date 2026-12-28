@@ -1452,9 +1452,13 @@
     <section class="log-kind" id="log-tell" hidden>
       <form id="tell-form" autocomplete="off">
         <div class="log-step" data-ask="What do you want to log?">
-          <textarea id="tell-text" class="fox-text" aria-label="What you did, in one sentence" maxlength="300" rows="4" enterkeyhint="go" placeholder="20 minute walk and a cheese sandwich" required></textarea>
-          <button type="button" class="secondary fox-speak" id="tell-speak" aria-pressed="false" hidden>Speak</button>
-          <button type="submit" id="tell-read" class="log-save fox-read">Read it</button>
+          <div class="fox-compose">
+            <textarea id="tell-text" class="fox-text" aria-label="What you did, in one sentence" maxlength="300" rows="4" enterkeyhint="go" placeholder="20 minute walk and a cheese sandwich" required></textarea>
+            <div class="fox-bar">
+              <button type="button" class="secondary fox-speak" id="tell-speak" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="fox-speak-label">Speak</span></button>
+              <button type="submit" id="tell-read" class="fox-read">Read it</button>
+            </div>
+          </div>
           <button type="button" class="secondary" id="tell-manual" hidden>Use the normal buttons</button>
         </div>
       </form>
@@ -1474,10 +1478,14 @@
     <section class="log-kind" id="log-coach" hidden>
       <form id="coach-form" autocomplete="off">
         <div class="log-step" data-ask="How are you today?">
-          <textarea id="coach-text" class="fox-text" aria-label="How are you today? One or two sentences" maxlength="300" rows="4" enterkeyhint="go" placeholder="I am tired and I do not feel like a walk" required></textarea>
-          <button type="button" class="secondary fox-speak" id="coach-speak" aria-pressed="false" hidden>Speak</button>
+          <div class="fox-compose">
+            <textarea id="coach-text" class="fox-text" aria-label="How are you today? One or two sentences" maxlength="300" rows="4" enterkeyhint="go" placeholder="I am tired and I do not feel like a walk" required></textarea>
+            <div class="fox-bar">
+              <button type="button" class="secondary fox-speak" id="coach-speak" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="fox-speak-label">Speak</span></button>
+              <button type="submit" id="coach-read" class="fox-read">Tell the fox</button>
+            </div>
+          </div>
           <p class="hint">The fox does not keep what you write.</p>
-          <button type="submit" id="coach-read" class="log-save fox-read">Tell the fox</button>
         </div>
       </form>
       <div id="coach-answer">
