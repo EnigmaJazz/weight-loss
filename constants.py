@@ -399,7 +399,7 @@ PLATE_MAX_GRAMS = 5000
 # ---- packets with a barcode (packets.py) ----
 
 PACKET_NAME_MAX = 60  # as SAVED_MEAL_NAME_MAX, because the name fills that field
-PACKET_MAX_AMOUNT = 20_000  # g or ml
+PACKET_MAX_AMOUNT = 20_000  # g or ml; also the most of one nutrient in a meal
 
 # ---- email password reset (password-reset) ----
 

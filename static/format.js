@@ -640,14 +640,50 @@
     return eaten > 0 ? Math.max(1, Math.round((food.kcal * eaten) / 100)) : null;
   }
 
-  /** The nutrients in the amount that the user ate; a value that the list does not have is left out. */
+  const NUTRIENTS = [["protein", "protein"], ["fibre", "fibre"], ["carbs", "carbohydrate"], ["sugar", "sugar"], ["fat", "fat"], ["saturates", "saturated fat"], ["salt", "salt"]];
+
+  /** All nutrients times a factor; null means that the value is not known. */
+  const scaleNutrients = (nutrients, factor) => Object.fromEntries(NUTRIENTS.map(([key]) => [key, nutrients[key] === null ? null : Math.round(nutrients[key] * factor * 100) / 100]));
+
+  /** The nutrients in the amount that the user ate, or null without an amount or a known value. */
   function packetNutrients(food, eaten) {
-    if (!(eaten > 0)) return "";
-    const known = [["protein", "protein"], ["fibre", "fibre"], ["carbs", "carbohydrate"], ["sugar", "sugar"], ["fat", "fat"], ["saturates", "saturated fat"], ["salt", "salt"]]
-      .filter(([key]) => food[key] !== null)
-      .map(([key, word]) => `${word} ${fmt1((food[key] * eaten) / 100)} g`);
-    const words = known.join(", ");
+    if (!(eaten > 0) || NUTRIENTS.every(([key]) => food[key] === null)) return null;
+    return scaleNutrients(food, eaten / 100);
+  }
+
+  /** The known nutrients in words. */
+  function nutrientsText(nutrients) {
+    const words = NUTRIENTS.filter(([key]) => nutrients && nutrients[key] !== null)
+      .map(([key, word]) => `${word} ${fmt1(nutrients[key])} g`).join(", ");
     return words && `${words[0].toUpperCase()}${words.slice(1)}.`;
+  }
+
+  /** What stays of the nutrients of `source` ({ name, calories, nutrients }) when the
+   * user changes the name or the calories. The server has the same rule for an edit
+   * (nutrients.py): the same food with other calories is a different amount. */
+  function keptNutrients(source, name, calories) {
+    if (!source?.nutrients || !(calories > 0)) return null;
+    if (calories === source.calories) return source.nutrients;
+    const same = (text) => (text || "").trim().toLowerCase();
+    return same(name) === same(source.name) ? scaleNutrients(source.nutrients, calories / source.calories) : null;
+  }
+
+  /** The lines about protein and fibre for the newest day (not after `today`) with a
+   * known value. Each line says how many meals it counts, because a total without
+   * the other meals is too low. */
+  function dayNutrients(entries, today) {
+    const known = (entry, key) => entry.nutrients !== null && entry.nutrients[key] !== null;
+    const days = entries.filter((entry) => entry.date <= today && (known(entry, "protein") || known(entry, "fibre"))).map((entry) => entry.date);
+    if (!days.length) return null;
+    const date = days.sort().at(-1);
+    const meals = entries.filter((entry) => entry.date === date);
+    const lines = [["protein", "Protein"], ["fibre", "Fibre"]].map(([key, word]) => {
+      const counted = meals.filter((entry) => known(entry, key));
+      if (!counted.length) return null;
+      const grams = Math.round(counted.reduce((sum, entry) => sum + entry.nutrients[key], 0));
+      return { word, grams: `${grams} g`, from: `from ${counted.length} of ${meals.length} ${meals.length === 1 ? "meal" : "meals"}` };
+    }).filter(Boolean);
+    return { date, lines };
   }
 
   /** The food of the reading that the user chose; the first one until then. */
@@ -705,14 +741,15 @@
   }
 
   /** The API request that saves one checked card of "Tell the fox". `values`
-   * holds the field values of the card, as strings. */
-  function tellRequest(kind, values) {
+   * holds the field values of the card, as strings, and `source` the saved meal of
+   * the card (see keptNutrients). */
+  function tellRequest(kind, values, source = null) {
     const { date } = values;
     switch (kind) {
       case "exercise":
         return { url: "/api/exercise", body: { date, exercise_type: values.exercise_type, duration_min: Number(values.duration_min) } };
       case "meal":
-        return { url: "/api/meals", body: { date, calories: Number(values.calories), description: values.description.trim() || null } };
+        return { url: "/api/meals", body: { date, calories: Number(values.calories), description: values.description.trim() || null, nutrients: keptNutrients(source, values.description, Number(values.calories)) } };
       case "weight": {
         const kg = "stone" in values ? stoneLbToKg(Number(values.stone), Number(values.lb)) : Number(values.weight_kg);
         return { url: "/api/weight", body: { date, weight_kg: kg } };
@@ -855,7 +892,7 @@
     ].join("");
   }
 
-  const api = { valleyText, newValleyLevels, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { valleyText, newValleyLevels, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
