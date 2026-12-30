@@ -624,6 +624,28 @@ class PhotoFood:
 
 
 @dataclass
+class PacketFood:
+    """One food in a packet, from Open Food Facts. The calories and the nutrients
+    (grams) are for 100 ``unit``; None means that the list has no value.
+    ``packet_list.py`` stores the fields in this order."""
+
+    name: str
+    brand: str
+    unit: str  # "g" or "ml"
+    pack: Optional[float]  # the amount in the whole packet
+    serving: Optional[float]
+    kcal: float
+    protein: Optional[float]
+    carbs: Optional[float]
+    sugar: Optional[float]
+    fat: Optional[float]
+    saturates: Optional[float]
+    fibre: Optional[float]
+    salt: Optional[float]
+    doubtful: bool = False  # the calories do not fit the nutrients
+
+
+@dataclass
 class RecipeReading:
     """What the model read in a recipe photo, for the user to check.
     ``printed_kcal`` is for one portion; None means that the photo has none."""

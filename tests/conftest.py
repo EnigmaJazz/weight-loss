@@ -43,6 +43,7 @@ async def app(tmp_path):
     vapid_path = str(tmp_path / "vapid_keys.json")
     app = create_app(db_path=db_path, vapid_path=vapid_path, start_scheduler=False)
     init_app_state(app, db_path=db_path, vapid_path=vapid_path)
+    app.state.packet_list = str(tmp_path / "packet_list.db")  # no file: the scan is off
     yield app
 
 

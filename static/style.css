@@ -659,6 +659,17 @@ main {
 .tell-amount button { width: 56px; height: 48px; margin: 0; padding: 0; font-size: 1.6rem; line-height: 1; touch-action: manipulation; }
 .tell-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tell-card input:invalid { border-color: var(--danger); }
+/* A packet with a barcode, on the meal step. */
+#packet { margin: 12px 0; }
+#packet-pick { display: block; margin: 0 auto; }
+#packet-scan, #packet-result { margin-top: 12px; padding: 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); }
+#packet-view { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: var(--radius-lg); background: #000; }
+#packet-view::after { content: ""; position: absolute; inset: 30% 12%; border: 3px solid #fff; border-radius: 12px; }
+#packet-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+#packet-scan .tell-amount button { width: auto; padding: 0 18px; font-size: 1rem; }
+#packet-name { margin: 0 0 10px; font-weight: 700; text-align: center; }
+#packet-kcal { margin: 0; font-weight: 700; }
+#packet-result label { display: block; margin: 0.55rem 0; }
 /* A photo of a recipe or a plate, on the meal step. */
 #photo-picks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
 #photo-picks button { margin: 0; }

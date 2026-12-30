@@ -1390,6 +1390,27 @@
       <form id="meal-form" autocomplete="off">
         <div class="log-step" data-ask="About how many calories?">
           <div class="log-chips" id="saved-meal-picks" role="group" aria-label="Saved meals" hidden></div>
+          <!-- packets: hidden until the server says that it has the list of foods. -->
+          <div id="packet" hidden>
+            <button type="button" class="secondary" id="packet-pick" aria-expanded="false" aria-controls="packet-scan">Scan a packet</button>
+            <div id="packet-scan" hidden>
+              <div id="packet-view" hidden><video id="packet-video" playsinline muted aria-label="Camera"></video></div>
+              <p id="packet-hint" class="hint" role="status"></p>
+              <div class="tell-amount">
+                <label>Or type the number below the bars<input type="text" id="packet-code" inputmode="numeric" maxlength="20"></label>
+                <button type="button" class="secondary" id="packet-find">Find</button>
+              </div>
+            </div>
+            <div id="packet-result" hidden>
+              <p id="packet-name"></p>
+              <p id="packet-doubt" class="hint" hidden>The numbers in the list do not fit together. Compare them with the packet.</p>
+              <div class="log-chips" id="packet-amounts" role="group" aria-label="Amount that you ate"></div>
+              <label><span id="packet-unit"></span><input type="number" id="packet-eaten" min="1" max="20000" step="any" inputmode="decimal"></label>
+              <p id="packet-kcal" role="status"></p>
+              <p id="packet-nutrients" class="hint"></p>
+              <p class="hint">Food data: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>. Compare the calories with the packet.</p>
+            </div>
+          </div>
           <!-- photos: hidden until the server says that it has a model. -->
           <div id="meal-photo" hidden>
             <input type="file" id="recipe-file" accept="image/*" aria-label="Photo of a recipe" hidden>

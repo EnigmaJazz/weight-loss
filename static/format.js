@@ -615,6 +615,41 @@
     return Math.max(1, Math.round((total / makes) * eaten));
   }
 
+  /** The digits of a barcode, or null when the check digit is wrong. */
+  function barcodeDigits(text) {
+    const code = text.replace(/[\s-]/g, "");
+    if (!/^[0-9]{8,14}$/.test(code)) return null;
+    const sum = [...code].reverse().reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 3 : 1), 0);
+    return sum % 10 ? null : code;
+  }
+
+  const packetTitle = (food) => (food.brand && !food.name.toLowerCase().includes(food.brand.toLowerCase()) ? `${food.brand} ${food.name}` : food.name);
+
+  /** The amounts that one press fills in. */
+  function packetAmounts(food) {
+    const { pack, serving, unit } = food;
+    const amounts = [];
+    // 100 often means that nobody typed a serving
+    if (serving && serving !== pack && !(pack && serving === 100)) amounts.push(["One serving", serving]);
+    if (pack) amounts.push(["Whole packet", pack], ["Half", Math.round(pack / 2)]);
+    if (!amounts.length) amounts.push(["100", 100]);
+    return amounts.map(([words, amount]) => ({ amount, text: words === "100" ? `100 ${unit}` : `${words} (${amount} ${unit})` }));
+  }
+
+  function packetCalories(food, eaten) {
+    return eaten > 0 ? Math.max(1, Math.round((food.kcal * eaten) / 100)) : null;
+  }
+
+  /** The nutrients in the amount that the user ate; a value that the list does not have is left out. */
+  function packetNutrients(food, eaten) {
+    if (!(eaten > 0)) return "";
+    const known = [["protein", "protein"], ["fibre", "fibre"], ["carbs", "carbohydrate"], ["sugar", "sugar"], ["fat", "fat"], ["saturates", "saturated fat"], ["salt", "salt"]]
+      .filter(([key]) => food[key] !== null)
+      .map(([key, word]) => `${word} ${fmt1((food[key] * eaten) / 100)} g`);
+    const words = known.join(", ");
+    return words && `${words[0].toUpperCase()}${words.slice(1)}.`;
+  }
+
   /** The food of the reading that the user chose; the first one until then. */
   function recipeFood(item) {
     return item.useOther ? item.other_food : item.food;
@@ -820,7 +855,7 @@
     ].join("");
   }
 
-  const api = { valleyText, newValleyLevels, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { valleyText, newValleyLevels, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
