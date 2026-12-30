@@ -47,6 +47,8 @@ project-specific.
 - `recipe_reader.py` — runs `recipe_ocr.py` and the model calls in order (`read`), and falls back to the single reading of `recipe.py` (`read_or_once`)
 - `recipe_jobs.py` — recipe photos that the server reads in the background, one at a time; results stay only in memory (`RecipeJobs`)
 - `recipe_ocr.py` — separate program with its own Python (RapidOCR); it cannot import from this project
+- `packets.py` — one row of the Open Food Facts list to a checked food, and the key of a barcode, pure
+- `packet_list.py` — the separate SQLite file of packet foods (`find`, `write`); `scripts/update_packet_list.py` makes it
 - `friends.py` — what one friend sees of another (`progress`, `view`), the shared plant, the fixed list of cheers (`CHEERS`), pure
 - `mailer.py` — SMTP password-reset email (`smtp_configured`, `send_reset_email`)
 - `notifications.py` — VAPID load/generate/persist (persisted payload loads via `_vapid_from_payload`), `send_push`, `send_to_all` (pywebpush)

@@ -1674,6 +1674,37 @@ playwright-cli press Escape >/dev/null 2>&1
 playwright-cli unroute "**/api/plate/read" >/dev/null 2>&1
 [ "$PLATE_SEEN" = "true,Eggs on toast,200|380|Eggs on toast|eggs <b>, 120 g: 180 kcaltoast, 80 g: 200 kcal|false|true" ] && step_ok "a plate photo is sent with its name and weight, and fills the calories" || step_fail "a plate photo is sent with its name and weight, and fills the calories (got '$PLATE_SEEN')"
 
+# A drawn barcode stands in for the camera, and the real reader reads it.
+playwright-cli route "**/api/packet" --body='{"enabled":true,"food":{"name":"Baked Beans <b>","brand":"Heinz","unit":"g","pack":415,"serving":207.5,"kcal":81,"protein":4.8,"carbs":null,"sugar":4.3,"fat":0.4,"saturates":0.1,"fibre":3.9,"salt":0.6,"doubtful":false}}' --content-type=application/json >/dev/null 2>&1
+tell_eval "(() => { window.realMedia = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d'); const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011']; const flip = (s) => [...s].map((b) => 1 - b).join(''); const code = '5000157024671'; const odd = 'LGGLLG'; const bits = '101' + [...code.slice(1, 7)].map((d, i) => (odd[i] === 'L' ? L[d] : [...flip(L[d])].reverse().join(''))).join('') + '01010' + [...code.slice(7)].map((d) => flip(L[d])).join('') + '101'; const draw = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 720); g.fillStyle = '#000'; [...bits].forEach((b, i) => { if (b === '1') g.fillRect(260 + i * 8, 200, 8, 300); }); }; draw(); setInterval(draw, 100); const s = c.captureStream(10); window.packetTrack = s.getTracks()[0]; return s; }; })()" >/dev/null
+tell_eval "loadPackets()" >/dev/null; sleep 1
+open_log meal
+playwright-cli click "#packet-pick" >/dev/null 2>&1
+PACKET="$(tell_eval "(async () => { for (let i = 0; i < 100 && document.querySelector('#packet-result').hidden; i += 1) await wait(100); return [document.querySelector('#packet-name').textContent, document.querySelector('#meal-calories').value, window.packetTrack.readyState, document.querySelector('#packet-scan').hidden, performance.getEntriesByType('resource').some((r) => !r.name.startsWith(location.origin) && !r.name.startsWith('blob:') && !r.name.startsWith('data:'))].join('|'); })()")"
+[ "$PACKET" = "Heinz Baked Beans <b>|168|ended|true|false" ] && step_ok "the camera reads a barcode, stops, and nothing comes from another website" || step_fail "the camera reads a barcode, stops, and nothing comes from another website (got '$PACKET')"
+playwright-cli fill "#packet-eaten" "100" >/dev/null 2>&1
+PACKET="$(tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#packet-nutrients').textContent.startsWith('Protein 4.8 g, fibre 3.9 g'), document.querySelector('#meal-name').value].join('|')")"
+playwright-cli click "#packet-pick" >/dev/null 2>&1; sleep 1
+playwright-cli press Escape >/dev/null 2>&1; sleep 1
+PACKET="$PACKET|$(tell_eval "[window.packetTrack.readyState, document.querySelector('#packet-eaten').value].join('|')")"
+[ "$PACKET" = "81|true|Heinz Baked Beans <b>|ended|" ] && step_ok "the amount changes the calories, and the camera stops when the steps close" || step_fail "the amount changes the calories, and the camera stops when the steps close (got '$PACKET')"
+tell_eval "navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); }" >/dev/null
+open_log meal
+playwright-cli click "#packet-pick" >/dev/null 2>&1; sleep 1
+PACKET="$(tell_eval "document.querySelector('#packet-hint').textContent.startsWith('I need the camera.')")"
+playwright-cli fill "#packet-code" "5000157024672" >/dev/null 2>&1
+playwright-cli press Enter >/dev/null 2>&1; sleep 1
+PACKET="$PACKET|$(tell_eval "document.querySelector('#packet-hint').textContent.includes('one digit is wrong')")"
+playwright-cli unroute "**/api/packet" >/dev/null 2>&1
+playwright-cli route "**/api/packet" --body='{"food":null}' --content-type=application/json >/dev/null 2>&1
+playwright-cli fill "#packet-code" "5000157024671" >/dev/null 2>&1
+playwright-cli click "#packet-find" >/dev/null 2>&1; sleep 1
+PACKET="$PACKET|$(tell_eval "[document.querySelector('#packet-hint').textContent.startsWith('I do not know packet 5000157024671.'), document.querySelector('#log-flow').open, document.querySelector('#meal-form').checkValidity()].join('|')")"
+playwright-cli press Escape >/dev/null 2>&1
+playwright-cli unroute "**/api/packet" >/dev/null 2>&1
+tell_eval "navigator.mediaDevices.getUserMedia = window.realMedia" >/dev/null
+[ "$PACKET" = "true|true|true|true|true" ] && step_ok "without a camera the user types the number, and an unknown packet says so" || step_fail "without a camera the user types the number, and an unknown packet says so (got '$PACKET')"
+
 # A tone stands in for the microphone; the server answer is fixed.
 playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 tell_route --body='{"enabled":true,"dictation":true,"entries":[]}'

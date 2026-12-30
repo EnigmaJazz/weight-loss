@@ -19,6 +19,10 @@ DB_PATH = os.environ.get("WEIGHT_LOSS_DB", str(BASE_DIR / "weight_loss.db"))
 VAPID_KEYS_PATH = os.environ.get(
     "WEIGHT_LOSS_VAPID_KEYS", str(BASE_DIR / "vapid_keys.json")
 )
+# The list of packet foods (packet_list.py). Without the file the scan is off.
+PACKET_LIST_PATH = os.environ.get(
+    "WEIGHT_LOSS_PACKET_LIST", str(BASE_DIR / "packet_list.db")
+)
 STATIC_DIR = str(BASE_DIR / "static")
 INDEX_HTML_PATH = str(BASE_DIR / "static" / "index.html")
 SW_PATH = str(BASE_DIR / "static" / "sw.js")
@@ -391,6 +395,11 @@ RECIPE_MAX_SPLIT_WORDS = 200  # the comparison becomes slow above this
 PLATE_MAX_FOODS = 12
 PLATE_MAX_TOKENS = 1000
 PLATE_MAX_GRAMS = 5000
+
+# ---- packets with a barcode (packets.py) ----
+
+PACKET_NAME_MAX = 60  # as SAVED_MEAL_NAME_MAX, because the name fills that field
+PACKET_MAX_AMOUNT = 20_000  # g or ml
 
 # ---- email password reset (password-reset) ----
 

@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -772,6 +772,7 @@ async function loadData() {
   // S4a payloads feed both Today (quests card + chip) and the Journey cards;
   // the journey momentum fetch is separate and failure-scoped (S4b).
   void loadTell();
+  void loadPackets();
   void checkRecipe();
   void loadSharedMeals();
   const r1 = await loadQuestsAndXp();
@@ -1198,6 +1199,7 @@ function renderSavedMeals(meals) {
     btn.textContent = mealLabel(meal);
     btn.addEventListener("click", () => {
       hidePhoto();
+      hidePacket();
       $("meal-calories").value = meal.calories;
       $("meal-name").value = meal.name;
     });
@@ -2868,6 +2870,7 @@ function resetLogFields() {
   $("meal-keep").checked = false;
   $("meal-name").required = false;
   hidePhoto();
+  hidePacket();
   resetMealShare();
   fillWeight(chartData.weightEntries[0]?.weight_kg);
   $("mood-note").value = "";
@@ -3472,6 +3475,184 @@ async function saveTell(ev) {
   toast(saved === 1 ? "Entry saved" : `${saved} entries saved`);
 }
 
+/* ---- a packet with a barcode --------------------------------------------- */
+
+const SCAN_FORMATS = ["ean_13", "ean_8", "upc_a"];
+const SCAN_WAIT_MS = 150;
+const SCANNER_URL = "/static/vendor/barcode-detector-3.2.6/";
+let scan = null; // the camera that looks for a barcode: { stream }
+let packetFood = null; // the food on the screen
+let packetAsked = 0; // changes with each question, so that a late answer is not shown
+
+async function loadPackets() {
+  let enabled = false;
+  try {
+    ({ enabled } = await fetchJson("/api/packet"));
+  } catch (_) {
+    /* the user can still type the calories */
+  }
+  $("packet").hidden = !enabled;
+}
+
+/* The reader of the browser, or our own copy of one. The iPhone has none. */
+async function barcodeReader() {
+  if (window.BarcodeDetector) {
+    const formats = await window.BarcodeDetector.getSupportedFormats().catch(() => []);
+    if (SCAN_FORMATS.every((format) => formats.includes(format))) return new window.BarcodeDetector({ formats: SCAN_FORMATS });
+  }
+  if (!window.BarcodeDetectionAPI) {
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = `${SCANNER_URL}ponyfill.js`;
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(new Error("no reader")); };
+      document.head.append(script);
+    });
+    // Without this the reader gets its program from another website.
+    window.BarcodeDetectionAPI.prepareZXingModule({ overrides: { locateFile: (path) => SCANNER_URL + path } });
+  }
+  return new window.BarcodeDetectionAPI.BarcodeDetector({ formats: SCAN_FORMATS });
+}
+
+function stopScan() {
+  for (const track of scan?.stream?.getTracks() ?? []) track.stop();
+  scan = null;
+  $("packet-view").hidden = true;
+  $("packet-video").srcObject = null;
+}
+
+function closePacketScan() {
+  packetAsked += 1;
+  stopScan();
+  $("packet-scan").hidden = true;
+  $("packet-code").value = "";
+  $("packet-hint").textContent = "";
+  $("packet-pick").setAttribute("aria-expanded", "false");
+}
+
+function hidePacket() {
+  closePacketScan();
+  packetFood = null;
+  $("packet-result").hidden = true;
+  $("packet-eaten").value = ""; // a hidden field with a wrong value would stop the form
+}
+
+/* The numbers of the last packet go with it. */
+function clearPacketMeal() {
+  if (packetFood) for (const id of ["meal-calories", "meal-name"]) $(id).value = "";
+  hidePacket();
+}
+
+async function scanPacket() {
+  if (!$("packet-scan").hidden) {
+    closePacketScan();
+    return;
+  }
+  clearPacketMeal();
+  clearPhotoMeal();
+  hidePhoto();
+  $("shared-portions").hidden = true; // the packet gives the calories now
+  $("shared-eaten").value = "";
+  showLogError("");
+  $("packet-scan").hidden = false;
+  $("packet-pick").setAttribute("aria-expanded", "true");
+  const mine = { stream: null };
+  scan = mine;
+  $("packet-hint").textContent = "Starting the camera…";
+  try {
+    if (!navigator.mediaDevices) throw new Error("no camera");
+    const [reader, stream] = await Promise.all([
+      barcodeReader(),
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } } }).then((got) => {
+        if (scan === mine) mine.stream = got;
+        else for (const track of got.getTracks()) track.stop(); // the user closed the scan
+        return got;
+      }),
+    ]);
+    if (scan !== mine) return;
+    const video = $("packet-video");
+    video.srcObject = stream;
+    $("packet-view").hidden = false;
+    await video.play();
+    $("packet-hint").textContent = "Hold the barcode inside the frame.";
+    while (scan === mine) {
+      const found = await reader.detect(video).catch(() => []); // a frame can fail
+      const code = found.map((item) => barcodeDigits(item.rawValue)).find(Boolean);
+      if (code && scan === mine) {
+        stopScan();
+        await findPacket(code);
+        return;
+      }
+      await new Promise((resolve) => { setTimeout(resolve, SCAN_WAIT_MS); });
+    }
+  } catch (err) {
+    if (scan !== mine) return;
+    stopScan();
+    $("packet-hint").textContent = err.name === "NotAllowedError"
+      ? "I need the camera. Allow it for this app in the settings of your phone, or type the number."
+      : "I cannot use the camera. Type the number.";
+  }
+}
+
+async function findPacket(code) {
+  packetAsked += 1;
+  const asked = packetAsked;
+  $("packet-hint").textContent = "Let me look…";
+  let food = null;
+  let error = `I do not know packet ${code}. Type the calories from the packet, or scan a different one.`;
+  try {
+    ({ food } = await postJson("/api/packet", { code }));
+  } catch (_) {
+    error = "I cannot look for packets at the moment. Type the calories from the packet.";
+  }
+  if (asked !== packetAsked) return; // the user closed the scan
+  if (food) showPacket(food);
+  else $("packet-hint").textContent = error;
+}
+
+function findTypedPacket() {
+  stopScan();
+  const code = barcodeDigits($("packet-code").value);
+  if (code) void findPacket(code);
+  else $("packet-hint").textContent = "This number is not complete, or one digit is wrong.";
+}
+
+function showPacket(food) {
+  closePacketScan();
+  packetFood = food;
+  const title = packetTitle(food);
+  $("meal-name").value = title.length > $("meal-name").maxLength ? food.name : title;
+  $("packet-name").textContent = title;
+  $("packet-doubt").hidden = !food.doubtful;
+  $("packet-unit").textContent = `You ate (${food.unit})`;
+  const amounts = packetAmounts(food);
+  $("packet-amounts").replaceChildren(...amounts.map(({ amount, text }) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary";
+    button.textContent = text;
+    button.addEventListener("click", () => fillPacket(amount));
+    return button;
+  }));
+  $("packet-result").hidden = false;
+  fillPacket(amounts[0].amount);
+}
+
+function fillPacket(amount) {
+  $("packet-eaten").value = amount;
+  fillPacketCalories();
+}
+
+/* Without an amount there is no sum, so the field stays empty. */
+function fillPacketCalories() {
+  if (!packetFood) return;
+  const eaten = Number($("packet-eaten").value);
+  const calories = packetCalories(packetFood, eaten);
+  $("meal-calories").value = calories ?? "";
+  $("packet-kcal").textContent = calories ? `${calories} kcal` : "Type the amount.";
+  $("packet-nutrients").textContent = packetNutrients(packetFood, eaten);
+}
+
 /* ---- calories from a photo of a recipe or a plate ------------------------ */
 
 const PHOTO_SIDE = 1600; // pixels; the server refuses more than 2000
@@ -3543,6 +3724,7 @@ async function readPhoto(input, { side, send, show, nothing }) {
   const read = new AbortController();
   photoRead = read;
   clearPhotoMeal();
+  clearPacketMeal();
   $("shared-portions").hidden = true; // the photo gives the calories now
   $("shared-eaten").value = "";
   showLogError("");
@@ -3760,6 +3942,7 @@ function dropRecipeJob() {
 
 /* The page loads once, after the steps close, so the rewards show once. */
 async function onLogClosed() {
+  hidePacket(); // the camera stops
   cancelSpeech();
   forgetCoach();
   if (photoRead) {
@@ -5405,6 +5588,15 @@ async function init() {
   $("exercise-form").addEventListener("submit", addExercise);
   $("meal-form").addEventListener("submit", addMeal);
   for (const name of ["tell", "coach"]) $(`${name}-speak`).addEventListener("click", () => void speak(name));
+  $("packet-pick").addEventListener("click", () => void scanPacket());
+  $("packet-find").addEventListener("click", findTypedPacket);
+  $("packet-code").addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter") return;
+    ev.preventDefault(); // Enter would save the meal
+    findTypedPacket();
+  });
+  $("packet-eaten").addEventListener("input", fillPacketCalories);
+  document.addEventListener("visibilitychange", () => { if (document.hidden && scan) closePacketScan(); });
   $("recipe-pick").addEventListener("click", () => $("recipe-file").click());
   $("recipe-file").addEventListener("change", readRecipe);
   $("recipe-job-open").addEventListener("click", openRecipeJob);

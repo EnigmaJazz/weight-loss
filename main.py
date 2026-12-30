@@ -20,6 +20,7 @@ from constants import (
     DICTATION_PROGRAM,
     DICTATION_REQUESTS_PER_HOUR,
     NL_REQUESTS_PER_HOUR,
+    PACKET_LIST_PATH,
     PHOTO_REQUESTS_PER_HOUR,
     RECIPE_OCR_PYTHON,
     STATIC_DIR,
@@ -102,6 +103,7 @@ def init_app_state(
     app.state.dictation_limit = RateLimit(DICTATION_REQUESTS_PER_HOUR, 60 * 60)
     app.state.photo_limit = RateLimit(PHOTO_REQUESTS_PER_HOUR, 60 * 60)
     app.state.recipe_ocr_python = RECIPE_OCR_PYTHON
+    app.state.packet_list = PACKET_LIST_PATH
     app.state.recipe_jobs = RecipeJobs()
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.

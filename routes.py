@@ -121,6 +121,8 @@ import friends
 import momentum
 import nl_log
 import notifications
+import packet_list
+import packets
 import plate
 import quests
 import recipe
@@ -542,6 +544,14 @@ class PlateIn(BaseModel):
     weight_g: Optional[float] = Field(
         default=None, ge=1, le=PLATE_MAX_GRAMS, allow_inf_nan=False
     )
+
+
+class PacketIn(BaseModel):
+    """The digits below a barcode."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(pattern=r"^[0-9]{8,14}$")
 
 
 class MoodIn(BaseModel):
@@ -1754,6 +1764,31 @@ async def read_plate(
         )
         reading = plate.read_answer(answer, payload.weight_g)
     return {"plate": asdict(reading) if reading else None}
+
+
+# ---- packets with a barcode -----------------------------------------------------
+
+
+@router.get("/api/packet")
+async def get_packet_state(
+    request: Request, _user: User = Depends(require_user)
+) -> dict[str, bool]:
+    """Whether the server has the list of foods, so the app can hide the scan."""
+    return {"enabled": await run_db(packet_list.is_ready, request.app.state.packet_list)}
+
+
+@router.post("/api/packet")
+async def find_packet(
+    payload: PacketIn, request: Request, _user: User = Depends(require_user)
+) -> dict[str, Any]:
+    """The food with this barcode, or null. This stores nothing. The barcode is in
+    the body and not in the address, so it never reaches the log."""
+    path = request.app.state.packet_list
+    if not await run_db(packet_list.is_ready, path):
+        raise HTTPException(status_code=503, detail="not available")
+    key = packets.code_key(payload.code)
+    food = await run_db(packet_list.find, path, key) if key else None
+    return {"food": asdict(food) if food else None}
 
 
 # ---- mood and habit logging (r1-quests-xp S3a) -------------------------------

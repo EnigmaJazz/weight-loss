@@ -107,7 +107,7 @@ Rough start dates, not deadlines. Todoist holds one task for each row; change bo
 
 | Start | Item | Release |
 |---|---|---|
-| 2027-01-02 | Packet scan and nutrients: test the food data, then plan. One item, because the product database gives exact nutrients for a packet | R9 |
+| 2027-01-02 | Packet scan and nutrients: tested and slice 1 built on 2026-12-30 (`docs/plans/2026-12-30-001-feat-packets-and-nutrients-plan.md`). Next: slice 2, nutrients in meals | R9 |
 | 2027-01-11 | Animal visitors and the album (S7 of the valley plan) | R7 |
 | 2027-01-18 | Better pictures: plants, fox poses, app icons | R2A+ |
 | 2027-01-25 | Currency, shop and customisation: plan first | R7 |
@@ -116,8 +116,6 @@ Rough start dates, not deadlines. Todoist holds one task for each row; change bo
 | 2027-03-29 | Two-week experiments, after the patterns | R8 |
 | 2027-04-19 | A quest that two friends do together | R10 |
 | 2027-05-17 | Maintenance mode, or earlier if a user is near the goal | R11 |
-
-Nutrients for a recipe need a test first: the UK food table (CoFID) had some very large errors for calories (`docs/plans/2026-12-26-001-feat-meal-calories-plan.md`).
 
 ## Future releases (not yet planned)
 
