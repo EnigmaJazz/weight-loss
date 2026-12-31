@@ -359,6 +359,11 @@ SUMMARY_ATTEMPTS = 2
 # The owner opens the shop with WEIGHT_LOSS_SHOP=1. Until then nobody sees it.
 SHOP_OPEN = os.environ.get("WEIGHT_LOSS_SHOP", "").strip() == "1"
 
+# New animals and new things for the shop come in batches. Everything up to this
+# number is in the app; the owner releases the next batch with a higher number.
+_BATCH = os.environ.get("WEIGHT_LOSS_CONTENT_BATCH", "").strip()
+CONTENT_BATCH = int(_BATCH) if _BATCH.isdecimal() else 1
+
 # ---- dictation (dictation.py) ----
 
 # The path of the voxtype program, for example /usr/bin/voxtype. It turns speech

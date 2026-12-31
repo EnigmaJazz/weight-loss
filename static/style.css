@@ -901,6 +901,16 @@ main {
 .animal-gold { fill: var(--animal-shape, var(--island-plant-gold)); }
 .animal-green { fill: var(--animal-shape, var(--island-plant-green)); }
 .animal-green-shade { fill: var(--animal-shape, var(--island-plant-green-deep-shade)); }
+.animal-purple { fill: var(--animal-shape, var(--island-plant-purple)); }
+.animal-edge { fill: var(--animal-shape, var(--island-rock)); stroke: var(--animal-shape, var(--island-rock)); stroke-width: 1.6; }
+.animal-neck-edge { fill: none; stroke: var(--animal-shape, var(--island-rock)); stroke-width: 6; stroke-linecap: round; }
+.animal-antler, .animal-limb, .animal-stalk, .animal-swirl, .animal-neck, .animal-arm { fill: none; stroke-linecap: round; }
+.animal-antler { stroke: var(--animal-shape, var(--island-trunk-shade)); stroke-width: 1.6; }
+.animal-limb { stroke: var(--animal-shape, var(--island-plant-red-shade)); stroke-width: 2.2; }
+.animal-stalk { stroke: var(--animal-shape, var(--island-plant-tan)); stroke-width: 1.6; }
+.animal-swirl { stroke: var(--animal-shape, var(--island-plant-coral-shade)); stroke-width: 1.8; }
+.animal-neck { stroke: var(--animal-shape, var(--island-fox-eye-white)); stroke-width: 4.4; }
+.animal-arm { stroke: var(--animal-shape, var(--island-flower)); stroke-width: 3; }
 .animal-line { fill: none; stroke: var(--animal-shape, var(--island-fox-eye)); stroke-width: 1.2; stroke-linecap: round; }
 /* The shop (R7). The fox wears a thing when its --wear property is "inline". */
 .valley-thing { pointer-events: none; }
@@ -911,6 +921,14 @@ main {
 .wear-sunhat { display: var(--wear-sunhat, none); }
 .wear-woollyhat { display: var(--wear-woollyhat, none); }
 .wear-glasses { display: var(--wear-glasses, none); }
+.wear-bandana { display: var(--wear-bandana, none); }
+.wear-partyhat { display: var(--wear-partyhat, none); }
+.wear-sunglasses { display: var(--wear-sunglasses, none); }
+.wear-wellies { display: var(--wear-wellies, none); }
+.wear-beret { display: var(--wear-beret, none); }
+.wear-flowercrown { display: var(--wear-flowercrown, none); }
+.wear-headphones { display: var(--wear-headphones, none); }
+.wear-cape { display: var(--wear-cape, none); }
 .shop-red { fill: var(--island-plant-red); }
 .shop-red-shade { fill: var(--island-plant-red-shade); }
 .shop-blue { fill: var(--island-plant-blue); }
@@ -920,7 +938,26 @@ main {
 .shop-cream { fill: var(--island-plant-cream); }
 .shop-tan { fill: var(--island-plant-tan); }
 .shop-tan-shade { fill: var(--island-plant-tan-shade); }
-.shop-stripe, .shop-knit, .shop-frame, .shop-lens { fill: none; stroke-linecap: round; }
+.shop-green { fill: var(--island-plant-green-deep); }
+.shop-pink { fill: var(--island-flower); }
+.shop-coral { fill: var(--island-plant-coral); }
+.shop-dark { fill: var(--island-fox-eye); }
+.shop-snow { fill: var(--island-fox-eye-white); stroke: var(--island-rock-light); stroke-width: 1.2; }
+.shop-green-shade { fill: var(--island-plant-green-deep-shade); }
+.shop-sail { fill: var(--island-plant-cream-shade); }
+.shop-stripe, .shop-knit, .shop-frame, .shop-lens, .shop-dots, .shop-shine, .shop-leafy, .shop-band, .shop-comb, .shop-bow { fill: none; stroke-linecap: round; }
+.shop-dots { stroke: var(--island-plant-cream); stroke-width: 2.6; }
+.shop-shine { stroke: var(--island-fox-eye-white); stroke-width: 1.6; }
+.shop-leafy { stroke: var(--island-plant-green-deep); stroke-width: 4; }
+.shop-band { stroke: var(--island-plant-blue-shade); stroke-width: 4; }
+.shop-comb { stroke: var(--island-plant-gold-shade); stroke-width: 1.4; }
+.shop-bow { stroke-width: 1.7; stroke-linecap: butt; }
+.bow-red { stroke: var(--island-plant-red); }
+.bow-orange { stroke: var(--island-plant-coral); }
+.bow-gold { stroke: var(--island-plant-gold); }
+.bow-green { stroke: var(--island-plant-green); }
+.bow-blue { stroke: var(--island-plant-blue); }
+.bow-purple { stroke: var(--island-plant-purple); }
 .shop-stripe { stroke: var(--island-plant-cream); stroke-width: 2; }
 .shop-knit { stroke: var(--island-plant-blue-shade); stroke-width: 1.6; }
 .shop-frame, .shop-lens { stroke: var(--island-fox-eye); stroke-width: 2; }
@@ -930,6 +967,7 @@ main {
 #shop-list li { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 #shop-list svg { width: 5.5rem; height: 6.5rem; }
 #shop-list button { width: 100%; min-height: 44px; margin-top: auto; }
+#shop-list button:disabled { background: var(--border); color: var(--muted); box-shadow: none; opacity: 1; cursor: default; }
 #shop-list small { color: var(--muted); }
 #album { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 #album h3 { margin: 0; }

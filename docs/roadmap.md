@@ -110,6 +110,7 @@ Rough start dates, not deadlines. Todoist holds one task for each row; change bo
 | 2027-01-02 | Packet scan and nutrients: the scan and slice 2 (nutrients in meals) are released (`docs/plans/2026-12-30-001-feat-packets-and-nutrients-plan.md`). Slice 3 (a repair of the recipe photo reader, and nutrients from a recipe photo) is built on 2026-12-31 and waits for release | R9 |
 | 2027-01-18 | Better pictures: plants, fox poses, app icons | R2A+ |
 | 2027-01-25 | Open the shop with `WEIGHT_LOSS_SHOP=1`, when the owner decides. Built on 2026-12-31: `docs/plans/2026-12-31-001-feat-r7-shop-plan.md` | R7 |
+| When the owner decides | Release more animals and shop things with `WEIGHT_LOSS_CONTENT_BATCH=2`, and later `3`. Built on 2026-12-31, in the same plan | R7 |
 | 2027-02-15 | Patterns in the user's data, if there is enough data | R8 |
 | 2027-03-01 | Themed challenges | R7 |
 | 2027-03-29 | Two-week experiments, after the patterns | R8 |

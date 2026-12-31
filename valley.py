@@ -10,7 +10,7 @@ is enough: more quests on a day do not make a visit more likely.
 
 from datetime import date
 from hashlib import sha256
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Sequence
 
 from models import ValleyAnimal, ValleyPlace, ValleySpec
 
@@ -38,6 +38,16 @@ ANIMALS: tuple[ValleyAnimal, ...] = (
     ValleyAnimal("duck", "Duck", "pond"),
     ValleyAnimal("puffin", "Puffin", "harbour"),
     ValleyAnimal("seal", "Seal", "harbour"),
+    ValleyAnimal("deer", "Deer", "lookout", 2),
+    ValleyAnimal("butterfly", "Butterfly", "garden", 2),
+    ValleyAnimal("badger", "Badger", "cabin", 2),
+    ValleyAnimal("otter", "Otter", "pond", 2),
+    ValleyAnimal("crab", "Crab", "harbour", 2),
+    ValleyAnimal("sheep", "Sheep", "lookout", 3),
+    ValleyAnimal("snail", "Snail", "garden", 3),
+    ValleyAnimal("bat", "Bat", "cabin", 3),
+    ValleyAnimal("swan", "Swan", "pond", 3),
+    ValleyAnimal("octopus", "Octopus", "harbour", 3),
 )
 
 VISIT_LEVEL = 2  # a place gets visitors from this level
@@ -69,20 +79,27 @@ def finished_on(last: Mapping[str, str], day: date) -> bool:
     return any(last.get(domain, "").startswith(day.isoformat()) for spec in PLACES for domain in spec.domains)
 
 
-def visitor(user_id: int, day: date, built: list[ValleyPlace], seen: Mapping[str, str]) -> Optional[ValleyAnimal]:
+def animals(batch: int) -> tuple[ValleyAnimal, ...]:
+    """The animals of the released batches."""
+    return tuple(animal for animal in ANIMALS if animal.batch <= batch)
+
+
+def visitor(
+    user_id: int, day: date, built: list[ValleyPlace], seen: Mapping[str, str], released: Sequence[ValleyAnimal]
+) -> Optional[ValleyAnimal]:
     """The animal that visits on a day with a finished quest, or None. ``seen``
     holds the day of the first visit of each animal in the album.
 
     The user and the day decide, so the answer is the same each time the app
     asks. An animal that is not in the album comes first, and it can come on any
     later day, so the user cannot miss one for ever."""
-    today = next((animal for animal in ANIMALS if seen.get(animal.key) == day.isoformat()), None)
+    today = next((animal for animal in released if seen.get(animal.key) == day.isoformat()), None)
     if today is not None:
         return today
     if _draw(user_id, day, "visit") % VISIT_ODDS:
         return None
     ready = {place.key for place in built if place.level >= VISIT_LEVEL}
-    guests = [animal for animal in ANIMALS if animal.place in ready]
+    guests = [animal for animal in released if animal.place in ready]
     choices = [animal for animal in guests if animal.key not in seen] or guests
     return choices[_draw(user_id, day, "animal") % len(choices)] if choices else None
 

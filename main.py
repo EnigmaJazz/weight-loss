@@ -15,6 +15,7 @@ from constants import (
     AI_URL,
     APP_NAME,
     COACH_REQUESTS_PER_HOUR,
+    CONTENT_BATCH,
     DB_PATH,
     INDEX_HTML_PATH,
     DICTATION_PROGRAM,
@@ -106,6 +107,7 @@ def init_app_state(
     app.state.recipe_ocr_python = RECIPE_OCR_PYTHON
     app.state.packet_list = PACKET_LIST_PATH
     app.state.shop_open = SHOP_OPEN
+    app.state.content_batch = CONTENT_BATCH
     app.state.recipe_jobs = RecipeJobs()
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.

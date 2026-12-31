@@ -43,9 +43,9 @@ def test_the_balance_uses_the_price_that_the_user_paid():
 
 def test_keys_are_unique_and_clothes_in_one_slot_are_rivals():
     assert len({item.key for item in shop.ITEMS}) == len(shop.ITEMS)
-    scarf, bench = shop.find("scarf"), shop.find("bench")
+    scarf, bench = shop.find("scarf", 1), shop.find("bench", 1)
     assert scarf and bench
-    assert shop.rivals(scarf) == ["bowtie"]
+    assert shop.rivals(scarf) == ["bowtie", "bandana"]
     assert shop.rivals(bench) == []
 
 
@@ -67,7 +67,7 @@ async def test_buy_wear_and_change(open_app, client, pair):
     _finish(db, db.get_user_by_username("alice").id, 25)
     data = (await alice.get("/api/shop")).json()
     assert data["open"] and data["acorns"] == 25 and _items(data) == {}
-    assert [item["price"] for item in data["items"]] == [item.price for item in shop.ITEMS]
+    assert [item["price"] for item in data["items"]] == [item.price for item in shop.items(1)]
 
     data = (await alice.post("/api/shop/scarf")).json()
     assert data["acorns"] == 15 and _items(data) == {"scarf": (True, True)}
@@ -102,8 +102,20 @@ async def test_two_purchases_at_the_same_time_cannot_use_the_same_acorns(open_ap
     db = open_app.state.db
     user_id = db.get_user_by_username("alice").id
     _finish(db, user_id, 10)
-    small = [item for item in shop.ITEMS if item.price == 10]
+    small = [item for item in shop.items(1) if item.price == 10]
     with ThreadPoolExecutor(len(small)) as pool:
         bought = list(pool.map(lambda item: db.buy_item(user_id, item), small))
     assert sorted(bought) == [False, False, True]
     assert len(db.shop_purchases(user_id)) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_later_batch_is_not_for_sale_before_its_release(open_app, pair):
+    alice, _ = pair
+    db = open_app.state.db
+    _finish(db, db.get_user_by_username("alice").id, 25)
+    assert (await alice.post("/api/shop/bandana")).status_code == 404
+    open_app.state.content_batch = 2
+    data = (await alice.post("/api/shop/bandana")).json()
+    assert _items(data) == {"bandana": (True, True)}
+    assert len(data["items"]) == len(shop.items(2)) < len(shop.ITEMS)

@@ -46,33 +46,35 @@ def test_the_fox_goes_to_the_place_of_the_last_finished_quest():
     assert valley.last_place({"weight": "2026-12-27T08:00:00"}) is None
 
 
+FIRST = valley.animals(1)
 DAYS = [date(2027, 1, 1) + timedelta(days=n) for n in range(400)]
 
 
 def test_each_place_has_visitors():
-    assert {animal.place for animal in valley.ANIMALS} == {spec.key for spec in valley.PLACES}
+    for batch in {animal.batch for animal in valley.ANIMALS}:
+        assert {a.place for a in valley.ANIMALS if a.batch == batch} == {spec.key for spec in valley.PLACES}
     assert len({animal.key for animal in valley.ANIMALS}) == len(valley.ANIMALS)
 
 
 def test_only_a_place_at_level_two_gets_a_visitor():
     """S7: level 1 is not enough."""
     built = valley.places({"wellbeing": 10, "nutrition": 9})
-    guests = {animal.place for day in DAYS if (animal := valley.visitor(1, day, built, {}))}
+    guests = {animal.place for day in DAYS if (animal := valley.visitor(1, day, built, {}, FIRST))}
     assert guests == {"pond"}
-    assert all(valley.visitor(1, day, valley.places({"wellbeing": 9}), {}) is None for day in DAYS)
+    assert all(valley.visitor(1, day, valley.places({"wellbeing": 9}), {}, FIRST) is None for day in DAYS)
 
 
 def test_a_visit_is_rare_and_does_not_change_during_the_day():
     built = valley.places({"wellbeing": 10})
-    visits = [day for day in DAYS if valley.visitor(1, day, built, {})]
+    visits = [day for day in DAYS if valley.visitor(1, day, built, {}, FIRST)]
     assert 70 <= len(visits) <= 130  # about one day in four
-    assert visits == [day for day in DAYS if valley.visitor(1, day, built, {})]
-    assert visits != [day for day in DAYS if valley.visitor(2, day, built, {})]
+    assert visits == [day for day in DAYS if valley.visitor(1, day, built, {}, FIRST)]
+    assert visits != [day for day in DAYS if valley.visitor(2, day, built, {}, FIRST)]
 
 
 def test_more_quests_on_a_day_do_not_bring_more_visits():
     few, many = valley.places({"wellbeing": 10}), valley.places({"wellbeing": 24})
-    assert [valley.visitor(1, day, few, {}) for day in DAYS] == [valley.visitor(1, day, many, {}) for day in DAYS]
+    assert [valley.visitor(1, day, few, {}, FIRST) for day in DAYS] == [valley.visitor(1, day, many, {}, FIRST) for day in DAYS]
 
 
 def test_every_animal_comes_and_a_new_one_comes_first():
@@ -81,20 +83,27 @@ def test_every_animal_comes_and_a_new_one_comes_first():
     seen: dict[str, str] = {}
     visits = 0
     for day in DAYS:
-        animal = valley.visitor(1, day, built, seen)
-        if animal and len(seen) < len(valley.ANIMALS):
+        animal = valley.visitor(1, day, built, seen, FIRST)
+        if animal and len(seen) < len(FIRST):
             assert animal.key not in seen
             seen[animal.key] = day.isoformat()
             visits += 1
-    assert visits == len(valley.ANIMALS)
-    assert any(valley.visitor(1, day, built, seen) for day in DAYS[-60:])  # a full album still gets visits
+    assert visits == len(FIRST)
+    assert any(valley.visitor(1, day, built, seen, FIRST) for day in DAYS[-60:])  # a full album still gets visits
+
+
+def test_a_new_batch_comes_before_the_animals_in_a_full_album():
+    built = valley.places(dict.fromkeys(("movement", "nutrition", "sleep", "wellbeing", "routine"), 10))
+    seen = dict.fromkeys((animal.key for animal in FIRST), "2026-12-31")
+    batches = {animal.batch for day in DAYS if (animal := valley.visitor(1, day, built, seen, valley.animals(2)))}
+    assert batches == {2}
 
 
 def test_the_new_animal_of_today_stays_all_day():
     """A place that reaches level 2 later in the day does not send it away."""
-    day = next(day for day in DAYS if valley.visitor(1, day, valley.places({"wellbeing": 10}), {}))
+    day = next(day for day in DAYS if valley.visitor(1, day, valley.places({"wellbeing": 10}), {}, FIRST))
     more = valley.places({"wellbeing": 10, "nutrition": 10, "routine": 10})
-    animal = valley.visitor(1, day, more, {"duck": day.isoformat()})
+    animal = valley.visitor(1, day, more, {"duck": day.isoformat()}, FIRST)
     assert animal is not None and animal.key == "duck"
 
 
@@ -128,6 +137,7 @@ async def test_a_visitor_goes_in_the_users_own_album(app, pair, monkeypatch):
     finish(date.today())
     data = (await alice.get("/api/valley")).json()
     assert data["visitor"] in ("frog", "duck")
+    assert len(data["album"]) == len(FIRST)  # the later batches are a secret
     [met] = [animal for animal in data["album"] if animal["seen_on"]]
     assert (met["key"], met["place"], met["seen_on"]) == (data["visitor"], "pond", date.today().isoformat())
     assert (await alice.get("/api/valley")).json() == data  # one new animal a day

@@ -30,11 +30,30 @@ ITEMS: tuple[ShopItem, ...] = (
     ShopItem("bench", "Bench", VALLEY_SLOT, 30),
     ShopItem("kite", "Kite", VALLEY_SLOT, 30),
     ShopItem("balloon", "Hot-air balloon", VALLEY_SLOT, 60),
+    ShopItem("bandana", "Bandana", "neck", 10, 2),
+    ShopItem("partyhat", "Party hat", "head", 10, 2),
+    ShopItem("sunglasses", "Sunglasses", "face", 20, 2),
+    ShopItem("wellies", "Wellies", "feet", 20, 2),
+    ShopItem("campfire", "Campfire", VALLEY_SLOT, 30, 2),
+    ShopItem("picnic", "Picnic", VALLEY_SLOT, 30, 2),
+    ShopItem("windmill", "Windmill", VALLEY_SLOT, 60, 2),
+    ShopItem("beret", "Beret", "head", 20, 3),
+    ShopItem("flowercrown", "Flower crown", "head", 30, 3),
+    ShopItem("headphones", "Headphones", "head", 30, 3),
+    ShopItem("cape", "Cape", "back", 40, 3),
+    ShopItem("beehive", "Beehive", VALLEY_SLOT, 30, 3),
+    ShopItem("snowman", "Snowman", VALLEY_SLOT, 30, 3),
+    ShopItem("rainbow", "Rainbow", VALLEY_SLOT, 60, 3),
 )
 
 
-def find(key: str) -> Optional[ShopItem]:
-    return next((item for item in ITEMS if item.key == key), None)
+def items(batch: int) -> list[ShopItem]:
+    """The things of the released batches."""
+    return [item for item in ITEMS if item.batch <= batch]
+
+
+def find(key: str, batch: int) -> Optional[ShopItem]:
+    return next((item for item in items(batch) if item.key == key), None)
 
 
 def rivals(item: ShopItem) -> list[str]:
@@ -50,10 +69,10 @@ def balance(done: Mapping[str, int], purchases: Iterable[ShopPurchase]) -> int:
     return sum(done.get(domain, 0) for domain in DOMAINS) - sum(bought.price for bought in purchases)
 
 
-def rows(purchases: Iterable[ShopPurchase]) -> list[ShopRow]:
+def rows(purchases: Iterable[ShopPurchase], batch: int) -> list[ShopRow]:
     """Everything in the shop, and what this user has and uses."""
     used = {bought.item: bought.in_use for bought in purchases}
     return [
         ShopRow(item.key, item.name, item.slot, item.price, item.key in used, used.get(item.key, False))
-        for item in ITEMS
+        for item in items(batch)
     ]

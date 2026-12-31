@@ -2491,7 +2491,7 @@ async def get_garden(
 
 @router.get("/api/valley")
 async def get_valley(
-    user: User = Depends(require_user), db: Database = Depends(get_db)
+    request: Request, user: User = Depends(require_user), db: Database = Depends(get_db)
 ) -> dict[str, Any]:
     """The five places that this user's finished quests build, the place of the
     last one, the animal that visits today, and the album of all animals."""
@@ -2499,17 +2499,18 @@ async def get_valley(
     places = valley.places({domain: area.count for domain, area in done.items()})
     last = {domain: area.last for domain, area in done.items()}
     today = date.today()
+    released = valley.animals(request.app.state.content_batch)
     seen = await run_db(db.valley_visits, user.id)
-    visitor = valley.visitor(user.id, today, places, seen) if valley.finished_on(last, today) else None
+    visitor = valley.visitor(user.id, today, places, seen, released) if valley.finished_on(last, today) else None
     if visitor is not None and visitor.key not in seen:
         await run_db(db.add_valley_visit, user.id, visitor.key, today)
         seen = await run_db(db.valley_visits, user.id)
-        visitor = valley.visitor(user.id, today, places, seen)
+        visitor = valley.visitor(user.id, today, places, seen, released)
     return {
         "places": [asdict(place) for place in places],
         "last": valley.last_place(last),
         "visitor": visitor.key if visitor else None,
-        "album": [{**asdict(animal), "seen_on": seen.get(animal.key)} for animal in valley.ANIMALS],
+        "album": [{**asdict(animal), "seen_on": seen.get(animal.key)} for animal in released],
     }
 
 
@@ -2520,20 +2521,21 @@ class ShopUseIn(BaseModel):
     in_use: bool
 
 
-async def _shop_view(db: Database, user: User) -> dict[str, Any]:
+async def _shop_view(db: Database, user: User, batch: int) -> dict[str, Any]:
     done = await run_db(db.done_quests_by_domain, user.id)
     purchases = await run_db(db.shop_purchases, user.id)
     return {
         "open": True,
         "acorns": shop.balance({domain: area.count for domain, area in done.items()}, purchases),
-        "items": [asdict(row) for row in shop.rows(purchases)],
+        "items": [asdict(row) for row in shop.rows(purchases, batch)],
     }
 
 
 def _open_shop_item(item: str, request: Request) -> ShopItem:
     """The thing with this key, or 404 if it is not in the shop or the shop is
     not open yet."""
-    found = shop.find(item) if request.app.state.shop_open else None
+    state = request.app.state
+    found = shop.find(item, state.content_batch) if state.shop_open else None
     if found is None:
         raise HTTPException(status_code=404, detail="this is not in the shop")
     return found
@@ -2546,11 +2548,12 @@ async def get_shop(
     """The acorns of this user and everything in the shop."""
     if not request.app.state.shop_open:
         return {"open": False, "acorns": 0, "items": []}
-    return await _shop_view(db, user)
+    return await _shop_view(db, user, request.app.state.content_batch)
 
 
 @router.post("/api/shop/{item}")
 async def buy_shop_item(
+    request: Request,
     user: User = Depends(require_user),
     found: ShopItem = Depends(_open_shop_item),
     db: Database = Depends(get_db),
@@ -2559,11 +2562,12 @@ async def buy_shop_item(
     if not await run_db(db.buy_item, user.id, found):
         raise HTTPException(status_code=409, detail="you do not have enough acorns yet")
     logger.info("user %s bought %s", user.username, found.key)
-    return await _shop_view(db, user)
+    return await _shop_view(db, user, request.app.state.content_batch)
 
 
 @router.put("/api/shop/{item}")
 async def use_shop_item(
+    request: Request,
     payload: ShopUseIn,
     user: User = Depends(require_user),
     found: ShopItem = Depends(_open_shop_item),
@@ -2572,7 +2576,7 @@ async def use_shop_item(
     """Put a thing on, or take it off."""
     if not await run_db(db.use_item, user.id, found, payload.in_use):
         raise HTTPException(status_code=404, detail="you do not have this yet")
-    return await _shop_view(db, user)
+    return await _shop_view(db, user, request.app.state.content_batch)
 
 
 # ---- streaks -------------------------------------------------------------
