@@ -615,6 +615,18 @@
     return Math.max(1, Math.round((total / makes) * eaten));
   }
 
+  /** The nutrients of the portions that the user ate, or null when they are not
+   * known for all foods, because the total would be too low. Printed calories
+   * hide the question about portions, so there the two readings must agree. */
+  function recipeNutrients(recipe, makes, eaten) {
+    if (!(makes > 0) || !(eaten > 0) || (recipe.printed_kcal && recipe.other_servings !== null)) return null;
+    const foods = recipe.ingredients.map(recipeFood);
+    const counted = foods.filter((food) => food?.grams);
+    if (!counted.length || foods.includes(null) || counted.some((food) => !food.nutrients)) return null;
+    const total = Object.fromEntries(NUTRIENTS.map(([key]) => [key, counted.reduce((sum, food) => sum + food.nutrients[key], 0)]));
+    return scaleNutrients(total, eaten / makes);
+  }
+
   /** The digits of a barcode, or null when the check digit is wrong. */
   function barcodeDigits(text) {
     const code = text.replace(/[\s-]/g, "");
@@ -892,7 +904,7 @@
     ].join("");
   }
 
-  const api = { valleyText, newValleyLevels, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { valleyText, newValleyLevels, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -1605,7 +1605,7 @@ photo_pick() { tell_eval "(async () => { const c = document.createElement('canva
 recipe_row() { tell_eval "['#recipe-job', '#recipe-job-open'].map(id => document.querySelector(id).checkVisibility()).join('|') + '|' + document.querySelector('#recipe-job-text').textContent"; }
 recipe_sum() { tell_eval "[document.querySelector('#meal-calories').value, document.querySelector('#meal-form').checkValidity()].join('|')"; }
 RECIPE_FIELDS='"title":"Chilli <b>","servings":4,"other_servings":null,"other_printed_kcal":null,"left_out":[],"unused":0,"read_twice":true'
-RECIPE_FOODS='"ingredients":[{"text":"1 1/4kg beef <i>","other":"11/4kg beef <i>","ask":true,"food":{"name":"beef","grams":500,"kcal":870},"other_food":{"name":"beef","grams":1100,"kcal":1870}},{"text":"1 tbsp oil","other":null,"ask":false,"food":{"name":"oil","grams":15,"kcal":130},"other_food":null},{"text":"rice","other":null,"ask":false,"food":{"name":"rice","grams":0,"kcal":0},"other_food":null}]'
+RECIPE_FOODS='"ingredients":[{"text":"1 1/4kg beef <i>","other":"11/4kg beef <i>","ask":true,"food":{"name":"beef","grams":500,"kcal":870,"nutrients":{"protein":100,"carbs":0,"sugar":0,"fat":40,"saturates":8,"fibre":0,"salt":2}},"other_food":{"name":"beef","grams":1100,"kcal":1870,"nutrients":{"protein":200,"carbs":0,"sugar":0,"fat":40,"saturates":8,"fibre":0,"salt":2}}},{"text":"1 tbsp oil","other":null,"ask":false,"food":{"name":"oil","grams":15,"kcal":130,"nutrients":{"protein":0,"carbs":0,"sugar":0,"fat":40,"saturates":8,"fibre":0,"salt":2}},"other_food":null},{"text":"rice","other":null,"ask":false,"food":{"name":"rice","grams":0,"kcal":0},"other_food":null}]'
 recipe_route '"state":"reading","recipe":null'
 # The fox is at the back of the scene, where the card of the recipe comes.
 tell_eval "(async () => { tending = true; await todayFox.tend({ x: 155, y: 240 }, 'water'); tending = false; })()" >/dev/null
@@ -1632,6 +1632,8 @@ RECIPE_SUM="$RECIPE_SUM|$(recipe_sum)"
 playwright-cli fill "#recipe-makes" "5" >/dev/null 2>&1
 playwright-cli fill "#recipe-eaten" "1.5" >/dev/null 2>&1
 RECIPE_SUM="$RECIPE_SUM|$(recipe_sum)|$(tell_eval "document.querySelector('#photo-foods').textContent")"
+RECIPE_NUTRIENTS="$(tell_eval "[document.querySelector('#recipe-nutrients').textContent, mealSource.calories, mealSource.nutrients.protein].join('|')")"
+[ "$RECIPE_NUTRIENTS" = "Rough estimate: Protein 30.0 g, fibre 0.0 g, carbohydrate 0.0 g, sugar 0.0 g, fat 24.0 g, saturated fat 4.8 g, salt 1.2 g.|300|30" ] && step_ok "a recipe photo gives a rough estimate of the nutrients" || step_fail "a recipe photo gives a rough estimate of the nutrients (got '$RECIPE_NUTRIENTS')"
 [ "$RECIPE_SUM" = "500|true|250|true|300|true|1 1/4kg beef <i>, 500 g: 870 kcal1 tbsp oil, 15 g: 130 kcal" ] && step_ok "the answer and the portions change the calories" || step_fail "the answer and the portions change the calories (got '$RECIPE_SUM')"
 playwright-cli fill "#recipe-makes" "0" >/dev/null 2>&1
 RECIPE_HIDDEN="$(tell_eval "(() => { const form = document.querySelector('#meal-form'); const before = form.checkValidity(); document.querySelector('#saved-meal-picks button').click(); return before + '|' + form.checkValidity(); })()")"
@@ -1640,12 +1642,12 @@ photo_pick "'not a photo'"
 RECIPE_BAD="$(tell_eval "[document.querySelector('#log-error').textContent, document.querySelector('#photo-result').checkVisibility(), document.querySelector('#meal-form [type=submit]').disabled].join('|')")"
 [ "$RECIPE_BAD" = "I cannot open this photo. Try a different one.|false|false" ] && step_ok "a broken photo says so" || step_fail "a broken photo says so (got '$RECIPE_BAD')"
 playwright-cli press Escape >/dev/null 2>&1
-recipe_route '"state":"ready","recipe":{"printed_kcal":380,'"$RECIPE_FIELDS"',"ingredients":[]}'
+recipe_route '"state":"ready","recipe":{"printed_kcal":380,'"$RECIPE_FIELDS,$RECIPE_FOODS"'}'
 tell_eval "checkRecipe()" >/dev/null
 playwright-cli click "#recipe-job-open" >/dev/null 2>&1
 sleep 1
-RECIPE_PRINTED="$(recipe_sum)|$(tell_eval "[document.querySelector('#recipe-makes-label').checkVisibility(), document.querySelector('#photo-note').textContent].join('|')")"
-[ "$RECIPE_PRINTED" = "380|true|false|The recipe says 380 kcal for one portion." ] && step_ok "printed calories win" || step_fail "printed calories win (got '$RECIPE_PRINTED')"
+RECIPE_PRINTED="$(recipe_sum)|$(tell_eval "[document.querySelector('#recipe-makes-label').checkVisibility(), document.querySelector('#photo-note').textContent, document.querySelector('#recipe-questions').childElementCount, mealSource.nutrients.protein].join('|')")"
+[ "$RECIPE_PRINTED" = "380|true|false|The recipe says 380 kcal for one portion.|0|25" ] && step_ok "printed calories win" || step_fail "printed calories win (got '$RECIPE_PRINTED')"
 playwright-cli click "#meal-form [type=submit]" >/dev/null 2>&1
 sleep 2
 playwright-cli unroute "**/api/recipe/read*" >/dev/null 2>&1

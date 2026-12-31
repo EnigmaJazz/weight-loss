@@ -636,6 +636,7 @@ class PhotoFood:
     name: str
     grams: int
     kcal: int
+    nutrients: Optional[Nutrients] = None  # in that weight; only for a recipe
 
 
 @dataclass

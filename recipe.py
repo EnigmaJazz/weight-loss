@@ -14,6 +14,7 @@ from constants import (
     RECIPE_MAX_INGREDIENTS,
     RECIPE_MAX_KCAL_PER_100G,
     RECIPE_MAX_SERVINGS,
+    RECIPE_NEAR_KCAL_PER_100G,
     PHOTO_MAX_SIDE,
     RECIPE_MAX_TOKENS,
     SAVED_MEAL_NAME_MAX,
@@ -91,10 +92,11 @@ def read_food(raw: Any) -> Optional[PhotoFood]:
     # The model must not invent a weight for a food such as "rice to serve".
     no_amount = "amount" in raw and not raw["amount"]
     grams = 0 if no_amount else number(raw.get("grams"), 0, RECIPE_MAX_GRAMS)
-    density = number(raw.get("kcal_per_100g"), 0, RECIPE_MAX_KCAL_PER_100G)
+    density = number(raw.get("kcal_per_100g"), 0, RECIPE_NEAR_KCAL_PER_100G)
     name = raw["name"].strip()[:SAVED_MEAL_NAME_MAX]
     if not name or grams is None or density is None:
         return None
+    density = min(density, RECIPE_MAX_KCAL_PER_100G)
     return PhotoFood(name, round(grams), round(grams * density / 100))
 
 

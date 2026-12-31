@@ -21,7 +21,7 @@ from constants import (
     SAVED_MEAL_NAME_MAX,
     get_logger,
 )
-from models import CheckedFood, CheckedRecipe, LineCrop, RecipeReading, TextLine
+from models import CheckedFood, CheckedRecipe, LineCrop, RecipeParts, RecipeReading, TextLine
 
 logger = get_logger("recipe_reader")
 
@@ -91,11 +91,46 @@ async def _read_again(
     ]
 
 
+async def _add_ingredients(
+    python: str, folder: Path, ask: Ask, lines: Sequence[TextLine], parts: RecipeParts,
+    result: CheckedRecipe,
+) -> None:
+    """Read the ingredients and the servings again, and weigh the foods."""
+    listed = [n for entry in parts.ingredients for n in entry]
+    copied, again = await _read_again(python, folder, ask, lines, [listed, parts.servings])
+    second = recipe_lines.servings_in(again)
+    if second != result.servings:
+        result.other_servings = second or 0
+    entries = [recipe_lines.joined(lines, entry) for entry in parts.ingredients]
+    checked = await asyncio.to_thread(recipe_lines.compare, entries, copied)
+    result.left_out = [lines[n].text for n in parts.left_out]
+    foods = recipe_lines.read_foods(await ask(recipe_lines.foods_request(checked)), checked)
+    request = recipe_lines.nutrients_request(checked, foods)
+    if request:
+        try:
+            recipe_lines.add_nutrients(await ask(request), foods)
+        except (ModelError, ValueError) as exc:  # the calories are still good
+            logger.warning("a recipe photo has no nutrients: %s", type(exc).__name__)
+    result.ingredients = recipe_lines.weigh(checked, foods)
+
+
+async def _add_ingredients_for_nutrients(
+    python: str, folder: Path, ask: Ask, lines: Sequence[TextLine], parts: RecipeParts,
+    result: CheckedRecipe,
+) -> None:
+    """The printed calories do not need the ingredients, but the nutrients do.
+    A failure here must not lose the printed calories."""
+    try:
+        await _add_ingredients(python, folder, ask, lines, parts, result)
+    except (OcrError, ModelError, OSError, ValueError) as exc:
+        logger.warning("a recipe with printed calories has no nutrients: %s", type(exc).__name__)
+
+
 async def read(
     python: str, photo: bytes, ask: Ask, *, use_printed: bool = True
 ) -> Optional[CheckedRecipe]:
-    """The recipe in ``photo``, or None if it shows none. Printed calories need
-    no ingredients; ``use_printed`` False ignores them, for a test."""
+    """The recipe in ``photo``, or None if it shows none. Printed calories win
+    over the ingredients; ``use_printed`` False ignores them, for a test."""
     with tempfile.TemporaryDirectory(prefix="recipe-") as name:
         folder = Path(name)
         await asyncio.to_thread((folder / "photo.jpg").write_bytes, photo)
@@ -119,19 +154,12 @@ async def read(
             second = recipe_lines.calories_in(again)
             if second != result.printed_kcal:
                 result.other_printed_kcal = second or 0
+            if result.servings and parts.ingredients:
+                await _add_ingredients_for_nutrients(python, folder, ask, lines, parts, result)
             return result
         if not parts.ingredients:
             return None
-        listed = [n for entry in parts.ingredients for n in entry]
-        copied, again = await _read_again(python, folder, ask, lines, [listed, parts.servings])
-    second = recipe_lines.servings_in(again)
-    if second != result.servings:
-        result.other_servings = second or 0
-    entries = [recipe_lines.joined(lines, entry) for entry in parts.ingredients]
-    checked = await asyncio.to_thread(recipe_lines.compare, entries, copied)
-    result.left_out = [lines[n].text for n in parts.left_out]
-    answer = await ask(recipe_lines.foods_request(checked))
-    result.ingredients = recipe_lines.read_foods(answer, checked)
+        await _add_ingredients(python, folder, ask, lines, parts, result)
     return result
 
 

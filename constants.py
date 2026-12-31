@@ -376,6 +376,7 @@ RECIPE_MAX_INGREDIENTS = 30
 RECIPE_MAX_TOKENS = 2500
 RECIPE_MAX_GRAMS = 20_000
 RECIPE_MAX_KCAL_PER_100G = 900  # pure fat
+RECIPE_NEAR_KCAL_PER_100G = 1300  # the model often says 920 for oil; more than this is no answer
 RECIPE_MAX_SERVINGS = 100
 # The Python of an environment with rapidocr (recipe_ocr.py). It finds the text
 # lines in a recipe photo on this computer.
@@ -390,6 +391,7 @@ RECIPE_KEEP_S = 24 * 60 * 60.0  # how long a result stays in memory
 RECIPE_NOTICE_WAIT_S = 10.0
 RECIPE_MAX_LINES = 400  # text lines on one page
 RECIPE_MAX_LISTED = 60  # ingredients that the two readings keep
+RECIPE_MAX_LINE_FOODS = 8  # foods in one line of the ingredients
 RECIPE_CROP_LINES = 14  # the model reads large text well and small text badly
 RECIPE_MAX_SPLIT_WORDS = 200  # the comparison becomes slow above this
 PLATE_MAX_FOODS = 12

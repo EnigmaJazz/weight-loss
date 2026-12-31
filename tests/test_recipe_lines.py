@@ -10,7 +10,8 @@ import pytest
 import recipe_lines
 import recipe_reader
 from constants import RECIPE_CROP_LINES, RECIPE_MAX_LINES, RECIPE_MAX_SPLIT_WORDS
-from models import CheckedFood, CheckedText, LineCrop, PhotoFood, TextLine
+from ai_client import ModelError
+from models import CheckedFood, CheckedText, LineCrop, Nutrients, PhotoFood, TextLine
 
 
 def _line(text: str, x: int = 100, y: int = 0, high: int = 40) -> TextLine:
@@ -185,21 +186,41 @@ def _food(name: str, amount: Optional[str], grams: float, kcal: float) -> dict[s
     return {"name": name, "amount": amount, "grams": grams, "kcal_per_100g": kcal}
 
 
+def _by_line(*lines: list[dict[str, Any]]) -> str:
+    """The model's answer: the foods of each line under its number."""
+    return json.dumps({str(number): foods for number, foods in enumerate(lines)})
+
+
 def test_both_readings_get_calories() -> None:
     checked = [CheckedText("2 tbsp oil", "2 tsp oil"), CheckedText("salt", ""), CheckedText("rice")]
     lines = recipe_lines.foods_request(checked)["messages"][1]["content"].splitlines()
-    assert lines == ["2 tbsp oil", "2 tsp oil", "salt", "rice"]
+    assert lines == ["0: 2 tbsp oil", "1: 2 tsp oil", "2: salt", "3: rice"]
     foods = [
-        _food("oil", "2 tbsp", 30, 900), _food("oil", "2 tsp", 10, 900),
-        _food("salt", None, 5, 0), _food("rice", "x", -1, 130),
+        [_food("oil", "2 tbsp", 30, 900)], [_food("oil", "2 tsp", 10, 900)],
+        [_food("salt", None, 5, 0)], [_food("rice", "x", -1, 130)],
     ]
-    assert recipe_lines.read_foods(json.dumps({"foods": foods}), checked) == [
+    assert recipe_lines.weigh(checked, recipe_lines.read_foods(_by_line(*foods), checked)) == [
         CheckedFood("2 tbsp oil", "2 tsp oil", PhotoFood("oil", 30, 270), PhotoFood("oil", 10, 90), True),
         CheckedFood("salt", "", PhotoFood("salt", 0, 0)),
         CheckedFood("rice"),  # no usable number
     ]
-    with pytest.raises(ValueError):
-        recipe_lines.read_foods(json.dumps({"foods": foods[:3]}), checked)
+    for wrong in (foods[:3], [*foods[:3], []]):
+        with pytest.raises(ValueError):
+            recipe_lines.read_foods(_by_line(*wrong), checked)
+
+
+def test_a_line_with_two_foods_does_not_move_the_next_foods() -> None:
+    checked = [CheckedText("salt and 1 tsp pepper"), CheckedText("60g cheese"), CheckedText("1 egg and x")]
+    answer = _by_line(
+        [_food("salt", None, 5, 0), _food("pepper", "1 tsp", 2, 250)],
+        [_food("cheese", "60g", 60, 400)],
+        [_food("egg", "1", 50, 130), _food("x", "1", -1, 100)],
+    )
+    assert recipe_lines.weigh(checked, recipe_lines.read_foods(answer, checked)) == [
+        CheckedFood("salt and 1 tsp pepper", food=PhotoFood("salt, pepper", 2, 5)),
+        CheckedFood("60g cheese", food=PhotoFood("cheese", 60, 240)),
+        CheckedFood("1 egg and x"),  # a part has no usable number, so the line has none
+    ]
 
 
 @pytest.mark.parametrize(
@@ -215,8 +236,9 @@ def test_both_readings_get_calories() -> None:
 def test_a_question_changes_the_calories(other: Optional[str], kcal: int, asks: bool) -> None:
     texts = ["2 tbsp x", *([other] if other else [])]
     foods = [_food("x", "2", grams, 100) for grams in (30, kcal)][:len(texts)]
-    answer = json.dumps({"foods": foods})
-    (item,) = recipe_lines.read_foods(answer, [CheckedText("2 tbsp x", other)])
+    answer = _by_line(*([food] for food in foods))
+    checked = [CheckedText("2 tbsp x", other)]
+    (item,) = recipe_lines.weigh(checked, recipe_lines.read_foods(answer, checked))
     assert item.ask is asks
 
 
@@ -238,8 +260,9 @@ def test_a_question_changes_the_calories(other: Optional[str], kcal: int, asks: 
     ],
 )
 def test_a_weight_that_the_text_does_not_give_is_marked(text: str, grams: int, odd: bool) -> None:
-    answer = json.dumps({"foods": [_food("x", "y", grams, 100)]})
-    (item,) = recipe_lines.read_foods(answer, [CheckedText(text)])
+    answer = _by_line([_food("x", "y", grams, 100)])
+    checked = [CheckedText(text)]
+    (item,) = recipe_lines.weigh(checked, recipe_lines.read_foods(answer, checked))
     assert item.check_weight is odd
 
 
@@ -254,6 +277,107 @@ def test_a_weight_that_the_text_does_not_give_is_marked(text: str, grams: int, o
 def test_a_joined_fraction_in_either_reading_is_a_question(entries: tuple[str, str]) -> None:
     (item,) = recipe_lines.compare([entries[0]], entries[1])
     assert item.other and "11/4" in item.other and "11/4" not in item.text
+
+
+# ---- the nutrients ------------------------------------------------------------------------
+
+
+def _label(protein: float = 10, **values: float) -> dict[str, float]:
+    return {"protein": protein, "carbs": 20, "sugar": 5, "fat": 8, "saturates": 2,
+            "fibre": 4, "salt": 1, **values}
+
+
+def test_the_nutrients_go_to_the_food_of_their_line() -> None:
+    checked = [CheckedText("salt and 1 tsp pepper"), CheckedText("50g x and 100g y")]
+    foods = recipe_lines.read_foods(_by_line(
+        [_food("salt", None, 5, 0), _food("pepper", "1 tsp", 2, 250)],
+        [_food("x", "50g", 50, 100), _food("y", "100g", 100, 40)],
+    ), checked)
+    request = recipe_lines.nutrients_request(checked, foods)
+    assert request and request["messages"][1]["content"].splitlines() == [
+        "0: pepper, 250 kcal per 100 g (salt and 1 tsp pepper)",  # salt has no weight
+        "1: x, 100 kcal per 100 g (50g x and 100g y)",
+        "2: y, 40 kcal per 100 g (50g x and 100g y)",
+    ]
+    recipe_lines.add_nutrients(json.dumps({"0": _label(), "1": _label(), "2": _label(4)}), foods)
+    first, second = recipe_lines.weigh(checked, foods)
+    assert first.food and first.food.nutrients == Nutrients(0.2, 0.4, 0.1, 0.16, 0.04, 0.08, 0.02)
+    assert second.food and second.food.nutrients == Nutrients(9, 30, 7.5, 12, 3, 6, 1.5)
+
+
+def test_foods_without_a_weight_need_no_nutrients() -> None:
+    checked = [CheckedText("salt")]
+    foods = recipe_lines.read_foods(_by_line([_food("salt", None, 5, 0)]), checked)
+    assert recipe_lines.nutrients_request(checked, foods) is None
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [None, [], {}, _label(-1), _label(101), _label(fibre=float("nan")),
+     {**_label(), "salt": "1"}],
+)
+def test_one_impossible_value_leaves_the_line_without_nutrients(wrong: Any) -> None:
+    checked = [CheckedText("100g x and 100g y")]
+    foods = recipe_lines.read_foods(
+        _by_line([_food("x", "100g", 100, 90), _food("y", "100g", 100, 90)]), checked
+    )
+    recipe_lines.add_nutrients(json.dumps({"0": _label(), "1": wrong}), foods)
+    (item,) = recipe_lines.weigh(checked, foods)
+    assert item.food and (item.food.kcal, item.food.nutrients) == (180, None)
+
+
+def test_a_part_is_never_more_than_its_whole() -> None:
+    checked = [CheckedText("100g x")]
+    foods = recipe_lines.read_foods(_by_line([_food("x", "100g", 100, 90)]), checked)
+    recipe_lines.add_nutrients(json.dumps({"0": _label(sugar=30, saturates=9)}), foods)
+    (item,) = recipe_lines.weigh(checked, foods)
+    assert item.food and item.food.nutrients == Nutrients(10, 20, 20, 8, 8, 4, 1)
+
+
+@pytest.mark.parametrize(
+    ("kcal", "label", "expected"),
+    [
+        (770, _label(2, carbs=17, fat=0, fibre=2), 80),  # potatoes with one digit too many
+        (82, _label(0, carbs=2, fat=0, fibre=0), 82),  # wine
+        (300, _label(), 300),  # less than three times the nutrients
+    ],
+)
+def test_nutrients_correct_calories_that_are_far_too_high(
+    kcal: int, label: dict[str, float], expected: int
+) -> None:
+    checked = [CheckedText("100g x")]
+    foods = recipe_lines.read_foods(_by_line([_food("x", "100g", 100, kcal)]), checked)
+    recipe_lines.add_nutrients(json.dumps({"0": label}), foods)
+    (item,) = recipe_lines.weigh(checked, foods)
+    assert item.food and item.food.kcal == expected
+
+
+def test_nutrients_that_do_not_explain_the_calories_are_not_used() -> None:
+    checked = [CheckedText("100g x"), CheckedText("100g y")]
+    foods = recipe_lines.read_foods(
+        _by_line([_food("x", "1", 100, 400)], [_food("y", "1", 100, 100)]), checked
+    )
+    zero = dict.fromkeys(_label(), 0)
+    recipe_lines.add_nutrients(json.dumps({"0": zero, "1": _label()}), foods)
+    assert [i.food and i.food.nutrients for i in recipe_lines.weigh(checked, foods)] == [None, None]
+
+
+def test_a_spice_without_nutrients_does_not_hide_the_others() -> None:
+    checked = [CheckedText("100g x"), CheckedText("1 tsp y")]
+    foods = recipe_lines.read_foods(
+        _by_line([_food("x", "1", 100, 200)], [_food("y", "1", 2, 300)]), checked
+    )
+    recipe_lines.add_nutrients(json.dumps({"0": _label(), "1": None}), foods)
+    _, spice = recipe_lines.weigh(checked, foods)
+    assert spice.food and spice.food.nutrients == Nutrients(0, 0, 0, 0, 0, 0, 0)
+
+
+def test_a_food_does_not_hold_more_than_its_weight() -> None:
+    checked = [CheckedText("100g x")]
+    foods = recipe_lines.read_foods(_by_line([_food("x", "100g", 100, 90)]), checked)
+    recipe_lines.add_nutrients(json.dumps({"0": _label(80, carbs=80, fat=40)}), foods)
+    (item,) = recipe_lines.weigh(checked, foods)
+    assert item.food and item.food.nutrients == Nutrients(40, 40, 2.5, 20, 1, 2, 0.5)
 
 
 # ---- the whole reader ---------------------------------------------------------------------
@@ -281,7 +405,8 @@ cat > /dev/null; for n in 0 1 2; do echo jpeg > "$4/$n.jpg"; done""")
 class FakeModel:
     """Answers each kind of request. ``copies`` are the second readings."""
 
-    def __init__(self, *copies: str) -> None:
+    def __init__(self, *copies: str, broken: str = "") -> None:
+        self.broken = broken
         self.copies = list(copies)
         self.asked: list[str] = []
 
@@ -293,19 +418,33 @@ class FakeModel:
         if kind == "copy":
             return json.dumps({"lines": [self.copies.pop(0)]})
         texts = body["messages"][1]["content"].splitlines()
-        return json.dumps({"foods": [_food("x", "1", 100, 100) for _ in texts]})
+        if kind == self.broken:
+            raise ModelError("busy")
+        if kind == "nutrients":
+            return json.dumps({str(number): _label() for number in range(len(texts))})
+        return _by_line(*([_food("x", "1", 100, 100)] for _ in texts))
 
 
 @pytest.mark.asyncio
-async def test_printed_calories_need_no_ingredients(tmp_path: Path) -> None:
-    model = FakeModel("300 kcal")
+async def test_printed_calories_win_and_the_ingredients_give_nutrients(tmp_path: Path) -> None:
+    model = FakeModel("300 kcal", "1 1/4 kg beef 2 tbsp oil", "Serves 4")
     result = await recipe_reader.read(_ocr(tmp_path), b"photo", model)
     assert result and (result.title, result.servings) == ("Chilli", 4)
     assert (result.printed_kcal, result.other_printed_kcal) == (300, None)
-    assert result.ingredients == [] and model.asked == ["roles", "copy"]
+    assert model.asked == ["roles", "copy", "copy", "copy", "foods", "nutrients"]
+    assert all(i.food and i.food.nutrients for i in result.ingredients) and result.ingredients
     assert not Path((tmp_path / "used").read_text().strip()).exists()  # the photo is gone
-    result = await recipe_reader.read(_ocr(tmp_path), b"photo", FakeModel("800 kcal"))
+    model = FakeModel("800 kcal", "x", "Serves 4", broken="foods")
+    result = await recipe_reader.read(_ocr(tmp_path), b"photo", model)
     assert result and (result.printed_kcal, result.other_printed_kcal) == (300, 800)
+    assert result.ingredients == []  # the printed calories stay without them
+
+
+@pytest.mark.asyncio
+async def test_the_calories_stay_when_the_nutrients_fail(tmp_path: Path) -> None:
+    model = FakeModel("1 1/4 kg beef 2 tbsp oil", "Serves 4", broken="nutrients")
+    result = await recipe_reader.read(_ocr(tmp_path), b"photo", model, use_printed=False)
+    assert result and [i.food for i in result.ingredients] == [PhotoFood("x", 100, 100)] * 2
 
 
 @pytest.mark.asyncio
@@ -363,6 +502,6 @@ async def test_the_single_reading_takes_over(
 
 @pytest.mark.asyncio
 async def test_two_readings_need_no_single_reading(tmp_path: Path) -> None:
-    model = FakeModel("300 kcal")
+    model = FakeModel("300 kcal", "1 1/4 kg beef 2 tbsp oil", "Serves 4")
     result = await recipe_reader.read_or_once(_ocr(tmp_path), b"photo", model)
     assert result and result.read_twice and "recipe" not in model.asked

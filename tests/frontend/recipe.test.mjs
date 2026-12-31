@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import format from "../../static/format.js";
 
-const { fitWithin, recipeCalories, recipeNotes, recipeJobRow } = format;
+const { fitWithin, recipeCalories, recipeNutrients, recipeNotes, recipeJobRow } = format;
 
 const food = (kcal, name = "food", grams = 100) => ({ name, grams, kcal });
 const checked = (fields) => ({ title: "", servings: 4, other_servings: null, printed_kcal: null, other_printed_kcal: null, ingredients: [], left_out: [], unused: 0, read_twice: true, ...fields });
@@ -27,6 +27,28 @@ test("printed calories are for one portion, whatever the recipe makes", () => {
   const recipe = { printed_kcal: 380, ingredients: [{ food: food(9999) }] };
   assert.equal(recipeCalories(recipe, 0, 1), 380);
   assert.equal(recipeCalories(recipe, 4, 2), 760);
+});
+
+const label = (protein) => ({ protein, carbs: 20, sugar: 4, fat: 8, saturates: 2, fibre: 6, salt: 1 });
+const rich = (protein, grams = 100) => ({ ...food(100, "food", grams), nutrients: label(protein) });
+
+test("the nutrients are for the portions that the user ate", () => {
+  const item = { ask: true, food: rich(40), other_food: rich(80) };
+  const recipe = checked({ ingredients: [item, { food: rich(8) }, { food: food(0, "salt", 0) }] });
+  assert.deepEqual(recipeNutrients(recipe, 4, 1), { protein: 12, carbs: 10, sugar: 2, fat: 4, saturates: 1, fibre: 3, salt: 0.5 });
+  assert.equal(recipeNutrients(recipe, 4, 2).protein, 24);
+  assert.equal(recipeNutrients({ ...recipe, printed_kcal: 300 }, 4, 1).protein, 12);
+  assert.equal(recipeNutrients({ ...recipe, ingredients: [{ ...item, useOther: true }] }, 4, 1).protein, 20);
+  for (const [makes, eaten] of [[0, 1], [4, 0]]) assert.equal(recipeNutrients(recipe, makes, eaten), null);
+});
+
+test("a total that would be too low or for the wrong portion is not shown", () => {
+  const known = { food: rich(40) };
+  for (const ingredients of [[], [known, { food: null }], [known, { food: food(100) }], [known, { food: { ...food(100), nutrients: null } }], [{ food: food(0, "salt", 0) }]]) {
+    assert.equal(recipeNutrients(checked({ ingredients }), 4, 1), null);
+  }
+  assert.equal(recipeNutrients(checked({ printed_kcal: 300, other_servings: 6, ingredients: [known] }), 4, 1), null);
+  assert.equal(recipeNutrients(checked({ other_servings: 6, ingredients: [known] }), 4, 1).protein, 10);
 });
 
 test("a choice between two readings changes the calories", () => {
