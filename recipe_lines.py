@@ -17,6 +17,7 @@ from typing import Any, Optional
 from constants import (
     NL_MAX_KCAL,
     RECIPE_CROP_LINES,
+    RECIPE_MAX_LINE_FOODS,
     RECIPE_MAX_LINES,
     RECIPE_MAX_LISTED,
     RECIPE_MAX_SERVINGS,
@@ -440,8 +441,10 @@ def calories_in(text: str) -> Optional[int]:
 
 # ---- the calories of the ingredients ----------------------------------------------------
 
-_FOODS_PROMPT = """Each line is one ingredient of a recipe. Give one entry for each line, in \
-the same order. Do not skip or join lines.
+_FOODS_PROMPT = """Each numbered line is a part of the list of ingredients of a recipe. Give the \
+foods of each line under the number of that line. Most lines hold one food. A line can hold more, \
+for example "salt and black pepper", or two ingredients that were joined: then give one entry for \
+each food. A choice, for example "butter or oil", is one food: the first one.
 - name: a plain food name.
 - amount: the amount exactly as it is written, with its fractions (1¼kg is 1250 g), or null if \
 the line gives no amount, for example "rice to serve".
@@ -467,19 +470,21 @@ def foods_request(checked: Sequence[CheckedText]) -> dict[str, Any]:
         "grams": {"type": "number"},
         "kcal_per_100g": {"type": "number"},
     })
-    count = len(texts)
-    schema = json_object({
-        "foods": {"type": "array", "minItems": count, "maxItems": count, "items": food},
-    })
-    return json_request(_FOODS_PROMPT, "\n".join(texts), "foods", schema, 300 + 80 * count)
+    foods = {"type": "array", "minItems": 1, "maxItems": RECIPE_MAX_LINE_FOODS, "items": food}
+    # One property for each line. In one list for all lines, a line with two foods
+    # moves the later foods to the wrong line, and the last ones are lost.
+    schema = json_object({str(number): foods for number in range(len(texts))})
+    listing = "\n".join(f"{number}: {text}" for number, text in enumerate(texts))
+    return json_request(_FOODS_PROMPT, listing, "foods", schema, 400 + 120 * len(texts))
 
 
 def read_foods(content: str, checked: Sequence[CheckedText]) -> list[CheckedFood]:
     """``checked`` with the weights and calories in the model's answer."""
-    raw = _read_object(content).get("foods")
-    if not isinstance(raw, list) or len(raw) != len(_to_weigh(checked)):
-        raise ValueError("the answer does not have one food for each line")
-    foods = iter([read_food(item) for item in raw])
+    answer = _read_object(content)
+    lines = [answer.get(str(number)) for number in range(len(_to_weigh(checked)))]
+    if not all(isinstance(line, list) and line for line in lines):
+        raise ValueError("the answer does not have a food for each line")
+    foods = iter([_one_food([read_food(item) for item in line or []]) for line in lines])
 
     def take(text: Optional[str]) -> Optional[PhotoFood]:
         return next(foods) if text else None
@@ -488,6 +493,19 @@ def read_foods(content: str, checked: Sequence[CheckedText]) -> list[CheckedFood
         _with_question(CheckedFood(item.text, item.other, take(item.text), take(item.other)))
         for item in checked
     ]
+
+
+def _one_food(foods: Sequence[Optional[PhotoFood]]) -> Optional[PhotoFood]:
+    """The foods of one line together. None if a food has no usable number,
+    because the calories of the line would be too low without a message."""
+    known = [food for food in foods if food]
+    if not known or len(known) < len(foods):
+        return None
+    return PhotoFood(
+        ", ".join(food.name for food in known),
+        sum(food.grams for food in known),
+        sum(food.kcal for food in known),
+    )
 
 
 def _with_question(item: CheckedFood) -> CheckedFood:
