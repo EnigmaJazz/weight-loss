@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, valleyText, newValleyLevels, newVisitors, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -103,6 +103,7 @@ async function showCelebration(ev) {
     weekly_met: () => toast(ev.goal === "quests" ? "Weekly quests met! +40 XP" : "Good days met! +40 XP"),
     collectible_first_earn: () => toast(`Collectible earned: ${(ev.titles ?? []).join(", ")}`),
     valley_level: () => { if (!reducedMotion()) fireConfetti(); toast(`Your valley grows: ${ev.name}, level ${ev.level}`); },
+    valley_visitor: () => toast(`A new animal in your valley: ${ev.name}`),
     new_record: () => toast(`New record: ${ev.label}, ${ev.value}`),
   }[ev.type];
   if (!show) return;
@@ -243,7 +244,7 @@ function forgetProgress() {
   celebrationQueue = [];
   freshBuds.clear();
   gardenDay = null;
-  valleyPlace = prevValley = valleyLast = null;
+  valleyPlace = prevValley = valleyLast = valleyVisitor = prevAlbum = null;
   $("delete-form").reset();
   $("friend-form").reset();
   showFriendCode("");
@@ -4662,6 +4663,11 @@ let valleyPlaces = [];
 let valleyPlace = null; // the key of the place whose text is shown
 let prevValley = null; // the places of the last successful read, for the celebration of a new level
 let valleyLast = null; // the key of the place of the last finished quest
+let valleyVisitor = null; // the animal of today
+let prevAlbum = null; // the animals of the last successful read, for the message about a new one
+
+/* The foot of the visitor at each place, away from the fox. */
+const VISITOR_SPOTS = { lookout: [36, 180], garden: [28, 250], cabin: [340, 178], pond: [270, 234], harbour: [70, 286] };
 
 function renderValley(result) {
   const failed = result.status !== "fulfilled";
@@ -4672,13 +4678,46 @@ function renderValley(result) {
     if (place) el.setAttribute("aria-label", `${place.name}, level ${place.level}`);
   }
   if (!failed) {
-    enqueueCelebrationEvents(newValleyLevels(prevValley, valleyPlaces));
+    enqueueCelebrationEvents([...newValleyLevels(prevValley, valleyPlaces), ...newVisitors(prevAlbum, result.value.album)]);
+    prevAlbum = result.value.album;
     prevValley = valleyPlaces;
     valleyLast = result.value.last;
     if (reducedMotion()) valleyFox.stand(valleySpot());
   }
+  valleyVisitor = failed ? null : result.value.album.find(({ key }) => key === result.value.visitor) ?? null;
+  renderVisitor();
+  renderAlbum(failed ? [] : result.value.album);
   showValleyPlace(valleyPlace);
   if (failed) $("valley-note").textContent = "Could not load your valley.";
+}
+
+function animalArt(key) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 32 32");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<use href="#animal-${key}"/>`;
+  return svg;
+}
+
+function renderVisitor() {
+  const el = $("valley-visitor");
+  el.toggleAttribute("hidden", !valleyVisitor);
+  if (!valleyVisitor) return;
+  const [x, y] = VISITOR_SPOTS[valleyVisitor.place];
+  el.setAttribute("transform", `translate(${x - 14} ${y - 28})`);
+  el.firstElementChild.setAttribute("href", `#animal-${valleyVisitor.key}`);
+}
+
+/* The album has all animals. One that did not come yet shows its shape and its place. */
+function renderAlbum(album) {
+  $("album").hidden = !album.length;
+  $("album-list").replaceChildren(...album.map(({ key, name, place, seen_on }) => {
+    const row = document.createElement("li");
+    row.dataset.seen = String(Boolean(seen_on));
+    const home = valleyPlaces.find((p) => p.key === place).name;
+    row.append(animalArt(key), textEl("b", seen_on ? name : "Not seen yet"), textEl("small", seen_on ? formatDate(seen_on) : home));
+    return row;
+  }));
 }
 
 /* Say what builds one place; null shows the general text. */
@@ -4686,7 +4725,7 @@ function showValleyPlace(key) {
   const place = valleyPlaces.find((p) => p.key === key);
   valleyPlace = place?.key ?? null;
   for (const el of document.querySelectorAll(".valley-place")) el.setAttribute("aria-pressed", String(el.dataset.place === valleyPlace));
-  $("valley-note").textContent = valleyText(place);
+  $("valley-note").textContent = valleyText(place, valleyVisitor);
 }
 
 function onValleyTap(el) {

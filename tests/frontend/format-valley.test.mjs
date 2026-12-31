@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { valleyText, newValleyLevels } = createRequire(import.meta.url)("../../static/format.js");
+const { valleyText, newValleyLevels, newVisitors } = createRequire(import.meta.url)("../../static/format.js");
 const place = (more) => ({ key: "lookout", name: "Lookout", domains: ["movement", "exercise", "strength"], done: 0, level: 0, next_at: 3, ...more });
 
 test("a place tells what builds it and how far the next level is", () => {
@@ -21,4 +21,20 @@ test("only a place that grew since the last read gets a celebration", () => {
   assert.deepEqual(newValleyLevels(before, after), [{ type: "valley_level", name: "Pond", level: 1 }]);
   assert.deepEqual(newValleyLevels(after, after), []);
   assert.deepEqual(newValleyLevels(null, after), []); // the first read of this session
+});
+
+test("the visitor of today is in the general text and in the text of its place", () => {
+  const frog = { key: "frog", name: "Frog", place: "pond" };
+  assert.match(valleyText(undefined, frog), / Frog visits today\.$/);
+  assert.match(valleyText(place({ key: "pond", done: 12, level: 2, next_at: 25 }), frog), /until level 3\. Frog visits today\.$/);
+  assert.match(valleyText(place({ key: "pond", done: 50, level: 4, next_at: null }), frog), / Frog visits today\.$/);
+  assert.doesNotMatch(valleyText(place(), frog), /Frog/);
+  assert.doesNotMatch(valleyText(undefined, null), /visits/);
+});
+
+test("only an animal that is new since the last read gets a message", () => {
+  const album = (frog, owl) => [{ key: "frog", name: "Frog", seen_on: frog }, { key: "owl", name: "Owl", seen_on: owl }];
+  assert.deepEqual(newVisitors(album("2027-01-01", null), album("2027-01-01", "2027-01-05")), [{ type: "valley_visitor", name: "Owl" }]);
+  assert.deepEqual(newVisitors(album("2027-01-01", null), album("2027-01-01", null)), []);
+  assert.deepEqual(newVisitors(null, album("2027-01-01", null)), []); // the first read of this session
 });

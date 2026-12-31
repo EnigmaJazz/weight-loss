@@ -840,6 +840,8 @@ async def test_the_valley_draws_every_place_at_every_level(client):
         parts = [set(at.split()) for at in re.findall(r'data-at="([^"]+)"', group)]
         shown = [frozenset(i for i, at in enumerate(parts) if str(level) in at) for level in range(len(valley.LEVELS) + 1)]
         assert len(set(shown)) == len(shown) and all(shown)
+    drawn = re.findall(r'<symbol id="animal-([^"]+)"', scene)
+    assert sorted(drawn) == sorted(animal.key for animal in valley.ANIMALS)
 
 
 @pytest.mark.asyncio

@@ -369,6 +369,17 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         PRIMARY KEY (user_id, week_start)
     );
     """,
+    # The album of the valley (R7): the first visit of each animal, at most one
+    # new animal on a day.
+    """
+    CREATE TABLE IF NOT EXISTS valley_visits (
+        user_id INTEGER NOT NULL,
+        animal TEXT NOT NULL,
+        seen_on TEXT NOT NULL,
+        PRIMARY KEY (user_id, animal),
+        UNIQUE (user_id, seen_on)
+    );
+    """,
     # ---- email password reset (password-reset) ----
     """
     CREATE TABLE IF NOT EXISTS reset_tokens (
@@ -2199,6 +2210,23 @@ class Database:
                 (user_id,),
             ).fetchall()
         return {row["domain"]: DoneQuests(int(row["n"]), row["last"]) for row in rows}
+
+    def valley_visits(self, user_id: int) -> dict[str, str]:
+        """The animals in the album of one user, with the day of the first visit."""
+        with self._tx() as conn:
+            rows = conn.execute(
+                "SELECT animal, seen_on FROM valley_visits WHERE user_id = ?", (user_id,)
+            ).fetchall()
+        return {row["animal"]: row["seen_on"] for row in rows}
+
+    def add_valley_visit(self, user_id: int, animal: str, day: date) -> None:
+        """Put an animal in the album. Nothing changes if it is there already, or
+        if the day has a new animal: two requests can come at the same time."""
+        with self._tx() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO valley_visits (user_id, animal, seen_on) VALUES (?, ?, ?)",
+                (user_id, animal, day.isoformat()),
+            )
 
     def momentum_facts(
         self, user_id: int, start: str, end: str

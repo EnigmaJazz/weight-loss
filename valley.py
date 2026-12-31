@@ -3,11 +3,16 @@
 Only the number of finished quests counts. Minutes, steps, calories and weight
 never count, so more exercise in one day does not build faster, and the weigh-in
 quest builds nothing. A place never shrinks, because a finished quest stays.
+
+Now and then an animal visits a place, on a day with a finished quest. One quest
+is enough: more quests on a day do not make a visit more likely.
 """
 
+from datetime import date
+from hashlib import sha256
 from typing import Mapping, Optional
 
-from models import ValleyPlace, ValleySpec
+from models import ValleyAnimal, ValleyPlace, ValleySpec
 
 # The drawings are in static/index.html (#valley), one group for each key.
 PLACES: tuple[ValleySpec, ...] = (
@@ -20,6 +25,23 @@ PLACES: tuple[ValleySpec, ...] = (
 
 # The finished quests that start each level.
 LEVELS: tuple[int, ...] = (3, 10, 25, 50)
+
+# The drawings are in static/index.html, one symbol "animal-<key>" for each key.
+ANIMALS: tuple[ValleyAnimal, ...] = (
+    ValleyAnimal("hare", "Hare", "lookout"),
+    ValleyAnimal("kestrel", "Kestrel", "lookout"),
+    ValleyAnimal("robin", "Robin", "garden"),
+    ValleyAnimal("hedgehog", "Hedgehog", "garden"),
+    ValleyAnimal("squirrel", "Squirrel", "cabin"),
+    ValleyAnimal("owl", "Owl", "cabin"),
+    ValleyAnimal("frog", "Frog", "pond"),
+    ValleyAnimal("duck", "Duck", "pond"),
+    ValleyAnimal("puffin", "Puffin", "harbour"),
+    ValleyAnimal("seal", "Seal", "harbour"),
+)
+
+VISIT_LEVEL = 2  # a place gets visitors from this level
+VISIT_ODDS = 4  # a visit on one of this many days with a finished quest
 
 
 def places(done: Mapping[str, int]) -> list[ValleyPlace]:
@@ -39,3 +61,32 @@ def last_place(last: Mapping[str, str]) -> Optional[str]:
     built = {spec.key: max((last.get(domain, "") for domain in spec.domains)) for spec in PLACES}
     newest = max(built, key=lambda key: built[key])
     return newest if built[newest] else None
+
+
+def finished_on(last: Mapping[str, str], day: date) -> bool:
+    """True if a quest that builds a place was finished on this day. ``last`` is
+    the same as in last_place."""
+    return any(last.get(domain, "").startswith(day.isoformat()) for spec in PLACES for domain in spec.domains)
+
+
+def visitor(user_id: int, day: date, built: list[ValleyPlace], seen: Mapping[str, str]) -> Optional[ValleyAnimal]:
+    """The animal that visits on a day with a finished quest, or None. ``seen``
+    holds the day of the first visit of each animal in the album.
+
+    The user and the day decide, so the answer is the same each time the app
+    asks. An animal that is not in the album comes first, and it can come on any
+    later day, so the user cannot miss one for ever."""
+    today = next((animal for animal in ANIMALS if seen.get(animal.key) == day.isoformat()), None)
+    if today is not None:
+        return today
+    if _draw(user_id, day, "visit") % VISIT_ODDS:
+        return None
+    ready = {place.key for place in built if place.level >= VISIT_LEVEL}
+    guests = [animal for animal in ANIMALS if animal.place in ready]
+    choices = [animal for animal in guests if animal.key not in seen] or guests
+    return choices[_draw(user_id, day, "animal") % len(choices)] if choices else None
+
+
+def _draw(user_id: int, day: date, what: str) -> int:
+    """A number by chance that is fixed for one user, day and question."""
+    return int.from_bytes(sha256(f"{what}:{user_id}:{day.isoformat()}".encode()).digest()[:8])

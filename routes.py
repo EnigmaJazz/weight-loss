@@ -2491,13 +2491,23 @@ async def get_garden(
 async def get_valley(
     user: User = Depends(require_user), db: Database = Depends(get_db)
 ) -> dict[str, Any]:
-    """The five places that this user's finished quests build, and the place
-    of the last one."""
+    """The five places that this user's finished quests build, the place of the
+    last one, the animal that visits today, and the album of all animals."""
     done = await run_db(db.done_quests_by_domain, user.id)
     places = valley.places({domain: area.count for domain, area in done.items()})
+    last = {domain: area.last for domain, area in done.items()}
+    today = date.today()
+    seen = await run_db(db.valley_visits, user.id)
+    visitor = valley.visitor(user.id, today, places, seen) if valley.finished_on(last, today) else None
+    if visitor is not None and visitor.key not in seen:
+        await run_db(db.add_valley_visit, user.id, visitor.key, today)
+        seen = await run_db(db.valley_visits, user.id)
+        visitor = valley.visitor(user.id, today, places, seen)
     return {
         "places": [asdict(place) for place in places],
-        "last": valley.last_place({domain: area.last for domain, area in done.items()}),
+        "last": valley.last_place(last),
+        "visitor": visitor.key if visitor else None,
+        "album": [{**asdict(animal), "seen_on": seen.get(animal.key)} for animal in valley.ANIMALS],
     }
 
 
