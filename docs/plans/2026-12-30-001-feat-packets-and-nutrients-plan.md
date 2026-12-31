@@ -1,7 +1,7 @@
 ---
 date: 2026-12-30
 topic: packets-and-nutrients
-status: slice 1 built, waits for release; slices 2 and 3 wait for the owner's approval
+status: slice 1 released; slice 2 built, waits for release; slice 3 needs a test first
 ---
 
 # Packet scan and nutrients: tests and plan
@@ -52,16 +52,21 @@ The table does not help. It also makes a few very large errors, for example "bra
 3. **Untrusted values.** The server drops values that cannot be true. If the calories do not fit the nutrients, the app asks the user to compare them with the packet.
 4. **The amount.** The buttons give one serving, the whole packet or half, if the list knows them. The user can type any amount.
 5. **An unknown packet.** The user types the calories and can keep them as a saved meal.
+6. **A changed meal (slice 2).** The same food with other calories is a different amount, so the nutrients change with the calories. If the name and the calories change, it is a different meal, and its nutrients are not known. The server does this for an edit, so an edit cannot send its own nutrients.
+7. **The day (slice 2).** The card shows the newest day that has protein or fibre. Each line counts its own meals, because many packets have no value for fibre. The card is hidden until a meal has values.
+8. **A meal for a friend (slice 2).** The copy has no nutrients.
 
 ## Slices
 
 | Slice | Content | State |
 |---|---|---|
-| 1 | Scan a packet: calories, and the nutrients of that amount on the screen. Nothing new is stored | Built |
-| 2 | Meals and saved meals keep nutrients. Packets fill them. The Meals page shows protein and fibre for the day | Waits for D1 and D2 |
+| 1 | Scan a packet: calories, and the nutrients of that amount on the screen. Nothing new is stored | Released 2026-12-30 (PR #130) |
+| 2 | Meals and saved meals keep nutrients. Packets fill them. The Meals page shows protein and fibre for the day | Built |
 | 3 | A recipe photo also estimates nutrients | Waits for slice 2. Test the photo reader again first |
 
 ## Decisions for the owner
+
+The owner approved D1 and D2 on 2026-12-30.
 
 - **D1. What the app shows.** Recommendation: protein and fibre on the Meals page, and the rest only when the user opens a meal. These two are things to eat more of, so they agree with the kind tone of the app.
 - **D2. Targets.** Recommendation: no targets, no colours and no warnings. The day says how many meals have nutrients ("from 2 of 3 meals"), because a total with missing meals is too low.

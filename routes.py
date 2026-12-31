@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
@@ -58,6 +58,7 @@ from constants import (
     MEAL_DESCRIPTION_MAX,
     MEAL_SHARES_PER_DAY,
     NL_MAX_KCAL,
+    PACKET_MAX_AMOUNT,
     NL_MAX_TEXT,
     DICTATION_MAX_BYTES,
     DICTATION_TIMEOUT_S,
@@ -104,6 +105,7 @@ from models import (
     HealthImport,
     MealEntry,
     MoodEntry,
+    Nutrients,
     Quest,
     QuestPlan,
     RecipeJob,
@@ -482,6 +484,23 @@ class ExerciseIn(BaseModel):
         return value
 
 
+NutrientGrams = Annotated[float, Field(ge=0, le=PACKET_MAX_AMOUNT, allow_inf_nan=False)]
+
+
+class NutrientsIn(BaseModel):
+    """The nutrients in a whole meal, in grams. A missing one is not known."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    protein: Optional[NutrientGrams] = None
+    carbs: Optional[NutrientGrams] = None
+    sugar: Optional[NutrientGrams] = None
+    fat: Optional[NutrientGrams] = None
+    saturates: Optional[NutrientGrams] = None
+    fibre: Optional[NutrientGrams] = None
+    salt: Optional[NutrientGrams] = None
+
+
 class MealIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -512,11 +531,19 @@ class MealIn(BaseModel):
         return value or None
 
 
+class NewMealIn(MealIn):
+    """A new meal can bring its nutrients. An edit cannot: the server changes them
+    with the calories."""
+
+    nutrients: Optional[NutrientsIn] = None
+
+
 class SavedMealIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: str = Field(max_length=SAVED_MEAL_NAME_MAX)
     calories: float = Field(gt=0, le=NL_MAX_KCAL)
+    nutrients: Optional[NutrientsIn] = None
 
     @field_validator("name")
     @classmethod
@@ -905,6 +932,10 @@ def _exercise_dict(entry: ExerciseEntry) -> dict[str, Any]:
     }
 
 
+def _nutrients(payload: Optional[NutrientsIn]) -> Optional[Nutrients]:
+    return None if payload is None else Nutrients(**payload.model_dump())
+
+
 def _meal_dict(entry: MealEntry) -> dict[str, Any]:
     return {
         "id": entry.id,
@@ -912,6 +943,7 @@ def _meal_dict(entry: MealEntry) -> dict[str, Any]:
         "time": entry.time,
         "calories": entry.calories,
         "description": entry.description,
+        "nutrients": asdict(entry.nutrients) if entry.nutrients else None,
         "created_at": entry.created_at,
     }
 
@@ -1474,7 +1506,7 @@ async def get_meals(
 
 @router.post("/api/meals", status_code=201)
 async def add_meal(
-    payload: MealIn,
+    payload: NewMealIn,
     user: User = Depends(require_user),
     db: Database = Depends(get_db),
 ) -> dict[str, Any]:
@@ -1485,6 +1517,7 @@ async def add_meal(
         payload.calories,
         payload.time,
         payload.description,
+        _nutrients(payload.nutrients),
     )
     logger.info("logged meal for user %s", user.username)
     return _meal_dict(entry)
@@ -1549,7 +1582,14 @@ async def add_saved_meal(
 ) -> dict[str, Any]:
     """Save a meal. A meal with the same name gets the new calories."""
     key = saved_meals.meal_key(payload.name)
-    meal = await run_db(db.save_meal, user.id, payload.name, key, payload.calories)
+    meal = await run_db(
+        db.save_meal,
+        user.id,
+        payload.name,
+        key,
+        payload.calories,
+        _nutrients(payload.nutrients),
+    )
     if meal is None:
         raise HTTPException(
             status_code=409, detail=f"you can save at most {SAVED_MEALS_MAX} meals"

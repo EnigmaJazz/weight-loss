@@ -5,7 +5,7 @@ import contextlib
 import json
 import sqlite3
 import threading
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta, timezone
 from itertools import takewhile
 from typing import Any, Callable, Iterable, Iterator, Literal, Optional, Sequence
@@ -45,6 +45,7 @@ from models import (
     MealEntry,
     MomentumDayFacts,
     MoodEntry,
+    Nutrients,
     PushSubscription,
     Quest,
     QuestDetectionFacts,
@@ -58,6 +59,7 @@ from models import (
     WeeklyState,
     WeightEntry,
 )
+from nutrients import after_edit, from_text, to_text
 from rewards import reward_state
 import records
 import rest
@@ -108,6 +110,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         time TEXT,
         calories REAL NOT NULL,
         description TEXT,
+        nutrients TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     """,
@@ -119,6 +122,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         name TEXT NOT NULL,
         name_key TEXT NOT NULL,
         calories REAL NOT NULL,
+        nutrients TEXT,
         UNIQUE (user_id, name_key)
     );
     """,
@@ -497,6 +501,7 @@ class Database:
             self._migrate_users_schema(conn)
             self._migrate_activity_time(conn)
             self._migrate_meal_description(conn)
+            self._migrate_meal_nutrients(conn)
 
     def _migrate_users_schema(self, conn: sqlite3.Connection) -> None:
         """Add the users.email column and its partial UNIQUE index to databases
@@ -538,6 +543,17 @@ class Database:
         }
         if "description" not in columns:
             conn.execute("ALTER TABLE meal_entries ADD COLUMN description TEXT")
+
+    def _migrate_meal_nutrients(self, conn: sqlite3.Connection) -> None:
+        """Add the nullable ``nutrients`` column (JSON, nutrients.py) to databases
+        created before it. Idempotent, like the ``time`` column."""
+        for table in ("meal_entries", "saved_meals"):
+            columns = {
+                row["name"]
+                for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
+            }
+            if "nutrients" not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN nutrients TEXT")
 
     def _migrate_legacy_schema(self, conn: sqlite3.Connection) -> None:
         """Rebuild pre-auth tables in place, DISCARDING legacy data. Runs
@@ -751,7 +767,7 @@ class Database:
     def list_meals(self, user_id: int) -> list[MealEntry]:
         with self._tx() as conn:
             rows = conn.execute(
-                "SELECT id, date, time, calories, description, created_at"
+                "SELECT id, date, time, calories, description, nutrients, created_at"
                 " FROM meal_entries WHERE user_id = ? ORDER BY id DESC",
                 (user_id,),
             ).fetchall()
@@ -764,16 +780,17 @@ class Database:
         calories: float,
         time: Optional[str] = None,
         description: Optional[str] = None,
+        nutrients: Optional[Nutrients] = None,
     ) -> MealEntry:
         with self._tx() as conn:
             cursor = conn.execute(
                 "INSERT INTO meal_entries"
-                " (user_id, date, time, calories, description, created_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                (user_id, date, time, calories, description, _local_now()),
+                " (user_id, date, time, calories, description, nutrients, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (user_id, date, time, calories, description, to_text(nutrients), _local_now()),
             )
             row = conn.execute(
-                "SELECT id, date, time, calories, description, created_at"
+                "SELECT id, date, time, calories, description, nutrients, created_at"
                 " FROM meal_entries WHERE id = ?",
                 (cursor.lastrowid,),
             ).fetchone()
@@ -800,40 +817,54 @@ class Database:
         description: Optional[str] = None,
         keep_description: bool = True,
     ) -> Optional[MealEntry]:
-        # Ownership check inside the UPDATE: a cross-user id updates nothing.
+        """Change a meal. Its nutrients follow the new amount (nutrients.after_edit)."""
+        # Ownership check in both statements: a cross-user id finds nothing.
         with self._tx() as conn:
-            conn.execute(
-                "UPDATE meal_entries"
-                " SET date = ?, time = ?, calories = ?,"
-                " description = CASE WHEN ? THEN description ELSE ? END"
-                " WHERE id = ? AND user_id = ?",
-                (date, time, calories, keep_description, description, entry_id, user_id),
-            )
             row = conn.execute(
-                "SELECT id, date, time, calories, description, created_at"
+                "SELECT id, date, time, calories, description, nutrients, created_at"
                 " FROM meal_entries WHERE id = ? AND user_id = ?",
                 (entry_id, user_id),
             ).fetchone()
-        if row is None:
-            return None
-        return _meal_from_row(row)
+            if row is None:
+                return None
+            old = _meal_from_row(row)
+            new = replace(
+                old,
+                date=date,
+                time=time,
+                calories=calories,
+                description=old.description if keep_description else description,
+            )
+            new.nutrients = after_edit(old, calories, new.description)
+            conn.execute(
+                "UPDATE meal_entries"
+                " SET date = ?, time = ?, calories = ?, description = ?, nutrients = ?"
+                " WHERE id = ? AND user_id = ?",
+                (date, time, calories, new.description, to_text(new.nutrients), entry_id, user_id),
+            )
+        return new
 
     # ---- saved meals ----
 
     def list_saved_meals(self, user_id: int) -> list[SavedMeal]:
         with self._tx() as conn:
             rows = conn.execute(
-                "SELECT id, name, calories FROM saved_meals"
+                "SELECT id, name, calories, nutrients FROM saved_meals"
                 " WHERE user_id = ? ORDER BY name_key",
                 (user_id,),
             ).fetchall()
         return [_saved_meal_from_row(row) for row in rows]
 
     def save_meal(
-        self, user_id: int, name: str, name_key: str, calories: float
+        self,
+        user_id: int,
+        name: str,
+        name_key: str,
+        calories: float,
+        nutrients: Optional[Nutrients] = None,
     ) -> Optional[SavedMeal]:
-        """Add a saved meal, or give the one with this key the new name and
-        calories. None means that the user has no room for another one."""
+        """Add a saved meal, or give the one with this key the new name, calories
+        and nutrients. None means that the user has no room for another one."""
         with self._tx() as conn:
             others = conn.execute(
                 "SELECT COUNT(*) FROM saved_meals WHERE user_id = ? AND name_key != ?",
@@ -842,12 +873,13 @@ class Database:
             if others >= SAVED_MEALS_MAX:
                 return None
             row = conn.execute(
-                "INSERT INTO saved_meals (user_id, name, name_key, calories)"
-                " VALUES (?, ?, ?, ?)"
+                "INSERT INTO saved_meals (user_id, name, name_key, calories, nutrients)"
+                " VALUES (?, ?, ?, ?, ?)"
                 " ON CONFLICT (user_id, name_key)"
-                " DO UPDATE SET name = excluded.name, calories = excluded.calories"
-                " RETURNING id, name, calories",
-                (user_id, name, name_key, calories),
+                " DO UPDATE SET name = excluded.name, calories = excluded.calories,"
+                " nutrients = excluded.nutrients"
+                " RETURNING id, name, calories, nutrients",
+                (user_id, name, name_key, calories, to_text(nutrients)),
             ).fetchone()
         return _saved_meal_from_row(row)
 
@@ -2878,11 +2910,17 @@ def _meal_from_row(row: sqlite3.Row) -> MealEntry:
         calories=row["calories"],
         description=row["description"],
         created_at=row["created_at"],
+        nutrients=from_text(row["nutrients"]),
     )
 
 
 def _saved_meal_from_row(row: sqlite3.Row) -> SavedMeal:
-    return SavedMeal(id=row["id"], name=row["name"], calories=row["calories"])
+    return SavedMeal(
+        id=row["id"],
+        name=row["name"],
+        calories=row["calories"],
+        nutrients=from_text(row["nutrients"]),
+    )
 
 
 def _mood_from_row(row: sqlite3.Row) -> MoodEntry:

@@ -1705,6 +1705,23 @@ playwright-cli unroute "**/api/packet" >/dev/null 2>&1
 tell_eval "navigator.mediaDevices.getUserMedia = window.realMedia" >/dev/null
 [ "$PACKET" = "true|true|true|true|true" ] && step_ok "without a camera the user types the number, and an unknown packet says so" || step_fail "without a camera the user types the number, and an unknown packet says so (got '$PACKET')"
 
+# A saved packet keeps its nutrients, and a different amount in Journey changes them.
+playwright-cli route "**/api/packet" --body='{"food":{"name":"Smoke beans","brand":"","unit":"g","pack":400,"serving":200,"kcal":80,"protein":5,"carbs":null,"sugar":null,"fat":null,"saturates":null,"fibre":4,"salt":0.5,"doubtful":false}}' --content-type=application/json >/dev/null 2>&1
+open_log meal
+tell_eval "(async () => { document.querySelector('#packet').hidden = false; await findPacket('5000157024671'); document.querySelector('#meal-form').requestSubmit(); })()" >/dev/null
+sleep 2
+close_rewards
+playwright-cli unroute "**/api/packet" >/dev/null 2>&1
+MEAL_NUTRIENTS="(() => { const row = [...document.querySelectorAll('#meal-list li')].find((li) => li.textContent.includes('Smoke beans')); return [document.querySelector('#day-nutrients-title').textContent, document.querySelector('#day-nutrients').hidden, /^Protein\\d+ gfrom \\d+ of \\d+ meals?Fibre\\d+ g/.test(document.querySelector('#day-nutrients-list').textContent), row.querySelector('.entry-nutrients p').textContent].join('|'); })()"
+NUTRIENTS="$(tell_eval "$MEAL_NUTRIENTS")"
+tell_eval "(async () => { const meal = chartData.mealEntries.find((entry) => entry.description === 'Smoke beans'); await saveMeal(meal.id, { date: meal.date, time: null, calories: 80, description: 'Smoke beans' }); })()" >/dev/null
+sleep 1
+NUTRIENTS="$NUTRIENTS / $(tell_eval "$MEAL_NUTRIENTS" | sed 's/.*|//')"
+tell_eval "deleteMeal(chartData.mealEntries.find((entry) => entry.description === 'Smoke beans').id)" >/dev/null
+sleep 1
+close_rewards
+[ "$NUTRIENTS" = "Protein and fibre today|false|true|Protein 10.0 g, fibre 8.0 g, salt 1.0 g. / Protein 5.0 g, fibre 4.0 g, salt 0.5 g." ] && step_ok "a packet gives its nutrients to the meal and the day, and they follow the amount" || step_fail "a packet gives its nutrients to the meal and the day, and they follow the amount (got '$NUTRIENTS')"
+
 # A tone stands in for the microphone; the server answer is fixed.
 playwright-cli unroute "**/api/log/parse" >/dev/null 2>&1
 tell_route --body='{"enabled":true,"dictation":true,"entries":[]}'

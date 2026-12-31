@@ -29,6 +29,7 @@ def _proposal(meal: SavedMeal, day: Optional[str]) -> ProposedEntry:
     return ProposedEntry(
         "meal", day,
         calories=meal.calories, description=meal.name, saved_meal=meal.name,
+        nutrients=meal.nutrients,
     )
 
 

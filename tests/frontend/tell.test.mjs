@@ -10,7 +10,7 @@ test("each kind goes to its own endpoint with numbers, not strings", () => {
   assert.deepEqual(tellRequest("exercise", { date, exercise_type: "walk", duration_min: "20" }),
     { url: "/api/exercise", body: { date, exercise_type: "walk", duration_min: 20 } });
   assert.deepEqual(tellRequest("meal", { date, calories: "350", description: " cheese sandwich " }),
-    { url: "/api/meals", body: { date, calories: 350, description: "cheese sandwich" } });
+    { url: "/api/meals", body: { date, calories: 350, description: "cheese sandwich", nutrients: null } });
   assert.deepEqual(tellRequest("mood", { date, mood: "4" }), { url: "/api/mood", body: { date, mood: 4 } });
   assert.deepEqual(tellRequest("habit", { date, habit_type: "water" }),
     { url: "/api/habits", body: { date, habit_type: "water" } });

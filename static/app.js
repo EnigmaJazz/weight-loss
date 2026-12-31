@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -767,6 +767,7 @@ async function loadData() {
   recordsStorageKey = `records:${me.username}`;
   renderExerciseHistory(exercise.entries);
   renderMealHistory(meals.entries);
+  renderDayNutrients(meals.entries);
   renderSavedMeals(saved.meals);
   renderStreaks(streaks);
   // S4a payloads feed both Today (quests card + chip) and the Journey cards;
@@ -1161,8 +1162,28 @@ function renderMealHistory(entries) {
       description.textContent = e.description;
       li.append(description);
     }
+    if (e.nutrients) {
+      const more = document.createElement("details");
+      more.className = "entry-nutrients";
+      more.append(textEl("summary", "Nutrients"), textEl("p", nutrientsText(e.nutrients)));
+      li.append(more);
+    }
     list.append(li);
   }
+}
+
+/* Protein and fibre: no target, and the card stays away until a meal has them. */
+function renderDayNutrients(entries) {
+  const today = todayLocal();
+  const day = dayNutrients(entries, today);
+  $("day-nutrients").hidden = !day;
+  if (!day) return;
+  $("day-nutrients-title").textContent = day.date === today ? "Protein and fibre today" : `Protein and fibre, ${formatDate(day.date)}`;
+  $("day-nutrients-list").replaceChildren(...day.lines.map(({ word, grams, from }) => {
+    const li = document.createElement("li");
+    li.append(textEl("span", word), textEl("strong", grams), textEl("small", from));
+    return li;
+  }));
 }
 
 const mealLabel = (meal) => `${meal.name}, ${Math.round(meal.calories)} kcal`;
@@ -1202,6 +1223,7 @@ function renderSavedMeals(meals) {
       hidePacket();
       $("meal-calories").value = meal.calories;
       $("meal-name").value = meal.name;
+      mealSource = meal;
     });
     return btn;
   }));
@@ -1217,8 +1239,8 @@ async function deleteSavedMeal(id) {
   }
 }
 
-function postSavedMeal(name, calories) {
-  return postJson("/api/saved-meals", { name, calories });
+function postSavedMeal(name, calories, nutrients) {
+  return postJson("/api/saved-meals", { name, calories, nutrients });
 }
 
 function editMealRow(li, entry) {
@@ -1269,7 +1291,7 @@ function editMealRow(li, entry) {
       return;
     }
     try {
-      const meal = await postSavedMeal(description.value, Number(calories.value));
+      const meal = await postSavedMeal(description.value, Number(calories.value), keptNutrients({ ...entry, name: entry.description }, description.value, Number(calories.value)));
       toast(`Saved meal: ${mealLabel(meal)}`);
       renderSavedMeals((await fetchJson("/api/saved-meals")).meals);
     } catch (err) {
@@ -1357,6 +1379,7 @@ function addMeal(ev) {
   ev.preventDefault();
   const name = $("meal-name").value.trim();
   const calories = Number($("meal-calories").value);
+  const nutrients = keptNutrients(mealSource, name, calories);
   const from = openedRecipe;
   const shared = openedShare;
   const friend = $("meal-share").checked ? $("meal-share-with").value : null;
@@ -1366,7 +1389,8 @@ function addMeal(ev) {
     calories,
     time: $("meal-time").value || null,
     description: name || null,
-  }, "Meal saved", $("meal-keep").checked ? () => postSavedMeal(name, calories) : null, (entry) => {
+    nutrients,
+  }, "Meal saved", $("meal-keep").checked ? () => postSavedMeal(name, calories, nutrients) : null, (entry) => {
     if (from && from === recipeJob?.id) dropRecipeJob();
     if (shared) dropSharedMeal(shared.id);
     if (friend) void sendMeal(entry.id, friend, portions);
@@ -3394,6 +3418,8 @@ function buildTellCard(entry) {
   const card = document.createElement("li");
   card.className = "tell-card";
   card.dataset.kind = entry.kind;
+  // The card shows whole calories.
+  card.mealSource = { name: entry.description, calories: Math.round(entry.calories), nutrients: entry.nutrients };
   const head = document.createElement("div");
   head.className = "tell-head";
   const tileIcon = document.querySelector(`.add-tile[data-add="${entry.kind}"] .line-icon`).cloneNode(true);
@@ -3447,7 +3473,7 @@ async function saveTell(ev) {
     const error = card.querySelector(".error");
     error.hidden = true;
     const values = Object.fromEntries([...card.querySelectorAll("[data-field]")].map((field) => [field.dataset.field, field.value]));
-    const { url, body } = tellRequest(card.dataset.kind, values);
+    const { url, body } = tellRequest(card.dataset.kind, values, card.mealSource);
     try {
       await fetchJson(url, {
         method: "POST",
@@ -3482,6 +3508,7 @@ const SCAN_WAIT_MS = 150;
 const SCANNER_URL = "/static/vendor/barcode-detector-3.2.6/";
 let scan = null; // the camera that looks for a barcode: { stream }
 let packetFood = null; // the food on the screen
+let mealSource = null; // the packet or the saved meal that filled the meal step (see keptNutrients)
 let packetAsked = 0; // changes with each question, so that a late answer is not shown
 
 async function loadPackets() {
@@ -3533,6 +3560,7 @@ function closePacketScan() {
 function hidePacket() {
   closePacketScan();
   packetFood = null;
+  mealSource = null;
   $("packet-result").hidden = true;
   $("packet-eaten").value = ""; // a hidden field with a wrong value would stop the form
 }
@@ -3621,7 +3649,8 @@ function showPacket(food) {
   closePacketScan();
   packetFood = food;
   const title = packetTitle(food);
-  $("meal-name").value = title.length > $("meal-name").maxLength ? food.name : title;
+  food.filledName = title.length > $("meal-name").maxLength ? food.name : title;
+  $("meal-name").value = food.filledName;
   $("packet-name").textContent = title;
   $("packet-doubt").hidden = !food.doubtful;
   $("packet-unit").textContent = `You ate (${food.unit})`;
@@ -3650,7 +3679,9 @@ function fillPacketCalories() {
   const calories = packetCalories(packetFood, eaten);
   $("meal-calories").value = calories ?? "";
   $("packet-kcal").textContent = calories ? `${calories} kcal` : "Type the amount.";
-  $("packet-nutrients").textContent = packetNutrients(packetFood, eaten);
+  const nutrients = packetNutrients(packetFood, eaten);
+  $("packet-nutrients").textContent = nutrientsText(nutrients);
+  mealSource = { name: packetFood.filledName, calories, nutrients };
 }
 
 /* ---- calories from a photo of a recipe or a plate ------------------------ */

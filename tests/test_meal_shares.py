@@ -46,7 +46,7 @@ async def test_a_friend_gets_a_copy_of_one_portion_and_nothing_is_logged(app, pa
     await befriend(alice, bob)
     app.state.db.add_subscription(user_id(app, "bob"), "https://push.example.com/bob", "a", "b")
     await log_meal(alice, description="Private snack")
-    meal = await log_meal(alice)
+    meal = await log_meal(alice, nutrients={"protein": 30})  # a friend never sees these
     resp = await send(app, alice, meal, portions=1.5)
     assert (resp.status_code, resp.json()) == (201, {"ok": True})
     [share] = await waiting(bob)

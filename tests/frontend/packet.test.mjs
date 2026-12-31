@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients } = createRequire(import.meta.url)("../../static/format.js");
+const { barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText } = createRequire(import.meta.url)("../../static/format.js");
 
 const beans = { name: "Baked Beans", brand: "Heinz", unit: "g", pack: 415, serving: 207.5, kcal: 81, protein: 4.8, carbs: null, sugar: 4.3, fat: 0.4, saturates: 0.1, fibre: 3.9, salt: 0.6 };
 
@@ -32,7 +32,10 @@ test("the calories follow the amount", () => {
 });
 
 test("an unknown nutrient is left out", () => {
-  assert.equal(packetNutrients(beans, 200), "Protein 9.6 g, fibre 7.8 g, sugar 8.6 g, fat 0.8 g, saturated fat 0.2 g, salt 1.2 g.");
-  assert.equal(packetNutrients({ protein: null, carbs: null, sugar: null, fat: null, saturates: null, fibre: null, salt: null }, 100), "");
-  assert.equal(packetNutrients(beans, 0), "");
+  assert.equal(nutrientsText(packetNutrients(beans, 200)), "Protein 9.6 g, fibre 7.8 g, sugar 8.6 g, fat 0.8 g, saturated fat 0.2 g, salt 1.2 g.");
+  assert.equal(packetNutrients(beans, 200).carbs, null);
+  const none = { protein: null, carbs: null, sugar: null, fat: null, saturates: null, fibre: null, salt: null };
+  assert.equal(packetNutrients(none, 100), null);
+  assert.equal(packetNutrients(beans, 0), null);
+  assert.equal(nutrientsText(null), "");
 });

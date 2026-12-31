@@ -57,6 +57,19 @@ class ExerciseEntry:
 
 
 @dataclass
+class Nutrients:
+    """The nutrients in a whole meal, in grams. None means not known."""
+
+    protein: Optional[float] = None
+    carbs: Optional[float] = None
+    sugar: Optional[float] = None
+    fat: Optional[float] = None
+    saturates: Optional[float] = None
+    fibre: Optional[float] = None
+    salt: Optional[float] = None
+
+
+@dataclass
 class MealEntry:
     """One logged meal row; multiple rows per user per date are allowed."""
 
@@ -66,6 +79,7 @@ class MealEntry:
     created_at: str
     time: Optional[str] = None
     description: Optional[str] = None
+    nutrients: Optional[Nutrients] = None
 
 
 @dataclass
@@ -75,6 +89,7 @@ class SavedMeal:
     id: int
     name: str
     calories: float
+    nutrients: Optional[Nutrients] = None
 
 
 @dataclass
@@ -784,6 +799,7 @@ class ProposedEntry:
     weight_kg: Optional[float] = None
     mood: Optional[int] = None
     habit_type: Optional[str] = None
+    nutrients: Optional[Nutrients] = None  # only from a saved meal
 
 
 # ---- friends (R10) ----
