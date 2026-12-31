@@ -852,7 +852,7 @@ async def test_everything_in_the_shop_has_a_drawing(client):
     css = (await client.get("/static/style.css")).text
     clothes = sorted(item.key for item in shop.ITEMS if item.slot != shop.VALLEY_SLOT)
     things = sorted(item.key for item in shop.ITEMS if item.slot == shop.VALLEY_SLOT)
-    assert sorted(re.findall(r'<g class="wear-([^"]+)"', html)) == clothes
+    assert sorted(set(re.findall(r'<g class="wear-([^"]+)"', html))) == clothes  # the cape has two parts
     assert sorted(re.findall(r"\.wear-(\w+) \{ display: var\(--wear-\1, none\); \}", css)) == clothes
     assert sorted(re.findall(r'<symbol id="thing-([^"]+)"', html)) == things
     assert sorted(re.findall(r'class="valley-thing" data-thing="([^"]+)"', html)) == things

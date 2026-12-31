@@ -416,21 +416,25 @@ class ValleyPlace:
 
 @dataclass(frozen=True)
 class ValleyAnimal:
-    """One animal that can visit the valley, and the place that it visits."""
+    """One animal that can visit the valley, and the place that it visits. It
+    comes only when its batch is released (constants.CONTENT_BATCH)."""
 
     key: str
     name: str
     place: str
+    batch: int = 1
 
 
 @dataclass(frozen=True)
 class ShopItem:
-    """One thing in the shop. ``slot`` is where the fox wears it, or "valley"."""
+    """One thing in the shop. ``slot`` is where the fox wears it, or "valley". It
+    is for sale only when its batch is released (constants.CONTENT_BATCH)."""
 
     key: str
     name: str
     slot: str
     price: int
+    batch: int = 1
 
 
 @dataclass(frozen=True)

@@ -49,6 +49,18 @@ All ten cost 240 acorns. At three quests a day that is about eleven weeks, and a
 - D5 Friends do not see the fox's clothes for now. Recommended: yes, and ask again after a month of use.
 - D6 When to build. The owner decided on 2026-12-31: build all slices now, and open the shop later. The shop is closed until `WEIGHT_LOSS_SHOP=1` is in `.env` and the service starts again. Acorns count from the first quest, so nobody loses any by the wait.
 
+## Later batches
+
+Built on 2026-12-31 at the owner's request, to release later. Each animal and each thing has a batch number. The app shows batch 1 only, until `WEIGHT_LOSS_CONTENT_BATCH` in `.env` is `2` or `3` and the service starts again. The shop also needs `WEIGHT_LOSS_SHOP=1`; the animals do not.
+
+| Batch | Things for the fox | Things for the valley | Animals | Cost |
+|---|---|---|---|---|
+| 2 | bandana 10, party hat 10, sunglasses 20, wellies 20 | campfire 30, picnic 30, windmill 60 | deer, butterfly, badger, otter, crab | 180 |
+| 3 | beret 20, flower crown 30, headphones 30, cape 40 | beehive 30, snowman 30, rainbow 60 | sheep, snail, bat, swan, octopus | 240 |
+
+- Each batch has one animal for each of the five places. New animals come before those already in the album.
+- Do not lower the number after a release: things that a user bought and animals that a user saw would go out of sight until it goes up again. Nothing is deleted.
+
 ## Not in this plan
 
 The role-play idea, a zoom into parts of the island, sounds, and themed challenges.
