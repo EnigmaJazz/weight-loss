@@ -608,6 +608,13 @@
                   <ellipse class="island-fox-shade" cx="24.52" cy="78.08" rx="5.72" ry="2.82"/>
                   <ellipse class="island-fox-shade" cx="39.48" cy="78.08" rx="5.72" ry="2.82"/>
                   <use href="#island-fox-symbol" width="64" height="64"/>
+                  <!-- What the fox wears, from the shop (R7, shop.py). app.js sets one property for each thing in use. -->
+                  <g class="wear-scarf"><path class="shop-red-shade" d="M36 58 47 56 50 70 40 72Z"/><path class="shop-red" d="M15.5 51Q32 63 48.5 51L49.5 57Q32 70 14.5 57Z"/><path class="shop-stripe" d="M22 55.5l-1 6M32 58v7M42 55.5l1 6M40.5 67.5l8.6-1.8"/></g>
+                  <g class="wear-bowtie"><path class="shop-blue" d="M32 58.5 20.5 52.5V65ZM32 58.5 43.5 52.5V65Z"/><circle class="shop-blue-shade" cx="32" cy="58.5" r="3.2"/></g>
+                  <g class="wear-flower"><g class="shop-purple"><circle cx="46" cy="13.4" r="3.8"/><circle cx="50.6" cy="16.8" r="3.8"/><circle cx="48.8" cy="22" r="3.8"/><circle cx="43.2" cy="22" r="3.8"/><circle cx="41.4" cy="16.8" r="3.8"/></g><circle class="shop-gold" cx="46" cy="18.2" r="3.2"/></g>
+                  <g class="wear-sunhat"><ellipse class="shop-tan-shade" cx="32" cy="20.6" rx="23" ry="5"/><ellipse class="shop-tan" cx="32" cy="19.4" rx="23" ry="4.8"/><path class="shop-tan" d="M19.5 19Q19 4 32 4t12.5 15Q32 23 19.5 19Z"/><path class="shop-red" d="M19.6 14.4Q32 18 44.4 14.4L44.5 19Q32 23 19.5 19Z"/></g>
+                  <g class="wear-woollyhat"><path class="shop-blue" d="M15 21Q14 5 32 5t17 16Z"/><path class="shop-knit" d="M23 8q-3 5-3 11M32 6v13M41 8q3 5 3 11"/><rect class="shop-cream" x="12.5" y="17" width="39" height="7" rx="3.5"/><circle class="shop-cream" cx="32" cy="4.6" r="4.4"/></g>
+                  <g class="wear-glasses"><circle class="shop-lens" cx="23.4" cy="33" r="8.2"/><circle class="shop-lens" cx="40.6" cy="33" r="8.2"/><path class="shop-frame" d="M31 31.6q1-1.2 2 0M15.4 31.6l-3.8-1.8M48.6 31.6l3.8-1.8"/></g>
                   <!-- One arm set per pose, every arm 21 units long; style.css shows the set that data-pose names. -->
                   <g class="fox-arms fox-arms-rest"><g><path class="fox-arm-edge" d="M19.5 57.5C13 58.8 8.8 69 12.5 74.5"/><path class="fox-arm" d="M19.5 57.5C13 58.8 8.8 69 12.5 74.5"/><circle class="island-fox-fur" cx="21.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="12.5" cy="74.5" r="3.8"/></g><g><path class="fox-arm-edge" d="M44.5 57.5C51 58.8 55.2 69 51.5 74.5"/><path class="fox-arm" d="M44.5 57.5C51 58.8 55.2 69 51.5 74.5"/><circle class="island-fox-fur" cx="42.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="51.5" cy="74.5" r="3.8"/></g></g>
                   <g class="fox-arms fox-arms-wave"><g class="fox-arm-wave"><path class="fox-arm-edge" d="M19.5 57.5C15.1 56.2 6 47.8 4.2 43.6"/><path class="fox-arm" d="M19.5 57.5C15.1 56.2 6 47.8 4.2 43.6"/><circle class="island-fox-fur" cx="21.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="4.2" cy="43.6" r="3.8"/></g><g><path class="fox-arm-edge" d="M44.5 57.5C51 58.8 55.2 69 51.5 74.5"/><path class="fox-arm" d="M44.5 57.5C51 58.8 55.2 69 51.5 74.5"/><circle class="island-fox-fur" cx="42.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="51.5" cy="74.5" r="3.8"/></g></g>
@@ -945,6 +952,10 @@
                 <symbol id="valley-sign" viewBox="0 0 26 28"><path class="island-trunk-shade" d="M11 12h4v16h-4Z"/><rect class="island-trunk" x="1" y="2" width="24" height="13" rx="3"/><path class="valley-leaf" d="M13 13V8M13 9q-5 0-5-4 5 0 5 4ZM13 9q5 0 5-4-5 0-5 4Z"/></symbol>
                 <symbol id="valley-lettuce" viewBox="0 0 14 10"><circle class="island-foliage-shade" cx="4" cy="6" r="4"/><circle class="island-foliage-shade" cx="10" cy="6" r="4"/><circle class="island-foliage-light" cx="7" cy="5" r="4"/></symbol>
                 <symbol id="valley-carrot" viewBox="0 0 14 12"><path class="island-foliage-deep" d="M7 9Q1 6 3 0 7 3 7 9ZM7 9Q13 6 11 0 7 3 7 9Z"/><path class="valley-roof" d="M4 8h6l-3 4Z"/></symbol>
+                <symbol id="thing-lantern" viewBox="0 0 32 32"><path class="island-trunk-shade" d="M14.6 12h2.8v19h-2.8Z"/><circle class="valley-glow" cx="16" cy="9" r="9"/><path class="island-trunk-shade" d="M10.5 5.4 16 1l5.5 4.4ZM11 13h10v2H11Z"/><rect class="valley-lit" x="12" y="5.4" width="8" height="7.6" rx="1"/></symbol>
+                <symbol id="thing-bench" viewBox="0 0 32 32"><path class="island-trunk-shade" d="M4 14h3v17H4ZM25 14h3v17h-3Z"/><path class="island-trunk" d="M2 12h28v4H2ZM2 17.4h28v4H2ZM1 23h30v3.6H1Z"/></symbol>
+                <symbol id="thing-kite" viewBox="0 0 32 32"><path class="valley-rope" d="M16 20Q12 26 17 32"/><path class="shop-red" d="M16 0 26 9 16 21Z"/><path class="shop-gold" d="M16 0 6 9l10 12Z"/><path class="shop-blue" d="m14.6 26-4-2v4ZM14.6 26l4-2v4Z"/></symbol>
+                <symbol id="thing-balloon" viewBox="0 0 32 32"><path class="valley-rope" d="M10 21 13 26M22 21 19 26"/><path class="shop-red" d="M16 0Q28 0 28 11 28 18 20 23H12Q4 18 4 11 4 0 16 0Z"/><path class="shop-cream" d="M16 0Q23 3 23 11 23 18 18.6 23H13.4Q9 18 9 11 9 3 16 0Z"/><path class="shop-red" d="M16 0Q19 4 19 11 19 18 17 23H15Q13 18 13 11 13 4 16 0Z"/><path class="island-trunk" d="M12 26h8l-1 6h-6Z"/></symbol>
                 <symbol id="animal-hare" viewBox="0 0 32 32"><path class="animal-brown" d="M12 13 9 1q5 1 6 11ZM16 12 17 0q5 4 2 12Z"/><ellipse class="animal-brown" cx="19" cy="23" rx="9" ry="7"/><circle class="animal-white" cx="28" cy="21" r="2.6"/><circle class="animal-tan" cx="13" cy="15" r="6"/><ellipse class="animal-tan" cx="12" cy="28" rx="6" ry="2.4"/><ellipse class="animal-tan" cx="23" cy="28.4" rx="5" ry="2.2"/><circle class="animal-dark" cx="11" cy="14" r="1.2"/><circle class="animal-pink" cx="7.4" cy="16" r="1.1"/></symbol>
                 <symbol id="animal-kestrel" viewBox="0 0 32 32"><path class="animal-brown" d="M20 16 27 31 21 30 16 22Z"/><path class="animal-tan" d="M9 13Q9 4 16 4t7 9q1 9-6 14-7-3-8-14Z"/><path class="animal-brown" d="M17 11q8 2 6 14-7-3-6-14Z"/><path class="animal-cream" d="M10 14q4 2 6 0 0 8-1 11-4-4-5-11Z"/><circle class="animal-grey" cx="15" cy="8" r="6"/><path class="animal-gold" d="M9.4 8 6 10.4l4 .8Z"/><circle class="animal-dark" cx="12.6" cy="7.4" r="1.3"/><path class="animal-line" d="M14 26v4M18 26v4M11.5 30h9"/></symbol>
                 <symbol id="animal-robin" viewBox="0 0 32 32"><path class="animal-brown" d="M22 17 31 14 24 23Z"/><circle class="animal-brown" cx="16" cy="17" r="10"/><path class="animal-red" d="M6.4 14Q9 8 14 11q5 6 0 14-8-2-7.6-11Z"/><ellipse class="animal-cream" cx="15" cy="24.4" rx="5" ry="2.6"/><path class="animal-gold" d="M7.4 11.4 3 13.4l4 1.4Z"/><circle class="animal-dark" cx="11.4" cy="11.4" r="1.4"/><path class="animal-line" d="M14 27v3.4M18 27v3.4"/></symbol>
@@ -1016,6 +1027,11 @@
                 <g data-at="3 4"><path class="valley-beam" d="M224 304V262"/><path class="valley-sail" d="M227 264Q250 280 250 298H227Z"/><path class="valley-cloth" d="M221 270 208 298H221Z"/><path class="valley-roof" d="M200 302H254Q250 320 238 320H214Q204 320 200 302Z"/><path class="island-wave" d="M194 321q5-4 10 0t10 0 10 0 10 0 10 0 10 0"/></g>
                 <g data-at="4"><path class="valley-glow" d="M327 236 288 222V250ZM327 236 360 224V248Z"/><path class="island-rock" d="M298 302q4-18 18-16 8-8 20-2 14 0 16 18Z"/><path class="valley-sail" d="M318 288 321 244H333L336 288Z"/><path class="valley-roof" d="M320.3 254h13.4l.7 10h-14.8ZM319 273h16l.8 10h-17.6ZM318 231 327 222 336 231Z"/><rect class="valley-lit" x="321" y="231" width="12" height="11"/><rect class="island-trunk-shade" x="317" y="241" width="20" height="4" rx="1.5"/></g>
               </g>
+              <!-- Things from the shop (shop.py); app.js shows the ones in use. -->
+              <g class="valley-thing" data-thing="balloon" aria-hidden="true" hidden><use href="#thing-balloon" x="126" y="14" width="50" height="50"/></g>
+              <g class="valley-thing" data-thing="kite" aria-hidden="true" hidden><path class="valley-rope" d="M238 94Q214 120 218 158"/><use href="#thing-kite" x="222" y="64" width="30" height="30"/></g>
+              <g class="valley-thing" data-thing="lantern" aria-hidden="true" hidden><use href="#thing-lantern" x="192" y="146" width="36" height="36"/></g>
+              <g class="valley-thing" data-thing="bench" aria-hidden="true" hidden><use href="#thing-bench" x="312" y="188" width="38" height="38"/></g>
               <g id="valley-visitor" aria-hidden="true" hidden><use class="valley-visitor-art" width="28" height="28"/></g>
               <g id="valley-fox" class="fox-walker" aria-hidden="true" transform="translate(164 186) scale(0.5)"><g class="fox-walker-body"><use class="island-fox" href="#island-fox-full-symbol" width="64" height="82"/></g><g class="fox-tool"></g></g>
             </svg>
@@ -1025,6 +1041,14 @@
               <p class="hint">Now and then an animal comes on a day when you finish a quest. It visits a place at level 2 or more.</p>
               <ul id="album-list" aria-labelledby="album-heading"></ul>
             </div>
+          </section>
+
+          <section class="card" id="shop-card" aria-labelledby="shop-heading" hidden>
+            <h2 id="shop-heading">The fox's shop</h2>
+            <p id="shop-acorns"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="shop-tan" d="M5 10h14q0 8-7 12-7-4-7-12Z"/><path class="island-trunk-shade" d="M3 10q0-6 8-6V1h2v3q8 0 8 6 0 1-1 1H4q-1 0-1-1Z"/></svg><span></span></p>
+            <p class="hint">Each quest you finish gives one acorn, but not the weigh-in. Acorns stay until you use them.</p>
+            <ul id="shop-list"></ul>
+            <p class="hint error" id="shop-error" role="alert" hidden></p>
           </section>
 
           <section class="card" id="friends-card" aria-labelledby="friends-heading" hidden>

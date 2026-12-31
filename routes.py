@@ -109,6 +109,7 @@ from models import (
     Quest,
     QuestPlan,
     RecipeJob,
+    ShopItem,
     User,
     WeightEntry,
     XpState,
@@ -133,6 +134,7 @@ import recommend
 import records
 import rest
 import saved_meals
+import shop
 import valley
 import weekly_summary
 import xp
@@ -2509,6 +2511,68 @@ async def get_valley(
         "visitor": visitor.key if visitor else None,
         "album": [{**asdict(animal), "seen_on": seen.get(animal.key)} for animal in valley.ANIMALS],
     }
+
+
+# ---- the shop ------------------------------------------------------------
+
+
+class ShopUseIn(BaseModel):
+    in_use: bool
+
+
+async def _shop_view(db: Database, user: User) -> dict[str, Any]:
+    done = await run_db(db.done_quests_by_domain, user.id)
+    purchases = await run_db(db.shop_purchases, user.id)
+    return {
+        "open": True,
+        "acorns": shop.balance({domain: area.count for domain, area in done.items()}, purchases),
+        "items": [asdict(row) for row in shop.rows(purchases)],
+    }
+
+
+def _open_shop_item(item: str, request: Request) -> ShopItem:
+    """The thing with this key, or 404 if it is not in the shop or the shop is
+    not open yet."""
+    found = shop.find(item) if request.app.state.shop_open else None
+    if found is None:
+        raise HTTPException(status_code=404, detail="this is not in the shop")
+    return found
+
+
+@router.get("/api/shop")
+async def get_shop(
+    request: Request, user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """The acorns of this user and everything in the shop."""
+    if not request.app.state.shop_open:
+        return {"open": False, "acorns": 0, "items": []}
+    return await _shop_view(db, user)
+
+
+@router.post("/api/shop/{item}")
+async def buy_shop_item(
+    user: User = Depends(require_user),
+    found: ShopItem = Depends(_open_shop_item),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Buy a thing and put it in use."""
+    if not await run_db(db.buy_item, user.id, found):
+        raise HTTPException(status_code=409, detail="you do not have enough acorns yet")
+    logger.info("user %s bought %s", user.username, found.key)
+    return await _shop_view(db, user)
+
+
+@router.put("/api/shop/{item}")
+async def use_shop_item(
+    payload: ShopUseIn,
+    user: User = Depends(require_user),
+    found: ShopItem = Depends(_open_shop_item),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    """Put a thing on, or take it off."""
+    if not await run_db(db.use_item, user.id, found, payload.in_use):
+        raise HTTPException(status_code=404, detail="you do not have this yet")
+    return await _shop_view(db, user)
 
 
 # ---- streaks -------------------------------------------------------------

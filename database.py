@@ -53,6 +53,8 @@ from models import (
     SavedMeal,
     Session,
     SharedMeal,
+    ShopItem,
+    ShopPurchase,
     SummaryFacts,
     User,
     WeeklySnapshot,
@@ -63,6 +65,7 @@ from nutrients import after_edit, from_text, to_text
 from rewards import reward_state
 import records
 import rest
+import shop
 import weekly
 
 logger = get_logger("database")
@@ -378,6 +381,17 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         seen_on TEXT NOT NULL,
         PRIMARY KEY (user_id, animal),
         UNIQUE (user_id, seen_on)
+    );
+    """,
+    # What a user bought with acorns (R7), and the price of that day.
+    """
+    CREATE TABLE IF NOT EXISTS shop_purchases (
+        user_id INTEGER NOT NULL,
+        item TEXT NOT NULL,
+        price INTEGER NOT NULL,
+        in_use INTEGER NOT NULL DEFAULT 1,
+        bought_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, item)
     );
     """,
     # ---- email password reset (password-reset) ----
@@ -2228,6 +2242,39 @@ class Database:
                 (user_id, animal, day.isoformat()),
             )
 
+    def shop_purchases(self, user_id: int) -> list[ShopPurchase]:
+        with self._tx() as conn:
+            return _shop_purchases(conn, user_id)
+
+    def buy_item(self, user_id: int, item: ShopItem) -> bool:
+        """Pay for a thing and put it in use. The balance check and the purchase
+        are one transaction, so two requests cannot pay with the same acorns.
+        A thing that the user has already costs nothing more. False if there are
+        not enough acorns."""
+        with self._tx() as conn:
+            purchases = _shop_purchases(conn, user_id)
+            if any(bought.item == item.key for bought in purchases):
+                return True
+            done = conn.execute(
+                "SELECT domain, COUNT(*) AS n FROM quests"
+                " WHERE user_id = ? AND status = 'done' GROUP BY domain",
+                (user_id,),
+            ).fetchall()
+            if shop.balance({row["domain"]: row["n"] for row in done}, purchases) < item.price:
+                return False
+            conn.execute(
+                "INSERT INTO shop_purchases (user_id, item, price, in_use, bought_at)"
+                " VALUES (?, ?, ?, 0, ?)",
+                (user_id, item.key, item.price, _local_now()),
+            )
+            _use_item(conn, user_id, item, True)
+        return True
+
+    def use_item(self, user_id: int, item: ShopItem, in_use: bool) -> bool:
+        """Put a thing on, or take it off. False if the user does not have it."""
+        with self._tx() as conn:
+            return _use_item(conn, user_id, item, in_use)
+
     def momentum_facts(
         self, user_id: int, start: str, end: str
     ) -> list[MomentumDayFacts]:
@@ -3045,6 +3092,26 @@ def _optional_bool(value: Optional[str]) -> bool:
     if value is None or value == "":
         return False
     return value.strip().lower() == "true"
+
+
+def _shop_purchases(conn: sqlite3.Connection, user_id: int) -> list[ShopPurchase]:
+    rows = conn.execute(
+        "SELECT item, price, in_use FROM shop_purchases WHERE user_id = ?", (user_id,)
+    ).fetchall()
+    return [ShopPurchase(row["item"], row["price"], bool(row["in_use"])) for row in rows]
+
+
+def _use_item(conn: sqlite3.Connection, user_id: int, item: ShopItem, in_use: bool) -> bool:
+    cursor = conn.execute(
+        "UPDATE shop_purchases SET in_use = ? WHERE user_id = ? AND item = ?",
+        (int(in_use), user_id, item.key),
+    )
+    if in_use and cursor.rowcount:
+        conn.executemany(
+            "UPDATE shop_purchases SET in_use = 0 WHERE user_id = ? AND item = ?",
+            [(user_id, other) for other in shop.rivals(item)],
+        )
+    return cursor.rowcount > 0
 
 
 def _local_now() -> str:

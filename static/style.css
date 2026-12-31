@@ -902,6 +902,35 @@ main {
 .animal-green { fill: var(--animal-shape, var(--island-plant-green)); }
 .animal-green-shade { fill: var(--animal-shape, var(--island-plant-green-deep-shade)); }
 .animal-line { fill: none; stroke: var(--animal-shape, var(--island-fox-eye)); stroke-width: 1.2; stroke-linecap: round; }
+/* The shop (R7). The fox wears a thing when its --wear property is "inline". */
+.valley-thing { pointer-events: none; }
+.valley-thing[hidden] { display: none; }
+.wear-scarf { display: var(--wear-scarf, none); }
+.wear-bowtie { display: var(--wear-bowtie, none); }
+.wear-flower { display: var(--wear-flower, none); }
+.wear-sunhat { display: var(--wear-sunhat, none); }
+.wear-woollyhat { display: var(--wear-woollyhat, none); }
+.wear-glasses { display: var(--wear-glasses, none); }
+.shop-red { fill: var(--island-plant-red); }
+.shop-red-shade { fill: var(--island-plant-red-shade); }
+.shop-blue { fill: var(--island-plant-blue); }
+.shop-blue-shade { fill: var(--island-plant-blue-shade); }
+.shop-purple { fill: var(--island-plant-purple); }
+.shop-gold { fill: var(--island-plant-gold); }
+.shop-cream { fill: var(--island-plant-cream); }
+.shop-tan { fill: var(--island-plant-tan); }
+.shop-tan-shade { fill: var(--island-plant-tan-shade); }
+.shop-stripe, .shop-knit, .shop-frame, .shop-lens { fill: none; stroke-linecap: round; }
+.shop-stripe { stroke: var(--island-plant-cream); stroke-width: 2; }
+.shop-knit { stroke: var(--island-plant-blue-shade); stroke-width: 1.6; }
+.shop-frame, .shop-lens { stroke: var(--island-fox-eye); stroke-width: 2; }
+#shop-acorns { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 1.2rem; font-weight: 700; }
+#shop-acorns svg { width: 1.75rem; height: 1.75rem; }
+#shop-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 24px 12px; margin: 16px 0 0; padding: 0; list-style: none; text-align: center; }
+#shop-list li { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#shop-list svg { width: 5.5rem; height: 6.5rem; }
+#shop-list button { width: 100%; min-height: 44px; margin-top: auto; }
+#shop-list small { color: var(--muted); }
 #album { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 #album h3 { margin: 0; }
 #album-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 16px 8px; max-width: 30rem; margin: 12px auto 0; padding: 0; list-style: none; }

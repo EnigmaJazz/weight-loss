@@ -354,6 +354,11 @@ SUMMARY_MAX_TOKENS = 200
 SUMMARY_TIMEOUT_S = 60.0  # nobody waits for it; a recipe photo can hold the model
 SUMMARY_ATTEMPTS = 2
 
+# ---- the shop (shop.py) ----
+
+# The owner opens the shop with WEIGHT_LOSS_SHOP=1. Until then nobody sees it.
+SHOP_OPEN = os.environ.get("WEIGHT_LOSS_SHOP", "").strip() == "1"
+
 # ---- dictation (dictation.py) ----
 
 # The path of the voxtype program, for example /usr/bin/voxtype. It turns speech

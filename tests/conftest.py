@@ -17,6 +17,7 @@ os.environ["WEIGHT_LOSS_INVITE_CODE"] = INVITE_CODE
 os.environ["WEIGHT_LOSS_AI_URL"] = ""
 os.environ["WEIGHT_LOSS_DICTATION_PROGRAM"] = ""
 os.environ["WEIGHT_LOSS_RECIPE_OCR_PYTHON"] = ""
+os.environ["WEIGHT_LOSS_SHOP"] = ""
 
 from datetime import date, timedelta
 

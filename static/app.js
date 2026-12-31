@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, valleyText, newValleyLevels, newVisitors, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -245,6 +245,7 @@ function forgetProgress() {
   freshBuds.clear();
   gardenDay = null;
   valleyPlace = prevValley = valleyLast = valleyVisitor = prevAlbum = null;
+  renderShop({ open: false, acorns: 0, items: [] });
   $("delete-form").reset();
   $("friend-form").reset();
   showFriendCode("");
@@ -2004,7 +2005,7 @@ async function loadQuestsAndXp() {
  * (spec 'Journey Data Loading'). Weekly joins the same allSettled batch so it
  * refreshes after every relevant UI reload (r2-completion S3). */
 async function loadJourneyCards(questsPayload, xpPayload) {
-  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes, gardenRes, summaryRes, valleyRes] = await Promise.allSettled([
+  const [momRes, achRes, weeklyRes, collRes, moodRes, habitRes, recordsRes, gardenRes, summaryRes, valleyRes, shopRes] = await Promise.allSettled([
     fetchJson("/api/momentum"),
     fetchJson("/api/achievements"),
     fetchJson("/api/weekly"),
@@ -2015,6 +2016,7 @@ async function loadJourneyCards(questsPayload, xpPayload) {
     fetchJson("/api/garden"),
     fetchJson("/api/weekly-summary"),
     fetchJson("/api/valley"),
+    fetchJson("/api/shop"),
   ]);
   renderWeekSummary(summaryRes.value?.summary);
   renderJourneyXp(xpPayload);
@@ -2036,6 +2038,7 @@ async function loadJourneyCards(questsPayload, xpPayload) {
   renderRecords(recordsRes);
   renderGarden(gardenRes);
   renderValley(valleyRes);
+  if (shopRes.status === "fulfilled") renderShop(shopRes.value); // after an error, the fox keeps its clothes
   journeyData = {
     xp: xpPayload,
     records: recordsRes.value,
@@ -4733,6 +4736,76 @@ function onValleyTap(el) {
   showValleyPlace(el.dataset.place === valleyPlace ? null : el.dataset.place);
   if (valleyPlace) $("valley-note").scrollIntoView({ block: "nearest" }); // a short screen ends above the text
 }
+
+/* ---- the shop (R7) ------------------------------------------------------ */
+
+let shopData = { open: false, acorns: 0, items: [] };
+let shopAsked = null; // the key of the thing whose price the user tapped one time
+
+/* Dress every fox below `el`: styles cannot select into a <use>, but properties inherit into it. */
+function dressFox(el, items, wears) {
+  for (const item of items) if (item.slot !== "valley") el.style.setProperty(`--wear-${item.key}`, wears(item) ? "inline" : "none");
+}
+
+function renderShop(data) {
+  dressFox(document.documentElement, shopData.items, () => false); // things of the last account
+  shopData = data;
+  dressFox(document.documentElement, data.items, ({ in_use }) => in_use);
+  for (const el of document.querySelectorAll(".valley-thing")) {
+    el.toggleAttribute("hidden", !data.items.some(({ key, in_use }) => in_use && key === el.dataset.thing));
+  }
+  $("shop-card").hidden = !data.open;
+  $("shop-acorns").lastElementChild.textContent = `${data.acorns} ${data.acorns === 1 ? "acorn" : "acorns"}`;
+  const focused = $("shop-list").contains(document.activeElement) ? document.activeElement.dataset.item : null;
+  $("shop-list").replaceChildren(...data.items.map(shopRow));
+  if (focused) $("shop-list").querySelector(`[data-item="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+function shopRow(item) {
+  const row = document.createElement("li");
+  const art = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const inValley = item.slot === "valley";
+  art.setAttribute("viewBox", inValley ? "0 0 32 32" : "0 0 64 82");
+  art.setAttribute("aria-hidden", "true");
+  art.innerHTML = `<use href="#${inValley ? `thing-${item.key}` : "island-fox-full-symbol"}"/>`;
+  dressFox(art, shopData.items, ({ key }) => key === item.key);
+  const name = textEl("b", item.name);
+  name.id = `shop-${item.key}`;
+  const btn = textEl("button", shopAction(item, shopData.acorns, shopAsked === item.key), item.owned ? "secondary" : "");
+  btn.type = "button";
+  btn.id = `shop-${item.key}-button`;
+  btn.dataset.item = item.key;
+  btn.disabled = !item.owned && shopData.acorns < item.price;
+  btn.setAttribute("aria-labelledby", `${name.id} ${btn.id}`);
+  row.append(art, name, btn);
+  return row;
+}
+
+/* The first tap on a price asks, and the second one buys: a purchase is for ever. */
+async function onShopTap(btn) {
+  const item = shopData.items.find(({ key }) => key === btn?.dataset.item);
+  if (!item) return;
+  if (!item.owned && shopAsked !== item.key) {
+    shopAsked = item.key;
+    renderShop(shopData);
+    return;
+  }
+  shopAsked = null;
+  $("shop-error").hidden = true;
+  btn.disabled = true;
+  try {
+    renderShop(await fetchJson(`/api/shop/${item.key}`, item.owned
+      ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ in_use: !item.in_use }) }
+      : { method: "POST" }));
+    if (!item.owned) toast(`${item.name}: it is yours`);
+  } catch (err) {
+    renderShop(shopData);
+    $("shop-error").textContent = plainError(err);
+    $("shop-error").hidden = false;
+  }
+}
+
+$("shop-list").addEventListener("click", (event) => onShopTap(event.target.closest("button")));
 
 /* ---- friends (R10) ------------------------------------------------------ */
 

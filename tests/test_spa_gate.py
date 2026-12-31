@@ -27,6 +27,7 @@ from constants import (
     REST_DAYS_PER_SPAN,
     REST_SPAN_DAYS,
 )
+import shop
 import valley
 from quest_catalogue import CATALOGUE, MANDATORY_QUEST_KEYS
 
@@ -842,6 +843,19 @@ async def test_the_valley_draws_every_place_at_every_level(client):
         assert len(set(shown)) == len(shown) and all(shown)
     drawn = re.findall(r'<symbol id="animal-([^"]+)"', scene)
     assert sorted(drawn) == sorted(animal.key for animal in valley.ANIMALS)
+
+
+@pytest.mark.asyncio
+async def test_everything_in_the_shop_has_a_drawing(client):
+    """R7: the fox can wear each thing, and the valley shows the others."""
+    html = (await client.get("/")).text
+    css = (await client.get("/static/style.css")).text
+    clothes = sorted(item.key for item in shop.ITEMS if item.slot != shop.VALLEY_SLOT)
+    things = sorted(item.key for item in shop.ITEMS if item.slot == shop.VALLEY_SLOT)
+    assert sorted(re.findall(r'<g class="wear-([^"]+)"', html)) == clothes
+    assert sorted(re.findall(r"\.wear-(\w+) \{ display: var\(--wear-\1, none\); \}", css)) == clothes
+    assert sorted(re.findall(r'<symbol id="thing-([^"]+)"', html)) == things
+    assert sorted(re.findall(r'class="valley-thing" data-thing="([^"]+)"', html)) == things
 
 
 @pytest.mark.asyncio

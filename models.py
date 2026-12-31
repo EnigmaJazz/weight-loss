@@ -423,6 +423,37 @@ class ValleyAnimal:
     place: str
 
 
+@dataclass(frozen=True)
+class ShopItem:
+    """One thing in the shop. ``slot`` is where the fox wears it, or "valley"."""
+
+    key: str
+    name: str
+    slot: str
+    price: int
+
+
+@dataclass(frozen=True)
+class ShopPurchase:
+    """One thing that a user bought, with the price of that day."""
+
+    item: str
+    price: int
+    in_use: bool
+
+
+@dataclass(frozen=True)
+class ShopRow:
+    """One thing in the shop as one user sees it."""
+
+    key: str
+    name: str
+    slot: str
+    price: int
+    owned: bool
+    in_use: bool
+
+
 @dataclass
 class MomentumState:
     """Derived 21-day momentum state for one user (never persisted), mirroring

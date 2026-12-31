@@ -1220,6 +1220,17 @@ VISITOR="$(playwright-cli --raw eval "(async () => { const toastEl = document.qu
 VFOX="$(playwright-cli --raw eval "(async () => { tending = true; document.querySelector('#valley').scrollIntoView({ block: 'center' }); const el = document.querySelector('#valley-fox'); const done = valleyFox.tend(valleySpot(), 'water'); let art = 0; while (!art) { await wait(100); art = el.querySelectorAll('.tool-fall').length; } const fox = el.getBoundingClientRect(); const pond = document.querySelector('[data-place=pond] .valley-hit').getBoundingClientRect(); const near = Math.abs(fox.x + fox.width / 2 - pond.x) < pond.width / 2; const ended = await done; tending = false; return [art, near, ended].join('|'); })()" 2>&1 | tr -d '"')"
 [ "$VFOX" = "4|true|true" ] && step_ok "the valley fox works at the place of the last quest" || step_fail "the valley fox works at the place of the last quest (got '$VFOX')"
 playwright-cli unroute "**/api/valley" >/dev/null 2>&1
+# The shop: nobody sees it before the owner opens it. A price asks one time, then
+# the fox wears the thing, and a thing for the valley is in the picture.
+CLOSED="$(playwright-cli --raw eval "document.querySelector('#shop-card').hidden" 2>&1 | tr -d '"')"
+[ "$CLOSED" = "true" ] && step_ok "a closed shop is not on the page" || step_fail "a closed shop is not on the page (got '$CLOSED')"
+shop_body() { printf '{"open":true,"acorns":%s,"items":[{"key":"scarf","name":"Scarf","slot":"neck","price":10,"owned":%s,"in_use":%s},{"key":"sunhat","name":"Sun hat","slot":"head","price":20,"owned":false,"in_use":false},{"key":"bench","name":"Bench","slot":"valley","price":30,"owned":true,"in_use":true}]}' "$@"; }
+playwright-cli route "**/api/shop" --body="$(shop_body 12 false false)" --content-type=application/json >/dev/null 2>&1
+playwright-cli route "**/api/shop/scarf" --body="$(shop_body 2 true true)" --content-type=application/json >/dev/null 2>&1
+SHOP="$(playwright-cli --raw eval "(async () => { await loadData(); const btn = (key) => document.querySelector('#shop-list [data-item=' + key + ']'); const worn = () => getComputedStyle(document.querySelector('#garden-fox')).getPropertyValue('--wear-scarf').trim(); const seen = [btn('scarf').textContent, btn('sunhat').textContent, btn('sunhat').disabled, worn()]; btn('scarf').click(); seen.push(btn('scarf').textContent); btn('scarf').click(); for (let i = 0; i < 50 && worn() !== 'inline'; i += 1) await wait(100); const bench = document.querySelector('[data-thing=bench]').getBoundingClientRect().width > 0; const kite = document.querySelector('[data-thing=kite]').getBoundingClientRect().width > 0; return [...seen, btn('scarf').textContent, worn(), document.querySelector('#shop-acorns').textContent.trim(), bench, kite].join('|'); })()" 2>&1 | tr -d '"')"
+[ "$SHOP" = "Buy for 10|8 more acorns|true|none|Yes, buy for 10|Take off|inline|2 acorns|true|false" ] && step_ok "the shop sells a scarf, and the fox wears it" || step_fail "the shop sells a scarf, and the fox wears it (got '$SHOP')"
+playwright-cli unroute "**/api/shop" >/dev/null 2>&1
+playwright-cli unroute "**/api/shop/scarf" >/dev/null 2>&1
 [ "$GARDEN" = "1|3|The flowers at the front are from your last Great Day. Tap one to see what you did." ] && step_ok "the plant of a Great Day grows on the island" || step_fail "the plant of a Great Day grows on the island (got '$GARDEN')"
 playwright-cli unroute "**/api/quests" >/dev/null 2>&1
 playwright-cli reload >/dev/null 2>&1; sleep 1
