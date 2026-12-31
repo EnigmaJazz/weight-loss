@@ -17,7 +17,7 @@ This file consolidates `docs/backlog.md`, `docs/plans/*`, `docs/brainstorms/*` a
 | R5 | Natural-language logging with the local model | Shipped. Off until `WEIGHT_LOSS_AI_URL` is set. Dictation is off until `WEIGHT_LOSS_DICTATION_PROGRAM` is set |
 | R6 | Adaptive coach | Shipped (PRs #112, #113, #115, #116). Plan: `docs/plans/2026-12-26-002-feat-r6-coach-plan.md` |
 | R10 | Friends | Shipped (PRs #119, #122): codes, sharing choices, cheers, shared plant, delete my account, a shared meal. Plans: `docs/plans/2026-12-27-001-feat-r10-friends-plan.md`, `docs/plans/2026-12-27-003-feat-shared-meals-plan.md` |
-| R7 | World expansion | The valley is shipped (PR #126); visitors, currency and challenges are scheduled below. Plan: `docs/plans/2026-12-27-005-feat-r7-island-places-plan.md` |
+| R7 | World expansion | The valley is shipped (PR #126); the visitors are shipped (PR #133), the shop is built and closed, and challenges are scheduled below. Plan: `docs/plans/2026-12-27-005-feat-r7-island-places-plan.md` |
 | R8, R9, R11 | Analytics, nutrition expansion, maintenance | Not started; scheduled below |
 
 ## Now — close R2A
@@ -108,9 +108,8 @@ Rough start dates, not deadlines. Todoist holds one task for each row; change bo
 | Start | Item | Release |
 |---|---|---|
 | 2027-01-02 | Packet scan and nutrients: the scan and slice 2 (nutrients in meals) are released (`docs/plans/2026-12-30-001-feat-packets-and-nutrients-plan.md`). Slice 3 (a repair of the recipe photo reader, and nutrients from a recipe photo) is built on 2026-12-31 and waits for release | R9 |
-| 2027-01-11 | Animal visitors and the album (S7 of the valley plan). Built early, on 2026-12-31 | R7 |
 | 2027-01-18 | Better pictures: plants, fox poses, app icons | R2A+ |
-| 2027-01-25 | Currency, shop and customisation. The plan waits for the owner: `docs/plans/2026-12-31-001-feat-r7-shop-plan.md` | R7 |
+| 2027-01-25 | Open the shop with `WEIGHT_LOSS_SHOP=1`, when the owner decides. Built on 2026-12-31: `docs/plans/2026-12-31-001-feat-r7-shop-plan.md` | R7 |
 | 2027-02-15 | Patterns in the user's data, if there is enough data | R8 |
 | 2027-03-01 | Themed challenges | R7 |
 | 2027-03-29 | Two-week experiments, after the patterns | R8 |

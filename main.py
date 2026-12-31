@@ -23,6 +23,7 @@ from constants import (
     PACKET_LIST_PATH,
     PHOTO_REQUESTS_PER_HOUR,
     RECIPE_OCR_PYTHON,
+    SHOP_OPEN,
     STATIC_DIR,
     SW_PATH,
     THROTTLE_FREE_PER_ACCOUNT,
@@ -104,6 +105,7 @@ def init_app_state(
     app.state.photo_limit = RateLimit(PHOTO_REQUESTS_PER_HOUR, 60 * 60)
     app.state.recipe_ocr_python = RECIPE_OCR_PYTHON
     app.state.packet_list = PACKET_LIST_PATH
+    app.state.shop_open = SHOP_OPEN
     app.state.recipe_jobs = RecipeJobs()
     # Precompute the cache-busted index once at startup: the route then
     # serves it with no subprocess or file I/O in the request path.

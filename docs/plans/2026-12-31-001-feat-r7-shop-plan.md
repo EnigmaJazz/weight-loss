@@ -1,7 +1,7 @@
 ---
 date: 2026-12-31
 topic: r7-shop
-status: waits for the owner (D1-D6)
+status: approved 2026-12-31 (D1-D5; D6 changed)
 ---
 
 # Acorns and the fox's shop (R7): plan
@@ -32,7 +32,7 @@ Threat model: in scope are a currency that rewards too much exercise or little f
 | Valley | lantern, bench, kite | 30 |
 | Large | hot-air balloon above the valley | 60 |
 
-All ten cost 210 acorns. At three quests a day that is about ten weeks, and at two a day about fifteen. A first thing takes four or five days.
+All ten cost 240 acorns. At three quests a day that is about eleven weeks, and at two a day about seventeen. A first thing takes four or five days.
 
 ## Slices
 
@@ -47,7 +47,7 @@ All ten cost 210 acorns. At three quests a day that is about ten weeks, and at t
 - D3 No luck, no offers that end, and no loss. Recommended: yes. They bring users back through pressure.
 - D4 Prices of 10 to 60. Recommended: yes. They are easy to change before the first purchase.
 - D5 Friends do not see the fox's clothes for now. Recommended: yes, and ask again after a month of use.
-- D6 Start after two weeks of use of the visitors. Recommended: yes. If the album and the valley are enough, the shop is not necessary.
+- D6 When to build. The owner decided on 2026-12-31: build all slices now, and open the shop later. The shop is closed until `WEIGHT_LOSS_SHOP=1` is in `.env` and the service starts again. Acorns count from the first quest, so nobody loses any by the wait.
 
 ## Not in this plan
 
