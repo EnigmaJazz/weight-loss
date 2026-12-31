@@ -1,7 +1,7 @@
 ---
 date: 2026-12-30
 topic: packets-and-nutrients
-status: slices 1 and 2 released; slice 3 tested, waits for the owner
+status: slices 1 and 2 released; slice 3 built, waits for release
 ---
 
 # Packet scan and nutrients: tests and plan
@@ -68,6 +68,8 @@ The 15 real cookbook photos show 13 different pages. Carbohydrate is printed on 
 
 The scripts and the answers are in `~/.local/share/weight-loss/recipe-eval/nutrient-test/`.
 
+**After the repair (2026-12-31).** Each food of all 48 drawn pages and 15 real photos is on its own line. The calories are good on 41 of 48 drawn pages (38 before). 47 pages show nutrients: protein is good on 44 of them, and fibre on 31.
+
 ## Design
 
 1. **The list is on this computer.** `scripts/update_packet_list.py` makes a small file from the download. No barcode goes to another service. A new list each few months is sufficient.
@@ -78,6 +80,9 @@ The scripts and the answers are in `~/.local/share/weight-loss/recipe-eval/nutri
 6. **A changed meal (slice 2).** The same food with other calories is a different amount, so the nutrients change with the calories. If the name and the calories change, it is a different meal, and its nutrients are not known. The server does this for an edit, so an edit cannot send its own nutrients.
 7. **The day (slice 2).** The card shows the newest day that has protein or fibre. Each line counts its own meals, because many packets have no value for fibre. The card is hidden until a meal has values.
 8. **A meal for a friend (slice 2).** The copy has no nutrients.
+9. **Nutrients of a recipe photo (slice 3b).** A second request asks for the nutrients of each food that has a weight. The app shows them as a rough estimate for the portions that the user ate, and they go with the meal. If one important food has no usable values, the app shows none, because the total would be too low.
+10. **Printed calories (slice 3b).** They still win. The server now also reads the ingredients of these recipes, only for the nutrients, so they take about as long as the others. If that fails, or if the two readings of the number of portions differ, the app shows only the calories.
+11. **The nutrients check the calories (slice 3b).** If a food has more than three times the calories of its nutrients, the calories of the nutrients count. This corrected potatoes with 770 kcal in 100 g.
 
 ## Slices
 
@@ -85,8 +90,8 @@ The scripts and the answers are in `~/.local/share/weight-loss/recipe-eval/nutri
 |---|---|---|
 | 1 | Scan a packet: calories, and the nutrients of that amount on the screen. Nothing new is stored | Released 2026-12-30 (PR #130) |
 | 2 | Meals and saved meals keep nutrients. Packets fill them. The Meals page shows protein and fibre for the day | Released 2026-12-31 (PR #131) |
-| 3a | Repair: the foods of a recipe photo stay with their own lines | Proposed |
-| 3b | A recipe photo also estimates nutrients | Tested 2026-12-31. After 3a |
+| 3a | Repair: the foods of a recipe photo stay with their own lines | Built 2026-12-31 |
+| 3b | A recipe photo also estimates nutrients | Built 2026-12-31 |
 
 ## Decisions for the owner
 

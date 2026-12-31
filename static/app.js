@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
+const { fmt1, valleyText, newValleyLevels, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, drawTask, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
@@ -3708,6 +3708,8 @@ function hidePhoto() {
 /* The meal on the screen is no longer the one of the recipe photo. */
 function clearQuestions() {
   $("recipe-questions").replaceChildren();
+  $("recipe-nutrients").textContent = "";
+  mealSource = null;
   openedRecipe = null;
 }
 
@@ -3853,7 +3855,8 @@ function showRecipe(found) {
   $("recipe-makes").value = servings ?? "";
   $("recipe-eaten").value = 1;
   $("photo-details").open = false;
-  $("recipe-questions").replaceChildren(...recipe.ingredients.filter((item) => item.ask).map(recipeQuestion));
+  const asked = recipe.printed_kcal ? [] : recipe.ingredients.filter((item) => item.ask);
+  $("recipe-questions").replaceChildren(...asked.map(recipeQuestion));
   showRecipeFoods();
 }
 
@@ -3890,7 +3893,12 @@ function recipeQuestion(item, number) {
 
 /* Without the number of portions there is no sum, so the field stays empty. */
 function fillRecipeCalories() {
-  $("meal-calories").value = recipeCalories(recipe, Number($("recipe-makes").value), Number($("recipe-eaten").value)) ?? "";
+  const portions = [Number($("recipe-makes").value), Number($("recipe-eaten").value)];
+  const calories = recipeCalories(recipe, ...portions);
+  const nutrients = recipeNutrients(recipe, ...portions);
+  $("meal-calories").value = calories ?? "";
+  $("recipe-nutrients").textContent = nutrients ? `Rough estimate: ${nutrientsText(nutrients)}` : "";
+  mealSource = { name: recipe.title, calories, nutrients };
 }
 
 /* ---- a recipe photo that the server reads ---- */

@@ -107,6 +107,12 @@ def test_values_that_are_not_possible_are_left_out(bad: Any) -> None:
     assert reading.servings is None and reading.printed_kcal is None
 
 
+def test_oil_never_has_more_calories_than_pure_fat() -> None:
+    oil = {"name": "oil", "grams": 50, "kcal_per_100g": 920}
+    assert recipe.read_food(oil) == PhotoFood("oil", 50, 450)
+    assert recipe.read_food({**oil, "kcal_per_100g": 9200}) is None
+
+
 def test_the_answer_has_limits() -> None:
     oil = {"name": "o" * 500, "grams": 1, "kcal_per_100g": 900}
     reading = recipe.read_answer(_answer(title="t" * 500, ingredients=[oil] * 200))

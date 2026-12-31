@@ -107,8 +107,8 @@ async def test_a_photo_gives_the_foods_and_stores_nothing(
     assert resp.json()["plate"] == {
         "weighed": True,
         "foods": [
-            {"name": "eggs", "grams": 200, "kcal": 300},
-            {"name": "toast", "grams": 100, "kcal": 260},
+            {"name": "eggs", "grams": 200, "kcal": 300, "nutrients": None},
+            {"name": "toast", "grams": 100, "kcal": 260, "nutrients": None},
         ],
     }
     photo, facts = model.asked[0]

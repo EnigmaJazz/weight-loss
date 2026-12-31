@@ -376,6 +376,7 @@ RECIPE_MAX_INGREDIENTS = 30
 RECIPE_MAX_TOKENS = 2500
 RECIPE_MAX_GRAMS = 20_000
 RECIPE_MAX_KCAL_PER_100G = 900  # pure fat
+RECIPE_NEAR_KCAL_PER_100G = 1300  # the model often says 920 for oil; more than this is no answer
 RECIPE_MAX_SERVINGS = 100
 # The Python of an environment with rapidocr (recipe_ocr.py). It finds the text
 # lines in a recipe photo on this computer.
