@@ -108,9 +108,9 @@ Rough start dates, not deadlines. Todoist holds one task for each row; change bo
 | Start | Item | Release |
 |---|---|---|
 | 2027-01-02 | Packet scan and nutrients: the scan and slice 2 (nutrients in meals) are released (`docs/plans/2026-12-30-001-feat-packets-and-nutrients-plan.md`). Slice 3 (a repair of the recipe photo reader, and nutrients from a recipe photo) is built on 2026-12-31 and waits for release | R9 |
-| 2027-01-11 | Animal visitors and the album (S7 of the valley plan) | R7 |
+| 2027-01-11 | Animal visitors and the album (S7 of the valley plan). Built early, on 2026-12-31 | R7 |
 | 2027-01-18 | Better pictures: plants, fox poses, app icons | R2A+ |
-| 2027-01-25 | Currency, shop and customisation: plan first | R7 |
+| 2027-01-25 | Currency, shop and customisation. The plan waits for the owner: `docs/plans/2026-12-31-001-feat-r7-shop-plan.md` | R7 |
 | 2027-02-15 | Patterns in the user's data, if there is enough data | R8 |
 | 2027-03-01 | Themed challenges | R7 |
 | 2027-03-29 | Two-week experiments, after the patterns | R8 |

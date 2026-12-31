@@ -882,6 +882,34 @@ main {
 .valley-lit { fill: var(--island-plant-gold); }
 .valley-glow { fill: var(--island-plant-gold); fill-opacity: 0.3; }
 
+/* The animals of the valley, in the scene and in the album. An animal that did
+ * not come yet is one shape in the colour --animal-shape. */
+#valley-visitor { pointer-events: none; }
+#valley-visitor[hidden] { display: none; }
+.valley-visitor-art { transform-box: fill-box; transform-origin: 50% 100%; animation: garden-bob 2.2s ease-in-out infinite; }
+.animal-brown { fill: var(--animal-shape, var(--island-trunk-shade)); }
+.animal-red-brown { fill: var(--animal-shape, var(--island-plant-coral-shade)); }
+.animal-tan { fill: var(--animal-shape, var(--island-plant-tan)); }
+.animal-cream { fill: var(--animal-shape, var(--island-plant-cream)); }
+.animal-white { fill: var(--animal-shape, var(--island-fox-eye-white)); }
+.animal-grey { fill: var(--animal-shape, var(--island-rock)); }
+.animal-grey-light { fill: var(--animal-shape, var(--island-rock-light)); }
+.animal-dark { fill: var(--animal-shape, var(--island-fox-eye)); }
+.animal-red { fill: var(--animal-shape, var(--island-plant-red)); }
+.animal-pink { fill: var(--animal-shape, var(--island-flower)); }
+.animal-orange { fill: var(--animal-shape, var(--island-plant-coral)); }
+.animal-gold { fill: var(--animal-shape, var(--island-plant-gold)); }
+.animal-green { fill: var(--animal-shape, var(--island-plant-green)); }
+.animal-green-shade { fill: var(--animal-shape, var(--island-plant-green-deep-shade)); }
+.animal-line { fill: none; stroke: var(--animal-shape, var(--island-fox-eye)); stroke-width: 1.2; stroke-linecap: round; }
+#album { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+#album h3 { margin: 0; }
+#album-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 16px 8px; max-width: 30rem; margin: 12px auto 0; padding: 0; list-style: none; }
+#album-list svg { display: block; width: 3.5rem; height: 3.5rem; margin: 0 auto 4px; }
+#album-list li[data-seen="false"] { --animal-shape: var(--island-plant-locked); }
+#album-list b, #album-list small { display: block; }
+#album-list small { color: var(--muted); }
+
 /* World island (r2-world-xp-island S2): the XP island card replaces the R0
  * placeholder. One accessible inline SVG (#world-island) carries five
  * data-stage groups; the selectors below show exactly the group matching
@@ -2154,7 +2182,8 @@ a:focus-visible,
     animation: none !important;
   }
   .bud-petals { transition: none !important; }
-  .fox-arm-wave { animation: none !important; }
+  .fox-arm-wave,
+  .valley-visitor-art { animation: none !important; }
   /* S6: the reward screen stays static (reduced motion) */
   #reward[open],
   .reward-fox { animation: none !important; }

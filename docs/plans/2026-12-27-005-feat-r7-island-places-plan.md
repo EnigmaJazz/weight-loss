@@ -41,6 +41,14 @@ The picture of the island is full: 16 award plants, seven daily plants, the fox 
 2. The celebration and the fox: S5, S6.
 3. The visitors and the album: S7. This needs one new table.
 
+### How slice 3 works (built 2026-12-31)
+
+- Ten animals, two for each place. A place gets visitors from level 2.
+- An animal comes on about one of four days with a finished quest. The user and the day decide, so a new load of the page does not change the answer. More quests on one day do not make a visit more likely, and the weigh-in brings no visitor.
+- An animal that is not in the album comes first. If the album has all animals of the open places, they come again.
+- The table `valley_visits` holds the day of the first visit of each animal, with at most one new animal on a day.
+- The day is checked when the app reads the valley, so no work runs in the background.
+
 ## Decisions for the owner
 
 - D1 Five places in a new scene below the island. Recommended: yes.

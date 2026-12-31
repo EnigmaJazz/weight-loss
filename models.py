@@ -414,6 +414,15 @@ class ValleyPlace:
     next_at: Optional[int]
 
 
+@dataclass(frozen=True)
+class ValleyAnimal:
+    """One animal that can visit the valley, and the place that it visits."""
+
+    key: str
+    name: str
+    place: str
+
+
 @dataclass
 class MomentumState:
     """Derived 21-day momentum state for one user (never persisted), mirroring
