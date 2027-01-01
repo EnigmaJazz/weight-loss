@@ -1168,9 +1168,11 @@ playwright-cli screenshot --filename="artifacts/r2-completion-s6/plant-growing.p
 playwright-cli route "**/api/quests" --body="$(plant_quests done)" --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
 PLANT="$PLANT $(plant_state)"
+# The fox does one garden task, and then the bud opens. The page itself watches,
+# because the task can end before the next command of this script.
+playwright-cli --raw eval "(() => { window.tended = 'never'; const fox = document.querySelector('#garden-fox'); const timer = setInterval(() => { if (!(fox.dataset.task in TENDING) || !tending) return; window.tended = [true, document.querySelectorAll('#plant-buds [data-fresh]').length, document.querySelector('#garden-say').textContent === TENDING[fox.dataset.task].say].join('|'); clearInterval(timer); }, 50); })()" >/dev/null 2>&1
 close_rewards; sleep 1.5
-# The fox does one garden task, and then the bud opens.
-TEND="$(playwright-cli --raw eval "(() => { const fox = document.querySelector('#garden-fox'); return [fox.dataset.task in TENDING || 'walking' in fox.dataset, document.querySelectorAll('#plant-buds [data-fresh]').length, Object.values(TENDING).some(t => t.say === document.querySelector('#garden-say').textContent)].join('|'); })()" 2>&1 | tr -d '"')"
+TEND="$(playwright-cli --raw eval "(async () => { for (let i = 0; i < 50 && window.tended === 'never'; i += 1) await wait(100); return window.tended; })()" 2>&1 | tr -d '"')"
 [ "$TEND" = "true|1|true" ] && step_ok "the fox tends the plant before the bud opens" || step_fail "the fox tends the plant before the bud opens (got '$TEND')"
 sleep 4
 PLANT="$PLANT $REWARDS$(plant_state)"
@@ -1617,6 +1619,13 @@ playwright-cli click "#tell-save" >/dev/null 2>&1
 sleep 2
 TELL_KEPT="$TELL_KEPT|$(tell_eval "document.querySelector('#meal-list .entry-calories').textContent + '|' + document.querySelector('#meal-list .entry-description').textContent")"
 [ "$TELL_KEPT" = "420|The calories are from your saved meal.|420.0 kcal|Breakfast" ] && step_ok "one sentence logs a saved meal" || step_fail "one sentence logs a saved meal (got '$TELL_KEPT')"
+
+# A tap on the fox opens the sentence, from the island and from a place, and the
+# words go to the coach. A fox that sleeps only wakes. Without the model, the coach opens.
+# The night step above left a bedtime that can be in the future.
+close_rewards
+FOX_TAP="$(tell_eval "(async () => { tending = true; const flow = document.querySelector('#log-flow'); const open = () => [...document.querySelectorAll('.log-kind')].filter(k => flow.open && !k.hidden).map(k => k.id).join() || 'none'; const tap = async (id) => { const el = document.querySelector(id); el.scrollIntoView({ block: 'center' }); await wait(200); const b = el.querySelector('.fox-hit').getBoundingClientRect(); const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); top.dispatchEvent(new MouseEvent('click', { bubbles: true })); await wait(100); return open() + (top.closest('.fox-walker') ? '' : ' under ' + (top.id || top.tagName)); }; const out = []; localStorage.removeItem('fox-slept-at'); setFoxAsleep(false); switchTab('today'); out.push(await tap('#garden-fox')); document.querySelector('#tell-text').value = 'I am tired'; document.querySelector('#tell-feel').click(); await wait(100); out.push(open(), document.querySelector('#coach-text').value); flow.close(); await wait(100); switchTab('world'); out.push(await tap('#valley-fox')); flow.close(); setFoxAsleep(true); out.push(await tap('#valley-fox'), foxSleeps); valleyPlaces = valleyPlaces.map(p => ({ ...p, level: 1 })); openPlace('pond'); out.push(await tap('#place-fox'), document.querySelector('#place').open); flow.close(); document.querySelector('[data-add=tell]').hidden = true; switchTab('today'); out.push(await tap('#garden-fox')); flow.close(); document.querySelector('[data-add=tell]').hidden = false; tending = false; return out.join('|'); })()")"
+[ "$FOX_TAP" = "log-tell|log-coach|I am tired|log-tell|none|false|log-tell|false|log-coach" ] && step_ok "a tap on the fox opens the sentence or the coach" || step_fail "a tap on the fox opens the sentence or the coach (got '$FOX_TAP')"
 
 # On a narrow phone, each edit form stays inside its card.
 playwright-cli resize 360 740 >/dev/null 2>&1

@@ -46,7 +46,7 @@
     },
     weed: {
       say: "Out you come, little weed!",
-      art: `<g class="tool-tug"><path class="tool-edge" d="M78 80q-2 5-5 6M78 80v8M78 80q2 5 5 6"/><path class="tool-leaf" d="M78 80Q62 76 64 58 76 62 78 80Q78 60 90 58 92 74 78 80Z"/></g>${drops("tool-hop tool-trunk", [[72, 80], [85, 80]])}`,
+      art: `<g class="tool-tug"><path class="tool-edge" d="M78 80q-2 5-5 6M78 80v8M78 80q2 5 5 6"/><path class="tool-leaf" d="M78 80Q58 74 62 50 76 58 78 80Q78 60 90 58 92 74 78 80Z"/></g>${drops("tool-hop tool-trunk", [[72, 80], [85, 80]])}`,
     },
     sing: {
       say: "Plants like a song. La, la, la!",
@@ -62,17 +62,17 @@
     sweep: { place: "lookout", level: 1, at: [86, 186], art: `<g class="tool-sweep"><path class="tool-pole" d="M60 34 82 68"/><path class="tool-gold" d="m77 69 9-6 12 15-15 5Z"/></g>${drops("tool-hop tool-rock", [[88, 79], [97, 79]])}` },
     step: { place: "lookout", level: 2, at: [72, 174], art: `<g class="tool-tilt"><path class="tool-pole" d="M62 56 84 50"/><path class="tool-rock" d="M80 40h10v20H80Z"/></g><path class="tool-rock" d="M80 75h24v6H80Z"/>${drops("tool-hop tool-gold", [[86, 74], [96, 74]])}` },
     bubbles: { place: "lookout", level: 3, at: [105, 116], art: `<path class="tool-pole" d="M64 56 74 46"/><circle class="tool-line" cx="78" cy="42" r="5"/>${drops("tool-puff tool-sea", [[86, 38], [92, 30], [95, 42], [100, 34]])}` },
-    telescope: { place: "lookout", level: 4, at: [70, 82], art: `<path class="tool-edge" d="M78 48 70 78M78 48 88 78"/><g class="tool-tilt"><path class="tool-trunk" d="M54 40 78 36v10L54 47Z"/><path class="tool-gold" d="M78 34 98 31v18L78 47Z"/></g>` },
+    telescope: { place: "lookout", level: 4, at: [70, 82], art: `<path class="tool-edge" d="M78 54 70 80M78 54 88 80"/><g class="tool-tilt"><path class="tool-trunk" d="M54 47 78 43v10L54 54Z"/><path class="tool-gold" d="M78 41 98 38v18L78 54Z"/></g>` },
     sow: { place: "garden", level: 1, at: [102, 240], art: `<path class="tool-trunk" d="M62 46h14l2 15H60Z"/><path class="tool-leaf" d="M69 58q-6-4-4-9 6 2 4 9Zm0 0q6-4 4-9-6 2-4 9Z"/>${drops("tool-fall tool-gold", [[82, 58], [88, 60], [94, 58], [99, 61]])}` },
-    carrot: { place: "garden", level: 2, at: [104, 214], art: `<g class="tool-tug"><path class="tool-leaf" d="M79 62Q66 56 70 44 80 50 79 62Q92 56 88 44 78 50 79 62Z"/><path class="tool-red" d="M71 62h16l-8 24Z"/></g>${drops("tool-hop tool-trunk", [[74, 80], [87, 80]])}` },
+    carrot: { place: "garden", level: 2, at: [104, 214], art: `<g class="tool-tug"><path class="tool-leaf" d="M79 62Q60 62 61 50 76 48 79 62Q92 56 88 44 78 50 79 62Z"/><path class="tool-red" d="M71 62h16l-8 24Z"/></g>${drops("tool-hop tool-trunk", [[74, 80], [87, 80]])}` },
     polish: { place: "garden", level: 3, at: [56, 222], art: `<g class="tool-sweep"><path class="tool-cream" d="M64 42q10-4 18 2l-2 15q-9 3-17-2Z"/></g>${drops("tool-puff tool-sea", [[88, 40], [92, 52], [86, 60]])}` },
-    apples: { place: "garden", level: 4, at: [160, 254], art: `<path class="tool-line" d="M76 66q12-22 24 0"/><path class="tool-trunk" d="M74 66h28l-4 15H78Z"/>${drops("tool-fall tool-red", [[82, 44], [90, 40], [96, 46]])}` },
+    apples: { place: "garden", level: 4, at: [160, 254], art: `<path class="tool-line" d="M55 66q11-23 22 0"/><path class="tool-trunk" d="M52 66h28l-4 15H56Z"/>${drops("tool-fall tool-red", [[74, 42], [82, 36], [78, 48]])}` },
     nap: { place: "cabin", level: 1, at: [319, 164], pose: "nap", art: [[66, 24, 9], [78, 12, 12], [92, -4, 15]].map(([x, y, w], i) => `<path class="tool-note tool-line" style="--n:${i}" d="M${x} ${y}h${w}l-${w} ${w}h${w}"/>`).join("") },
     toast: { place: "cabin", level: 2, at: [284, 178], art: `<path class="tool-trunk" d="M80 77h28v4H80Z"/><g class="tool-stab"><path class="tool-red" d="M94 56q12 12 8 21H86q-4-9 8-21Z"/><path class="tool-gold" d="M94 64q7 7 5 13H89q-2-6 5-13Z"/></g><path class="tool-pole" d="M62 54 88 48"/><rect class="tool-cream" x="86" y="42" width="11" height="10" rx="3"/>` },
     chop: { place: "cabin", level: 3, at: [300, 178], art: `<path class="tool-trunk" d="M82 68h22v13H82Z"/><g class="tool-tilt"><path class="tool-pole" d="M60 58 86 44"/><path class="tool-rock" d="m80 40 9-5 9 17-10 3Z"/></g>${drops("tool-hop tool-gold", [[90, 67], [98, 67]])}` },
     tea: { place: "cabin", level: 4, at: [319, 172], art: `<path class="tool-line" d="M80 50q9 0 8 6t-9 5"/><path class="tool-red" d="M62 46h19l-2 19H64Z"/>${[66, 72, 78].map((x, i) => `<path class="tool-note tool-edge" style="--n:${i}" d="M${x} 42q-3-4 0-7t0-7"/>`).join("")}` },
     skim: { place: "pond", level: 1, at: [214, 234], art: `<g class="tool-stab"><circle class="tool-rock" cx="68" cy="52" r="5"/></g>${drops("tool-hop tool-rock", [[84, 66], [96, 64], [108, 62]])}` },
-    flute: { place: "pond", level: 2, at: [214, 234], art: `<path class="tool-pole" d="M46 45 74 52"/>${[[80, 44], [90, 52], [98, 40]].map(([x, y], i) => `<g class="tool-note" style="--n:${i}"><path class="tool-line" d="M${x + 3} ${y}v-13q6 1 6 6"/><ellipse class="tool-flower" cx="${x}" cy="${y}" rx="4" ry="3"/></g>`).join("")}` },
+    flute: { place: "pond", level: 2, at: [214, 234], art: `<path class="tool-pole" d="M46 46 76 59"/>${[[80, 44], [90, 52], [98, 40]].map(([x, y], i) => `<g class="tool-note" style="--n:${i}"><path class="tool-line" d="M${x + 3} ${y}v-13q6 1 6 6"/><ellipse class="tool-flower" cx="${x}" cy="${y}" rx="4" ry="3"/></g>`).join("")}` },
     toyboat: { place: "pond", level: 3, at: [214, 234], art: `<path class="tool-line" d="M64 54Q76 72 92 66"/><g class="tool-blade" style="transform-origin:102px 72px;animation-duration:1s"><path class="tool-cream" d="M102 62V42q14 8 13 20Z"/><path class="tool-red" d="M88 64h30q-3 11-10 11H98q-8 0-10-11Z"/></g>` },
     fish: { place: "pond", level: 4, at: [279, 246], art: `<g class="tool-stab"><path class="tool-pole" d="M60 58 88 12"/><path class="tool-line" d="M88 12V42" style="stroke-width:1.2"/><circle class="tool-red" cx="88" cy="42" r="4"/></g>${drops("tool-puff tool-cream", [[88, 46]])}` },
     rope: { place: "harbour", level: 1, at: [134, 272], art: `<g class="tool-tug"><path class="tool-pole" d="M62 54Q78 66 98 58"/></g><ellipse class="tool-pole" cx="74" cy="78" rx="11" ry="4"/><ellipse class="tool-pole" cx="74" cy="73" rx="9" ry="3"/>` },
@@ -99,19 +99,57 @@
     return { last: task, left: from.filter((other) => other !== task) };
   }
 
-  /* Where the fox stands for a plant at x: on the side of `middle`. */
-  function standFor({ x, y }, middle, scale, gap = 0) {
-    const side = x < middle ? -1 : 1; // the side of the fox that has the plant
+  /* Where the fox stands for a plant at x: on the side of `middle`, or where
+   * `side` says. `side` is the side of the fox that has the plant. */
+  function standFor({ x, y, side: given }, middle, scale, gap = 0) {
+    const side = given ?? (x < middle ? -1 : 1);
     return { x: x - side * (REACH + gap) * scale, y, scale, side };
   }
+
+  /* True when the straight way from a to b goes through the box, and not only along its edge. */
+  function crosses(a, b, { left, right, back, front }) {
+    let [start, end] = [0, 1];
+    for (const [from, to, low, high] of [[a.x, b.x, left, right], [a.y, b.y, back, front]]) {
+      if (from === to) {
+        if (from <= low || from >= high) return false;
+        continue;
+      }
+      const [one, two] = [(low - from) / (to - from), (high - from) / (to - from)];
+      start = Math.max(start, Math.min(one, two));
+      end = Math.min(end, Math.max(one, two));
+    }
+    return end - start > 1e-9;
+  }
+
+  /** The points from `from` to `to` on the shortest way around `box`, a thing on
+   * the ground that the feet cannot go through. The last point is `to`. */
+  function wayAround(from, to, box) {
+    if (!box || !crosses(from, to, box)) return [to];
+    const corners = [[box.left, box.back], [box.right, box.back], [box.right, box.front], [box.left, box.front]].map(([x, y]) => ({ x, y }));
+    const ways = corners.flatMap((corner, i) => [[corner], [corner, corners[(i + 1) % 4]], [corner, corners[(i + 3) % 4]]]).map((way) => [...way, to]);
+    const legs = (way) => way.map((point, i) => [way[i - 1] ?? from, point]);
+    const length = (way) => legs(way).reduce((sum, [a, b]) => sum + Math.hypot(b.x - a.x, b.y - a.y), 0);
+    const open = ways.filter((way) => legs(way).every(([a, b]) => !crosses(a, b, box)));
+    return open.sort((a, b) => length(a) - length(b))[0] ?? [to]; // [to]: it is in the box
+  }
+
+  /* One speed on all the legs of a way: slow only at the start and at the end. */
+  const EASE = { only: "ease-in-out", first: "cubic-bezier(0.4, 0, 0.6, 0.6)", middle: "linear", last: "cubic-bezier(0.4, 0.4, 0.6, 1)" };
+  const easeOf = (i, count) => EASE[count === 1 ? "only" : i === 0 ? "first" : i === count - 1 ? "last" : "middle"];
+
+  /* The paw goes over the thing, so the fox holds it. In a pose of its own, the
+   * hands of the fox are at other places. */
+  const PAW = '<circle class="fox-paw" cx="64.5" cy="54" r="4.6"/>';
+  const held = ({ art = "", pose }) => (art && !pose ? art + PAW : art);
 
   const still = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const place = ({ x, y, scale }) => `translate(${x - 32 * scale}px, ${y - FEET * scale}px) scale(${scale})`;
 
   /* One fox. `el` is a .fox-walker; its transform attribute is its home.
    * `scaleAt(y)` makes it smaller at the back of a scene, `speed` is in units
-   * of the scene per second, and `onMove(from, to)` can change the layer. */
-  function createGardener(el, { middle, speed, scaleAt, onMove }) {
+   * of the scene per second, `onMove(from, to)` can change the layer, and the
+   * fox walks around the box `around`. */
+  function createGardener(el, { middle, speed, scaleAt, onMove, around }) {
     const { a, e, f } = el.transform.baseVal.consolidate().matrix;
     let at = { x: e + 32 * a, y: f + FEET * a, scale: a };
     const home = at;
@@ -132,18 +170,23 @@
 
     async function walkTo(to, hurry) {
       const now = new DOMMatrix(getComputedStyle(el).transform);
-      const from = walk ? { x: now.e + 32 * now.a, y: now.f + FEET * now.a, scale: now.a } : at;
+      let from = walk ? { x: now.e + 32 * now.a, y: now.f + FEET * now.a, scale: now.a } : at;
       walk?.cancel();
-      onMove?.(from, to);
       delete el.dataset.pose;
       el.dataset.walking = "";
-      const duration = (Math.hypot(to.x - from.x, to.y - from.y) / (speed * (hurry ? 2.2 : 1))) * 1000;
-      el.style.transform = place(to);
       at = to;
-      const mine = el.animate([{ transform: place(from) }, { transform: place(to) }], { duration, easing: "ease-in-out" });
-      walk = mine;
-      await mine.finished.catch(() => {}); // cancelled by the next task
-      if (walk !== mine) return;
+      const way = wayAround(from, to, around);
+      for (const [i, point] of way.entries()) {
+        const next = { scale: scaleAt(point.y), ...point };
+        onMove?.(from, next);
+        const duration = (Math.hypot(next.x - from.x, next.y - from.y) / (speed * (hurry ? 2.2 : 1))) * 1000;
+        el.style.transform = place(next);
+        const mine = el.animate([{ transform: place(from) }, { transform: place(next) }], { duration, easing: easeOf(i, way.length) });
+        walk = mine;
+        await mine.finished.catch(() => {}); // cancelled by the next task
+        if (walk !== mine) return;
+        from = next;
+      }
       walk = null;
       onMove?.(to, to);
     }
@@ -165,6 +208,8 @@
       /* Be at the plant at `spot` without a walk, for reduced motion. */
       stand(spot) {
         turn += 1;
+        walk?.cancel();
+        walk = null;
         rest();
         at = standFor(spot, middle, scaleAt(spot.y));
         el.style.transform = place(at);
@@ -180,14 +225,15 @@
         await walkTo(stand, hurry);
         if (mine !== turn) return false;
         rest();
-        const { art = "", ground = "", pose, move, face } = moment ?? TENDING[task] ?? PLAY[task];
+        const job = moment ?? TENDING[task] ?? PLAY[task];
+        const { ground = "", pose, move, face } = job;
         el.dataset.pose = pose ?? (stand.side > 0 ? "right" : "left");
         el.dataset.task = task;
         if (move) el.dataset.move = move;
         if (face) el.dataset.face = face;
         el.style.setProperty("--side", stand.side);
         const turned = (part) => `<g${stand.side > 0 ? "" : ' transform="translate(64 0) scale(-1 1)"'}>${part}</g>`;
-        tool.innerHTML = `${turned(ground)}<g class="fox-held">${turned(art)}</g>`;
+        tool.innerHTML = `${turned(ground)}<g class="fox-held">${turned(held(job))}</g>`;
         onStart?.();
         await still(moment ? MOMENT_MS : TEND_MS);
         if (mine !== turn) return false;
@@ -197,7 +243,7 @@
     };
   }
 
-  const api = { TENDING, PLAY, drawTask, drawPlay, standFor, createGardener };
+  const api = { TENDING, PLAY, drawTask, drawPlay, standFor, wayAround, held, createGardener };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Gardener = api;
 })();

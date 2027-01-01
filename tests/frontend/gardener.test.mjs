@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import gardener from "../../static/gardener.js";
 
-const { TENDING, PLAY, drawTask, drawPlay, standFor } = gardener;
+const { TENDING, PLAY, drawTask, drawPlay, standFor, wayAround, held } = gardener;
 const tasks = Object.keys(TENDING);
 
 test("every task comes once before a repeat, and never twice in a row", () => {
@@ -52,4 +52,27 @@ test("the fox does only what the levels of the valley permit", () => {
   assert.equal(drawPlay(places, { last: "cabin", before: "nap" }, () => 0), "skim"); // no repeat
   assert.equal(drawPlay([{ key: "pond", level: 0 }]), null);
   assert.equal(drawPlay([]), null);
+});
+
+test("a spot can say on which side of it the fox stands", () => {
+  assert.deepEqual(standFor({ x: 150, y: 300, side: 1 }, 200, 0.5), { x: 121, y: 300, scale: 0.5, side: 1 });
+});
+
+test("the fox walks around a box, on the shortest way", () => {
+  const box = { left: 100, right: 300, back: 500, front: 560 };
+  const way = (from, to) => wayAround({ x: from[0], y: from[1] }, { x: to[0], y: to[1] }, box).map(({ x, y }) => [x, y]);
+  assert.deepEqual(way([50, 400], [350, 450]), [[350, 450]]); // behind it: straight
+  assert.deepEqual(way([100, 400], [100, 600]), [[100, 600]]); // along its edge
+  assert.deepEqual(way([80, 510], [320, 510]), [[100, 500], [300, 500], [320, 510]]); // behind
+  assert.deepEqual(way([80, 550], [320, 550]), [[100, 560], [300, 560], [320, 550]]); // in front
+  assert.deepEqual(way([200, 400], [270, 600]), [[300, 500], [300, 560], [270, 600]]);
+  assert.deepEqual(way([60, 480], [180, 590]), [[100, 560], [180, 590]]);
+  assert.deepEqual(way([200, 530], [350, 450]), [[350, 450]]); // it starts in the box
+  assert.deepEqual(wayAround({ x: 0, y: 0 }, { x: 9, y: 9 }), [{ x: 9, y: 9 }]); // no box
+});
+
+test("the paw goes over the thing that the fox holds, but not in a pose of its own", () => {
+  assert.match(held({ art: "<path/>" }), /^<path\/><circle class="fox-paw"/);
+  assert.equal(held({ art: "<path/>", pose: "cheer" }), "<path/>");
+  assert.equal(held({ ground: "<path/>" }), "");
 });

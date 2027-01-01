@@ -2947,7 +2947,7 @@ function openLog(id) {
   resetLogFields();
   for (const kind of document.querySelectorAll(".log-kind")) kind.hidden = kind.id !== id;
   logSteps = [...$(id).querySelectorAll(".log-step")];
-  $("log-flow").showModal();
+  if (!$("log-flow").open) $("log-flow").showModal();
   showLogStep(0);
 }
 
@@ -4008,6 +4008,13 @@ function dropRecipeJob() {
   if (id) void fetchJson(`${RECIPE_URL}/${id}`, { method: "DELETE" }).catch(() => {});
 }
 
+function stopTell() {
+  if (!tellRead) return;
+  tellRead.abort();
+  tellRead = null;
+  setReading("tell", false);
+}
+
 /* The page loads once, after the steps close, so the rewards show once. */
 async function onLogClosed() {
   hidePacket(); // the camera stops
@@ -4018,11 +4025,7 @@ async function onLogClosed() {
     photoRead = null;
     setPhotoReading(false);
   }
-  if (tellRead) {
-    tellRead.abort();
-    tellRead = null;
-    setReading("tell", false);
-  }
+  stopTell();
   if (!tellStale) return;
   tellStale = false;
   try {
@@ -4228,7 +4231,28 @@ function setFoxAsleep(asleep) {
 }
 
 function onSceneTap(ev) {
-  if (foxSleeps && ev.target.closest(".fox-walker")) setFoxAsleep(false);
+  if (!ev.target.closest(".fox-walker")) return;
+  if (foxSleeps) setFoxAsleep(false);
+  else talkToFox();
+}
+
+/* A tap on the fox: log something in a sentence, or say how you are. Without the
+ * model only the second works. */
+function talkToFox() {
+  if ($("place").open) $("place").close();
+  const tells = !document.querySelector('[data-add="tell"]').hidden;
+  openLog(tells ? "log-tell" : "log-coach");
+  $(tells ? "tell-text" : "coach-text").focus();
+}
+
+/* From the sentence to the coach, with the words that are there. */
+function tellFeeling() {
+  const text = $("tell-text").value;
+  cancelSpeech();
+  stopTell();
+  openLog("log-coach");
+  $("coach-text").value = text;
+  $("coach-text").focus();
 }
 
 /* ---- the fox tends the plants --------------------------------------------- */
@@ -4236,8 +4260,10 @@ function onSceneTap(ev) {
 const onToday = () => !trackerEl.hidden && !$("tab-today").hidden && !$("reward").open && !$("place").open;
 const onIsland = () => !trackerEl.hidden && !$("tab-world").hidden && !$("reward").open && !$("place").open;
 
-/* The foot of today's plant, for the bud on the left, in the middle and on the right. */
-const BUD_FEET = [{ x: 164, y: 559 }, { x: 236, y: 559 }, { x: 236, y: 559 }];
+/* The edge of the soil of today's plant, for the bud on the left, in the middle and
+ * on the right. The fox stands beside the soil, and its feet do not go through it. */
+const BUD_FEET = [{ x: 150, y: 562, side: 1 }, { x: 250, y: 562, side: -1 }, { x: 250, y: 562, side: -1 }];
+const PLANT_SOIL = { left: 113, right: 287, back: 530, front: 575 };
 /* The foot of each tree and flower of the Today scene. */
 const SCENE_PLANTS = [[57, 330], [344, 305], [365, 534], [155, 240], [57, 512], [315, 588], [98, 583], [270, 242]].map(([x, y]) => ({ x, y }));
 
@@ -4245,6 +4271,7 @@ const todayFox = createGardener($("garden-fox"), {
   middle: 200,
   speed: 75,
   scaleAt: (y) => 0.55 + ((y - 240) / 317) * 0.427, // smaller at the back
+  around: PLANT_SOIL,
   // Behind today's plant when it goes to or comes from the back of the scene.
   onMove: (from, to) => {
     const behind = Math.min(from.y, to.y) < 545;
@@ -6182,6 +6209,7 @@ async function init() {
       $(`${name}-form`).requestSubmit();
     });
   }
+  $("tell-feel").addEventListener("click", tellFeeling);
   $("tell-manual").addEventListener("click", () => {
     $("log-flow").close();
     $("add-sheet").showModal();

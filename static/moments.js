@@ -7,7 +7,8 @@
  *   not            it does not fit these weathers
  *   pose, face     the arms and the face, as in style.css (data-pose, data-face)
  *   move           how the body moves (data-move in style.css)
- *   art            what the fox holds; it moves with the body
+ *   art            what the fox holds; it moves with the body. Without a `pose`, the
+ *                  paw goes over it at the hand, so the thing must be there
  *   ground         what stays at its place
  * The art is in the units of gardener.js: the right hand is at 64,54, the ground
  * at 80, and the plant, the thing or the animal is on the right. */
@@ -35,7 +36,7 @@
   const hearts = many("note", [[74, 28], [86, 20], [97, 28]], heart);
   const notes = many("note", [[72, 34], [84, 24], [96, 32]], note);
   const puddle = (x, rx = 20) => oval("sea", x, 81, rx, 4.5);
-  const basket = path("line", "M66 62q9-18 18 0") + path("trunk", "M63 62h24l-3 13H66Z");
+  const basket = path("line", "M56 64q9-19 18 0") + path("trunk", "M53 64h24l-3 13H56Z");
   const book = path("red", "M60 46h24v18H60Z") + path("cream", "M62 44h20v17H62Z") + path("line", "M72 45v15");
 
   const MOMENTS = {
@@ -91,8 +92,8 @@
     dew: { time: ["dawn"], not: WET, move: "lean", ground: path("leaf", "M78 80q-2-26 24-30 2 24-24 30Z") + dots("fall sea", 2.4, [[92, 60], [84, 66]]), art: path("cream", "M62 52h10l-2 10h-6Z") },
     cockcrow: { time: ["dawn"], pose: "cheer", face: "laugh", ground: notes },
     starjumps: { time: ["morning"], pose: "cheer", move: "jump" },
-    newspaper: { time: ["morning"], not: WET, art: path("cream", "M40 46h46v28H40Z") + path("edge", "M46 53h14M46 60h14M46 67h14M68 53h12M68 60h12") },
-    brush: { time: ["morning", "night"], face: "laugh", art: act("sweep", path("sea", "M38 47h28v4H38Z") + path("snow", "M36 43h9v5h-9Z")), ground: dots("puff snow", 2, [[30, 46], [36, 50]]) },
+    newspaper: { time: ["morning"], not: WET, art: path("cream", "M60 38h44v28H60Z") + path("edge", "M71 45h10M71 52h10M71 59h10M88 45h10M88 52h10") },
+    brush: { time: ["morning", "night"], face: "laugh", art: act("sweep", path("sea", "M69 54 39 46l-1 4 30 8Z") + path("snow", "M39 47l2-6 8 2-2 6Z")), ground: dots("puff snow", 2, [[30, 46], [36, 50]]) },
     sandwich: { time: ["midday"], not: WET, face: "happy", art: path("gold", "M58 52h24l-4-10H62Z") + path("leaf", "M56 52h28v4H56Z") + path("red", "M58 56h24v3H58Z") + path("gold", "M57 59h26v5H57Z") },
     skiprope: { time: ["midday", "afternoon"], not: WET, pose: "cheer", move: "jump", ground: act("rope", path("line", "M4 46Q-8 88 32 88T60 46"), 0, "32px 44px") },
     hoop: { time: ["midday", "afternoon"], pose: "cheer", move: "wiggle", ground: act("hoop", `<ellipse class="tool-line" style="stroke:var(--island-plant-red)" cx="32" cy="64" rx="27" ry="6"/>`, 0, "32px 64px") },
@@ -115,7 +116,7 @@
     chasetail: { face: "laugh", pose: "rest", move: "spin" },
     somersault: { not: WET, pose: "rest", face: "shut", move: "roll" },
     dance: { pose: "cheer", face: "happy", move: "dance", ground: notes },
-    balloonred: { pose: "right", not: ["thunder"], move: "hop", art: path("line", "M64 54Q70 34 76 20") + oval("red", 78, 4, 13, 16) + path("red", "M78 19l4 5h-8Z") },
+    balloonred: { not: ["thunder"], move: "hop", art: path("line", "M64 54Q70 34 76 20") + oval("red", 78, 4, 13, 16) + path("red", "M78 19l4 5h-8Z") },
     magic: { not: ["thunder"], art: act("sweep", path("dark", "M62 53 82 34l3 3-20 19Z") + path("snow", "M80 36l5-5 3 3-5 5Z")), ground: many("note", [[86, 26], [98, 34], [94, 16]], star) },
     drum: { face: "laugh", move: "wiggle", art: path("red", "M14 58h36v17H14Z") + oval("cream", 32, 58, 18, 5) + act("blade", path("pole", "M64 50 44 57")), ground: notes },
     yoga: { pose: "proud", face: "shut", move: "stretch", ground: path("violet", "M-12 80H76v4H-12Z") },
@@ -123,7 +124,7 @@
     /* ---- the things from the shop, in the valley ---- */
     lantern: { target: "thing:lantern", art: path("pole", "M64 54 80 34") + path("cream", "M74 30h12v8H74Z"), ground: act("glow", dot("gold haze", 92, 20, 16)) + dot("gold", 92, 20, 5) },
     benchrest: { target: "thing:bench", pose: "nap", face: "happy", ground: hearts },
-    kitefly: { target: "thing:kite", not: ["thunder"], pose: "right", face: "laugh", move: "brace" },
+    kitefly: { target: "thing:kite", not: ["thunder"], face: "laugh", move: "brace" },
     balloonwave: { target: "thing:balloon", pose: "wave", move: "hop" },
     marshmallow: { target: "thing:campfire", face: "happy", art: path("pole", "M62 56 98 50") + box("snow", 92, 44, 12, 10, 3) },
     picnicbite: { target: "thing:picnic", face: "happy", art: dot("red", 68, 50, 7) + path("leaf", "M68 43q2-7 8-6-1 6-8 6Z"), ground: dots("hop gold", 1.8, [[64, 60], [72, 60]]) },
@@ -159,16 +160,16 @@
     cloverluck: { target: "plant:moving_forward", pose: "thumb", ground: many("note", [[76, 26], [88, 18], [100, 26]], (x, y) => dots("leaf", 3, [[x - 3, y], [x + 3, y], [x, y - 5]])) },
     lavendersniff: { target: "plant:consistency", pose: "rest", face: "shut", move: "lean", ground: dots("puff violet", 3, [[74, 24], [84, 18], [66, 30]]) },
     dandelionblow: { target: "plant:comeback", pose: "rest", face: "happy", move: "lean", ground: many("blow", [[92, 24], [98, 34], [94, 14], [104, 22]], (x, y) => path("edge", `M${x} ${y}v7`) + dot("snow", x, y, 3)) },
-    toadstooldrum: { target: "plant:explorer", face: "laugh", move: "wiggle", art: act("stab", path("pole", "M62 50 82 36")), ground: notes },
+    toadstooldrum: { target: "plant:explorer", face: "laugh", move: "wiggle", art: act("stab", path("pole", "M57 59 82 36")), ground: notes },
     sunflowerdance: { target: "plant:personal_best", pose: "cheer", face: "happy", move: "sway", ground: act("note", heart(90, 10)) },
     sproutpeptalk: { target: "plant:checkpoint_10", pose: "proud", face: "happy", move: "bow", ground: hearts },
     saplingribbon: { target: "plant:checkpoint_25", art: path("red", "M62 50q12-8 20 2-10 8-20-2ZM82 52q10-10 20-2-8 10-20 2Z") + path("red", "M80 54l-6 14 6-2 2-12 4 12 6 2-6-14Z") },
-    applepick: { target: "plant:checkpoint_50", art: basket, ground: dots("fall red", 4, [[72, 28], [80, 22], [76, 36]]) },
+    applepick: { target: "plant:checkpoint_50", art: basket, ground: dots("fall red", 4, [[74, 30], [82, 24], [78, 38]]) },
     leafpile: { target: "plant:checkpoint_75", pose: "cheer", face: "laugh", move: "jump", ground: path("red", "M-4 82q10-14 24-12t30 2 18 10Z") + path("gold", "M8 82q8-10 20-8t24 8Z") + many("hop", [[4, 72], [30, 70], [54, 72]], leaf) },
     goldenstar: { target: "plant:checkpoint_100", pose: "cheer", face: "happy", move: "jump", ground: many("note", [[72, 20], [90, 6], [104, 20]], (x, y) => star(x, y, 7)) },
-    berrysnack: { target: "plant:meal_7", face: "happy", art: basket + dots("sea", 3.2, [[69, 61], [75, 59], [81, 61]]), ground: dots("hop sea", 2.4, [[88, 50], [94, 54]]) },
+    berrysnack: { target: "plant:meal_7", face: "happy", art: basket + dots("sea", 3.2, [[59, 63], [65, 61], [71, 63]]), ground: dots("hop sea", 2.4, [[88, 50], [94, 54]]) },
     grapejuice: { target: "plant:meal_30", pose: "cheer", face: "laugh", move: "stomp", ground: path("trunk", "M4 62h56l-4 20H8Z") + path("gold", "M4 66h56l-1 4H5Z") + dots("hop violet", 3, [[10, 60], [30, 58], [50, 60]]) },
-    pumpkinlift: { target: "plant:meal_100", face: "shut", move: "shiver", art: act("tug", path("edge", "M62 58H78")), ground: dots("fall sea", 2, [[10, 16], [54, 16]]) },
+    pumpkinlift: { target: "plant:meal_100", face: "shut", move: "shiver", art: act("tug", path("edge", "M62 54H80")), ground: dots("fall sea", 2, [[10, 16], [54, 16]]) },
     pinegarland: { target: "plant:weekly_quests", move: "lean", art: act("sweep", path("line", "M62 54Q78 66 92 46")) + dots("glow gold", 3, [[70, 59], [80, 58], [88, 51]]) },
     tulipbouquet: { target: "plant:weekly_good_days", face: "happy", art: path("leaf", "M64 72 56 46h4l5 18 1-22h4l-1 22 7-17h4Z") + path("red", "M52 46v-9l4 4 3-5 3 5 2-3-2 10Z") + path("gold", "M63 42v-9l4 4 2-4 4 4 1-4v9Z") + path("violet", "M73 47l3-9 3 4 5-2-2 9Z") },
   };
