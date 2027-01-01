@@ -1922,7 +1922,7 @@ async def test_collectibles_shape_and_catalogue_order(auth_client, app):
     items = (await auth_client.get("/api/collectibles")).json()["collectibles"]
     assert [i["key"] for i in items] == [k for k, _ in COLLECTIBLE_CATALOG]
     assert [i["title"] for i in items] == [t for _, t in COLLECTIBLE_CATALOG]
-    assert all(set(i) == {"key", "title", "earned", "unlocked_at"} for i in items)
+    assert all(set(i) == {"key", "title", "how", "earned", "unlocked_at"} for i in items)
     by_key = {i["key"]: i for i in items}
     # Seeded week: first done quest, three checkpoint crosses, 7-day meal run,
     # and both weekly objectives unlock at their seeded dates.

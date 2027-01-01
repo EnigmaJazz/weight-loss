@@ -84,7 +84,7 @@ assert_visibility() {
 assert_island_scene() {
   local theme="$1"
   local got
-  got="$(playwright-cli --raw eval "(() => { const stage = Number(document.querySelector('#world-island').dataset.currentStage); const vis = [...document.querySelectorAll('#world-island .island-stage')].find(s => getComputedStyle(s).display !== 'none'); const fox = vis && vis.querySelector('.island-fox'); const box = fox && fox.getBoundingClientRect(); const x = new XMLHttpRequest(); x.open('GET', '/api/collectibles', false); x.send(); const server = new Set(JSON.parse(x.responseText).collectibles.filter(c => c.earned).map(c => c.key)); const plants = [...document.querySelectorAll('#island-plants .island-plant')]; const keys = plants.map(p => p.dataset.plantKey); const problems = []; if (!box || box.width <= 0 || box.height <= 0) problems.push('no-fox'); if (keys.join() !== ISLAND_PLANT_STAGES[stage - 1].join()) problems.push('plant-set'); if (plants.some(p => (p.dataset.earned === 'true') !== server.has(p.dataset.plantKey))) problems.push('earned-split'); return problems.length ? problems.join(' ') : 'ok ' + plants.length; })()" 2>&1 | tr -d '"')"
+  got="$(playwright-cli --raw eval "(() => { const stage = Number(document.querySelector('#world-island').dataset.currentStage); const vis = [...document.querySelectorAll('#world-island .island-stage')].find(s => getComputedStyle(s).display !== 'none'); const fox = vis && vis.querySelector('.island-fox'); const box = fox && fox.getBoundingClientRect(); const x = new XMLHttpRequest(); x.open('GET', '/api/collectibles', false); x.send(); const server = new Set(JSON.parse(x.responseText).collectibles.filter(c => c.earned).map(c => c.key)); const plants = [...document.querySelectorAll('#island-plants .island-plant')]; const keys = plants.map(p => p.dataset.plantKey); const problems = []; if (!box || box.width <= 0 || box.height <= 0) problems.push('no-fox'); if (keys.join() !== WeightFormat.islandPlants(ISLAND_PLANT_STAGES, stage, server).join()) problems.push('plant-set'); if (plants.some(p => (p.dataset.earned === 'true') !== server.has(p.dataset.plantKey))) problems.push('earned-split'); return problems.length ? problems.join(' ') : 'ok ' + plants.length; })()" 2>&1 | tr -d '"')"
   case "$got" in
     "ok "[1-9]*) step_ok "island scene: fox visible, plant set and earned split match the server ($theme, ${got#ok } plants)" ;;
     *) step_fail "island scene: fox visible, plant set and earned split match the server ($theme, got '$got')" ;;
@@ -993,11 +993,11 @@ collectible_items() {
       consistency) [ "$variant" = "new" ] && e=true ;;
     esac
     if [ "$e" = "true" ] && [ "$key" = "consistency" ]; then
-      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"earned\":true,\"unlocked_at\":\"10/08/26\"}")
+      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"how\":\"How to earn it\",\"earned\":true,\"unlocked_at\":\"10/08/26\"}")
     elif [ "$e" = "true" ]; then
-      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"earned\":true,\"unlocked_at\":\"$date\"}")
+      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"how\":\"How to earn it\",\"earned\":true,\"unlocked_at\":\"$date\"}")
     else
-      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"earned\":false,\"unlocked_at\":null}")
+      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"how\":\"How to earn it\",\"earned\":false,\"unlocked_at\":null}")
     fi
   done
   printf '{"collectibles":[%s]}' "$(IFS=,; printf '%s' "${COLLECTIBLE_ITEMS[*]}")"
@@ -1054,8 +1054,10 @@ WORLD_PLANTS="$(playwright-cli --raw eval "(() => { const plants = [...document.
 playwright-cli route "**/api/collectibles" --body="$COLLECTIBLE_NEW_MOCK" --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1
 sleep 1
-COLLECTIBLE_SEAM="$(playwright-cli --raw eval "collectibleSignals.length + '|' + (document.querySelector('.toast.is-visible')?.textContent.trim() ?? '') + '|' + document.querySelectorAll('.confetti-piece').length" 2>&1 | tr -d '"')"
-[ "${COLLECTIBLE_SEAM%%|*}" = "0" ] && printf '%s' "$COLLECTIBLE_SEAM" | grep -q 'Consistency' && printf '%s' "$COLLECTIBLE_SEAM" | grep -Eq '\|0$' && step_ok "first-earn key consumed once into a collectible toast, no confetti" || step_fail "first-earn key consumed once into a collectible toast (got '$COLLECTIBLE_SEAM')"
+# Consistency is a plant of stage 2 or later: the full-screen reward shows it, and
+# it grows on the island at any stage. A tap opens its row in the list.
+COLLECTIBLE_SEAM="$(playwright-cli --raw eval "(async () => { const shown = [collectibleSignals.length, document.querySelector('#reward').open, document.querySelector('#reward-title').textContent, document.querySelector('#reward-text').textContent, document.querySelectorAll('#reward-plants > g').length]; document.querySelector('#reward-next').click(); const plant = document.querySelector('#island-plants [data-plant-key=consistency]'); shown.push(plant.dataset.earned, 'fresh' in plant.dataset); for (let i = 0; i < 40 && 'fresh' in plant.dataset; i += 1) await wait(100); shown.push('fresh' in plant.dataset); plant.dispatchEvent(new MouseEvent('click', { bubbles: true })); const row = document.querySelector('.collectible-row[data-marked]'); const box = row.getBoundingClientRect(); shown.push(row.dataset.key, box.height > 0 && box.top >= 0 && box.bottom <= innerHeight); return shown.join('|'); })()" 2>&1 | tr -d '"')"
+[ "$COLLECTIBLE_SEAM" = "0|true|New collectible!|Consistency. It grows on your island now.|1|true|true|false|consistency|true" ] && step_ok "a new collectible: reward with its plant, it grows on the island, and a tap opens its row" || step_fail "a new collectible: reward with its plant, it grows on the island, and a tap opens its row (got '$COLLECTIBLE_SEAM')"
 # Failed read: card-scoped error surfaces while the 16 shelf rows stay intact
 # (loadData without reload — no reload before the failure), and the consumed
 # seam never re-signals (drained once, failed read adds nothing).

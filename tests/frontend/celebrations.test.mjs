@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import format from "../../static/format.js";
 
-const { questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations } = format;
+const { questStatusChanged, questReward, rewardScreen, islandPlants, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations } = format;
 const qs = (prev, cur) => questStatusChanged(prev, cur);
 
 test("questStatusChanged suppresses first render, unknown ids, non-done, failed reads", () => {
@@ -38,10 +38,22 @@ test("collectibleKeysetDiff emits newly earned keys only, in current order", () 
   assert.deepEqual(collectibleKeysetDiff(["consistency"], ["consistency", "getting_started", "explorer"]), ["getting_started", "explorer"]);
 });
 
-test("enqueueCelebrations orders quest > level > achievement > weekly/collectible", () => {
+test("enqueueCelebrations orders quest > level > collectible > achievement > weekly", () => {
   assert.deepEqual(enqueueCelebrations([
     { type: "quest_done", questId: 1 }, { type: "weekly_met", goal: "quests" }, { type: "achievement", key: "moving_forward", title: "Moving Forward" }, { type: "level_up", from: 1, to: 2, title: "Sprout" }, { type: "collectible_first_earn", keys: ["consistency"] },
-  ]).map((ev) => ev.type), ["quest_done", "level_up", "achievement", "weekly_met", "collectible_first_earn"]);
+  ]).map((ev) => ev.type), ["quest_done", "level_up", "collectible_first_earn", "achievement", "weekly_met"]);
+});
+
+test("a collectible that is also an achievement gets one celebration", () => {
+  const events = [{ type: "achievement", key: "explorer" }, { type: "achievement", key: "comeback" }, { type: "collectible_first_earn", keys: ["explorer", "meal_7"] }];
+  assert.deepEqual(enqueueCelebrations(events).map((ev) => ev.key ?? ev.keys), [["explorer", "meal_7"], "comeback"]);
+});
+
+test("the island shows the plants of its stage and every earned plant", () => {
+  const stages = [["a"], ["a", "b"], ["a", "b", "c", "d"]];
+  assert.deepEqual(islandPlants(stages, 1, new Set()), ["a"]);
+  assert.deepEqual(islandPlants(stages, 1, new Set(["d"])), ["a", "d"]);
+  assert.deepEqual(islandPlants(stages, 2, new Set(["a", "c"])), ["a", "b", "c"]);
 });
 
 test("enqueueCelebrations stays stable within a tier, suppresses unknown/null, pure", () => {
@@ -76,6 +88,13 @@ test("the last quest of the day gives a Great Day, but not after a skip", () => 
   assert.equal(questReward(before, [quest(1, "done"), quest(2, "done"), quest(3, "done")]).greatDay, true);
   assert.equal(questReward(before, [quest(1, "done"), quest(2, "done"), quest(3, "done")]).xp, 60);
   assert.equal(questReward(before, [quest(1, "done"), quest(2, "skipped"), quest(3, "done")]).greatDay, false);
+});
+
+test("rewardScreen shows a new collectible with its plant", () => {
+  const ev = { type: "collectible_first_earn", keys: ["meal_7"], titles: ["7-Day Meal Streak"] };
+  assert.deepEqual(rewardScreen(ev, 4),
+    { tone: "gold", pose: "cheer", title: "New collectible!", text: "7-Day Meal Streak. It grows on your island now.", stats: [], plants: ["meal_7"] });
+  assert.equal(rewardScreen({ ...ev, keys: ["a", "b"], titles: ["A", "B"] }, 4).title, "2 new collectibles!");
 });
 
 test("rewardScreen names the quest, the Great Day and the new level", () => {

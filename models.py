@@ -574,9 +574,11 @@ class CollectibleFacts:
 
 @dataclass
 class CollectibleState:
-    """One derived collectible token (never persisted)."""
+    """One derived collectible token (never persisted); ``how`` tells the user
+    how to earn it."""
     key: str
     title: str
+    how: str
     earned: bool
     unlocked_at: Optional[str] = None
 

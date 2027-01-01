@@ -906,7 +906,7 @@ async def test_index_html_world_panel_ships_xp_island(client):
 
     # Plant layer (r2a-island-polish Unit 2): an aria-hidden dynamic layer
     # sibling to the keyed artwork defs; #world-latest-earn is fully removed.
-    assert re.search(r'<g id="island-plants" class="island-plants" aria-hidden="true">', world)
+    assert re.search(r'<g id="island-plants" class="island-plants">', world)
     assert re.search(r'<g id="island-plant-defs">', world) is not None
     plant_defs = re.findall(r'<g data-plant-key="([^"]+)">', world)
     assert len(plant_defs) == 16, "island must define exactly 16 plant artworks"
@@ -1618,10 +1618,10 @@ async def test_app_js_ships_world_island_runtime_wiring(client):
         "renderWorld() must reuse prevCollectibleKeys for plant earned state"
     )
     assert re.search(
-        r"function renderIslandPlants\s*\(stageKeys, earnedSet\)", body
-    ), "app.js must define renderIslandPlants(stageKeys, earnedSet)"
+        r"function renderIslandPlants\s*\(stage, earnedSet\)", body
+    ), "app.js must define renderIslandPlants(stage, earnedSet)"
     plants_fn = _js_fn_body(body, "renderIslandPlants")
-    assert "cloneNode(true)" in plants_fn, (
+    assert "plantArt(key)" in plants_fn and "cloneNode(true)" in _js_fn_body(body, "plantArt"), (
         "renderIslandPlants() must clone the keyed <g> definitions"
     )
     assert "dataset.earned" in plants_fn, (
@@ -1819,7 +1819,6 @@ async def test_journey_collectibles_surface(client):
     # layer ships inside the island, and the removed latest-earn accent is gone.
     island = world[world.index("<svg") : world.index("</svg>") + len("</svg>")]
     assert 'id="island-plants"' in island
-    assert 'aria-hidden="true"' in island
     assert "world-latest-earn" not in world, (
         "#world-latest-earn must be fully removed from the World panel"
     )

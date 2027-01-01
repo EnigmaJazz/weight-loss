@@ -571,8 +571,8 @@
               <!-- Plant layer (r2a-island-polish Unit 2): dynamic sibling of the
                    keyed artwork defs below; app.js clones the current stage's
                    plants here. Rendered between ground and stage groups so the
-                   fox/tree stay legible; aria-hidden (decorative). -->
-              <g id="island-plants" class="island-plants" aria-hidden="true"></g>
+                   fox/tree stay legible. A tap opens the list of collectibles. -->
+              <g id="island-plants" class="island-plants"></g>
               <!-- The plants of the last Great Days: app.js draws one for each. -->
               <g id="island-garden"></g>
               <!-- Fox mascot: ONE shared head definition (header tile, PWA
@@ -1657,7 +1657,7 @@
   </dialog>
 
   <dialog id="reward" aria-labelledby="reward-title" aria-describedby="reward-text">
-    <svg class="reward-fox" viewBox="0 0 64 82" aria-hidden="true"><use href="#island-fox-full-symbol"/></svg>
+    <svg class="reward-fox" viewBox="0 0 64 82" aria-hidden="true"><use href="#island-fox-full-symbol" width="64" height="82"/><g id="reward-plants"></g></svg>
     <h2 id="reward-title"></h2>
     <p id="reward-text"></p>
     <dl id="reward-stats"></dl>

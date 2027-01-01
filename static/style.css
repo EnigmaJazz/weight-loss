@@ -1145,6 +1145,14 @@ main {
   fill: none;
 }
 
+.island-plant { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+#island-plants .island-plant .plant-hit { fill: transparent; stroke: none; }
+#island-plants .island-plant:focus-visible .plant-hit { stroke: var(--text); stroke-width: 1.5; }
+.island-stage { pointer-events: none; } /* a tap on a plant behind the fox or the tree */
+.island-plant[data-fresh] .plant-art { transform-box: fill-box; transform-origin: 50% 100%; animation: plant-grow 1.4s ease-out 0.4s backwards; }
+body:has(#reward[open]) .plant-art { animation-play-state: paused; } /* it grows when the user can see it */
+@keyframes plant-grow { from { transform: scale(0); } 60% { transform: scale(1.5); } 80% { transform: scale(0.9); } to { transform: none; } }
+
 /* stage name + progress (static stage-1 defaults; Slice 3 renders live). */
 .island-stage-name {
   margin: var(--space-3) 0 0;
@@ -1843,8 +1851,10 @@ button.link:hover { color: var(--accent); background: none; }
   font-size: 0.9rem;
 }
 .collectible-row:last-child { border-bottom: none; }
-.collectible-title { font-weight: 600; }
+.collectible-title { flex: 1 1 8rem; font-weight: 600; }
+.collectible-title small { display: block; color: var(--muted); font-weight: 400; }
 .collectible-state { margin-left: auto; color: var(--muted); }
+.collectible-row[data-marked] { --mark: color-mix(in srgb, var(--accent) 16%, var(--card)); border-radius: var(--radius-sm, 8px); background: var(--mark); box-shadow: 0 0 0 7px var(--mark); }
 .collectible-row[data-state="earned"] .collectible-state {
   color: var(--accent-dark);
   font-weight: 600;
@@ -2147,9 +2157,11 @@ button.link:hover { color: var(--accent); background: none; }
 #reward[open] { display: flex; flex-direction: column; animation: sheet-up 0.22s ease-out; }
 .reward-fox { flex: 1 1 0; min-height: 120px; max-height: 44vh; width: min(56vw, 230px); margin: auto; animation: reward-cheer 0.7s ease-in-out infinite alternate; }
 @keyframes reward-cheer { from { transform: rotate(-3deg); } to { transform: translateY(-22px) rotate(3deg); } }
+#reward:not([data-plants="0"]) .reward-fox { width: min(86vw, 380px); }
 #reward-title { margin: 0; color: inherit; font-size: 2.4rem; line-height: 1.15; }
 #reward-text { margin: 4px 0 0; font-size: 1.15rem; }
 #reward-stats { display: flex; gap: 12px; margin: 22px 0; }
+#reward-stats:empty { margin-bottom: 0; }
 #reward-stats > div { flex: 1; padding: 10px 6px; border-radius: var(--radius-lg); background: var(--card); color: var(--text); }
 #reward-stats dd { margin: 0; font-size: 1.75rem; font-weight: 600; line-height: 1.15; }
 #reward-next { width: 100%; min-height: 56px; margin: 0; background: #ffffff; color: #1f2933; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); font-size: 1.15rem; }
@@ -2267,6 +2279,7 @@ a:focus-visible,
   .island-fox,
   .island-plants,
   .island-plant,
+  .plant-art,
   .collectible-art {
     animation: none !important;
     transition: none !important;
