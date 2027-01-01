@@ -33,7 +33,7 @@
     '<rect class="island-sky" width="360" height="440"/>',
     path("island-sky-low", "M0 90Q180 60 360 90V240H0Z"),
     `<g class="scene-sun" style="--mid:180px;--reach:145px;--low:160px;--rise:104px">${dot("island-sun-halo", 0, 0, 34)}${dot("island-sun", 0, 0, 22)}</g>`,
-    night("night-sky", 0, 0, 360, 200), night("night-moon", moonX - 42, moonY - 42, 84),
+    night("night-sky", 0, 0, 360, 200), night("night-moon", moonX - 42, moonY - 42, 84), '<use class="sky-clouds" href="#sky-clouds" x="-8" y="-6" width="376" height="78"/>',
   ].join("");
 
   /* ---- the lookout ------------------------------------------------------- */

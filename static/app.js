@@ -28,7 +28,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 const { foxAsleep, fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardener;
 const { drawPlace, foxScale, PLACE_SPOTS } = globalThis.Places;
-const { NIGHT, skyAt } = globalThis.Sky;
+const { NIGHT, skyAt, weatherLook, weatherArt } = globalThis.Sky;
 const {
   normalizeUsername,
   validateUsername,
@@ -254,6 +254,11 @@ function forgetProgress() {
   prevValley = valleyLast = valleyVisitor = prevAlbum = null;
   $("place").close();
   renderShop({ open: false, acorns: 0, items: [] });
+  skyAsked = 0;
+  showSky(null);
+  localStorage.removeItem("sky-phone");
+  $("sky-form").reset();
+  $("sky-towns").replaceChildren();
   $("delete-form").reset();
   $("friend-form").reset();
   showFriendCode("");
@@ -271,6 +276,7 @@ function showTracker() {
   onboardingScreen.hidden = true;
   trackerEl.hidden = false;
   setSignedInFrame(true);
+  refreshSky();
   // A fresh login always lands on the Today tab.
   switchTab("today");
 }
@@ -4062,15 +4068,130 @@ function drawPlantState() {
 /* ---- the sky of the day, and the night when the fox sleeps ---------------- */
 
 const DEFAULT_BEDTIME = "22:00";
-const SCENES = ["garden-map", "world-island", "valley", "place-scene"];
+/* Each scene with the box that its weather fills, and the size of a drop. */
+const WEATHER_BOXES = {
+  "garden-map": [[-100, -60, 600, 680], 1],
+  "world-island": [[0, 0, 240, 150], 0.4],
+  valley: [[0, 0, 360, 330], 0.6],
+  "place-scene": [[0, 0, 360, 440], 0.8],
+};
+const SCENES = Object.keys(WEATHER_BOXES);
 let foxSleeps = false;
 
 const foxBedtime = () => localStorage.getItem("fox-bedtime") ?? DEFAULT_BEDTIME;
 
+/* The place and the weather of the sky: { place, weather }, and when they came. */
+let skyNow = null;
+let skyAsked = 0;
+const SKY_MS = 30 * 60_000;
+const SKY_WORDS = { clear: "clear sky", partly: "some clouds", cloudy: "cloudy", fog: "fog", rain: "rain", snow: "snow", thunder: "thunder" };
+const usesPhone = () => localStorage.getItem("sky-phone") === "1";
+
+const phoneSpot = () => new Promise((resolve, reject) => {
+  if (!navigator.geolocation) reject(new Error("no location"));
+  else navigator.geolocation.getCurrentPosition(({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude }), reject, { maximumAge: SKY_MS, timeout: 15_000 });
+});
+/* Only a rough place leaves the phone. */
+const rough = (degrees) => Math.round(degrees * 10) / 10;
+
+function showSky(sky) {
+  skyNow = sky;
+  const { place, weather } = sky ?? {};
+  const where = place && (place.name ?? "At this phone");
+  $("sky-now").textContent = place ? `${where}: ${weather ? SKY_WORDS[weather.sky] : "the weather is not available now"}.` : "No place yet. The sky uses the time in the middle of England.";
+  $("sky-forget").hidden = !place?.name;
+  $("sky-phone").checked = usesPhone();
+  drawSky();
+}
+
+/* The phone gives the place when the user chose that; if it cannot, the town does. */
+async function loadSky() {
+  skyAsked = Date.now();
+  const mine = skyAsked;
+  let sky = null;
+  try {
+    if (usesPhone()) {
+      const spot = await phoneSpot().catch(() => null);
+      if (spot) sky = await postJson("/api/sky/here", { lat: rough(spot.lat), lon: rough(spot.lon) });
+    }
+    sky ??= await fetchJson("/api/sky");
+  } catch {
+    return; // the last sky stays until the next try
+  }
+  if (mine === skyAsked && !trackerEl.hidden) showSky(sky);
+}
+
+function refreshSky() {
+  if (!document.hidden && !trackerEl.hidden && Date.now() - skyAsked > SKY_MS) void loadSky();
+}
+
+async function findTowns(ev) {
+  ev.preventDefault();
+  const list = $("sky-towns");
+  list.replaceChildren();
+  try {
+    const { towns } = await postJson("/api/sky/towns", { name: $("sky-town").value.trim() });
+    if (!towns.length) $("sky-now").textContent = "No town has that name. Check the spelling.";
+    list.append(...towns.map((town) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary";
+      button.textContent = [town.name, town.area].filter(Boolean).join(", ");
+      button.addEventListener("click", () => chooseTown(town));
+      return button;
+    }));
+    list.querySelector("button")?.focus();
+  } catch {
+    $("sky-now").textContent = "The search is not available now. Try again later.";
+  }
+}
+
+async function chooseTown({ name, lat, lon }) {
+  await changeSky(() => postJson("/api/sky/place", { name, lat, lon }, "PUT"));
+}
+
+/* A town takes the place of the location of the phone. */
+async function changeSky(send) {
+  try {
+    const sky = await send();
+    localStorage.removeItem("sky-phone");
+    skyAsked = Date.now();
+    $("sky-form").reset();
+    $("sky-towns").replaceChildren();
+    showSky(sky);
+    $("sky-town").focus({ preventScroll: true });
+  } catch {
+    $("sky-now").textContent = "The change was not saved. Try again.";
+  }
+}
+
+async function onPhoneChoice(ev) {
+  if (!ev.target.checked) {
+    localStorage.removeItem("sky-phone");
+    return loadSky();
+  }
+  $("sky-now").textContent = "The phone looks for its location.";
+  try {
+    await phoneSpot();
+  } catch {
+    showSky(skyNow);
+    $("sky-now").textContent = "The phone did not give its location. Permit it in the settings of the phone, or type a town.";
+    return undefined;
+  }
+  localStorage.setItem("sky-phone", "1");
+  return loadSky();
+}
+
 /* The colours and the sun of this moment. While the fox sleeps, it is night. */
 function drawSky() {
-  const sky = foxSleeps ? NIGHT : skyAt(Date.now());
-  const mix = (part) => `color-mix(in oklab, var(--sky-${sky.from}-${part}), var(--sky-${sky.to}-${part}) ${(sky.mix * 100).toFixed(1)}%)`;
+  const sky = foxSleeps ? NIGHT : skyAt(Date.now(), skyNow?.place ?? undefined);
+  const weather = skyNow?.weather?.sky ?? "";
+  const { grey, clear } = weatherLook(weather);
+  const greys = { top: "--grey-sky", low: "--grey-sky", cloud: "--grey-cloud" };
+  const mix = (part) => {
+    const color = `color-mix(in oklab, var(--sky-${sky.from}-${part}), var(--sky-${sky.to}-${part}) ${(sky.mix * 100).toFixed(1)}%)`;
+    return grey && greys[part] ? `color-mix(in oklab, ${color}, var(${greys[part]}) ${grey * 100}%)` : color;
+  };
   for (const id of SCENES) {
     const scene = $(id);
     for (const part of ["top", "low", "cloud", "sun"]) scene.style.setProperty(`--sky-${part}`, mix(part));
@@ -4080,6 +4201,11 @@ function drawSky() {
     scene.style.setProperty("--sun-h", sky.sunH.toFixed(3));
     scene.toggleAttribute("data-dark", sky.night > 0);
     scene.toggleAttribute("data-sun", sky.sunUp);
+    scene.style.setProperty("--clear", clear);
+    scene.style.setProperty("--drift", `${Math.max(5, 24 - (skyNow?.weather?.wind_kmh ?? 0) / 2)}s`);
+    if ((scene.dataset.weather ?? "") === weather) continue;
+    scene.dataset.weather = weather;
+    scene.querySelector(".scene-weather").innerHTML = weatherArt(weather, ...WEATHER_BOXES[id]);
   }
 }
 
@@ -6025,8 +6151,15 @@ async function init() {
     drawNight();
   });
   drawNight();
-  setInterval(drawNight, 60_000);
-  document.addEventListener("visibilitychange", drawNight);
+  const onMinute = () => {
+    drawNight();
+    refreshSky();
+  };
+  setInterval(onMinute, 60_000);
+  document.addEventListener("visibilitychange", onMinute);
+  $("sky-form").addEventListener("submit", findTowns);
+  $("sky-phone").addEventListener("change", onPhoneChoice);
+  $("sky-forget").addEventListener("click", () => changeSky(() => fetchJson("/api/sky/place", { method: "DELETE" })));
   $("valley").addEventListener("click", (ev) => openPlace(ev.target.closest(".valley-place")?.dataset.place));
   $("valley").addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" && ev.key !== " ") return;

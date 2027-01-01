@@ -361,6 +361,16 @@ body {
   --island-plant-red-shade: color-mix(in oklab, var(--night-plant-red-shade) var(--dark, 0%), var(--day-plant-red-shade));
 }
 [data-theme="dark"] .scene { --soft: calc(35% * (1 - var(--night, 0))); }
+/* The weather: --grey is how much of the sky is cloud, --clear how much of the sun and the stars shows. */
+.scene { --grey-sky: color-mix(in oklab, #20273d var(--dark, 0%), #9aabba); --grey-cloud: color-mix(in oklab, #2c3550 var(--dark, 0%), #c9d3dc); --snow: color-mix(in oklab, #5d6e96 var(--dark, 0%), #f3f8ff); --rain: color-mix(in oklab, #7d96c4 var(--dark, 0%), #5f8fbd); }
+.scene:is([data-weather="rain"], [data-weather="thunder"]) { --grey-cloud: color-mix(in oklab, #262e47 var(--dark, 0%), #8795a5); }
+.scene[data-weather="snow"] {
+  --island-ground: color-mix(in oklab, var(--snow) 72%, var(--day-ground));
+  --island-ground-light: color-mix(in oklab, var(--snow) 90%, var(--day-ground-light));
+  --island-ground-shade: color-mix(in oklab, var(--snow) 50%, var(--night-ground-light));
+  --island-foliage-light: color-mix(in oklab, var(--snow) 60%, var(--day-foliage-light));
+  --island-hill-far: color-mix(in oklab, var(--snow) 60%, var(--night-hill-far));
+}
 
 /* Accent colour swatch previews — each swatch uses its own CSS token so the
  * preview circle always shows the correct colour regardless of the selected
@@ -1274,9 +1284,26 @@ main {
 /* data-dark: the first stars are out. --night is 1 when all of them are. */
 .night-only, .scene[data-dark] .island-bird, .scene:not([data-sun]) .scene-sun { display: none; }
 [data-dark] .night-only { display: inline; opacity: var(--night, 0); pointer-events: none; }
-.island-stars { opacity: var(--night, 0); }
+.island-stars { opacity: calc(var(--night, 0) * var(--clear, 1)); }
+[data-dark] .night-only:is([href="#night-sky"], [href="#night-moon"], .night-glint) { opacity: calc(var(--night, 0) * var(--clear, 1)); }
 /* The sun goes along an arc; each scene says where its arc is. */
-.scene-sun { transform: translate(calc(var(--mid) + var(--sun-x, 0) * var(--reach)), calc(var(--low) - var(--sun-h, 1) * var(--rise))); }
+.scene-sun { transform: translate(calc(var(--mid) + var(--sun-x, 0) * var(--reach)), calc(var(--low) - var(--sun-h, 1) * var(--rise))); opacity: var(--clear, 1); }
+.sky-clouds { display: none; }
+.scene:is([data-weather="cloudy"], [data-weather="fog"], [data-weather="rain"], [data-weather="snow"], [data-weather="thunder"]) .sky-clouds { display: inline; animation: sky-clouds var(--drift, 20s) ease-in-out infinite alternate; }
+@keyframes sky-clouds { from { transform: translateX(-1.5%); } to { transform: translateX(1.5%); } }
+.scene-weather { pointer-events: none; }
+.weather-rain { fill: none; stroke: var(--rain); stroke-linecap: round; stroke-opacity: 0.75; animation: weather-fall 0.75s linear calc(var(--n) * -0.25s) infinite; }
+.weather-snow { fill: white; fill-opacity: 0.9; animation: weather-fall 5.4s linear calc(var(--n) * -1.8s) infinite; }
+@keyframes weather-fall { 0% { transform: translate(calc(var(--fall) * 0.22), calc(var(--fall) * -1)); opacity: 0; } 20%, 80% { opacity: 1; } 100% { transform: translate(calc(var(--fall) * -0.22), var(--fall)); opacity: 0; } }
+.weather-fog { fill: var(--grey-cloud); fill-opacity: 0.5; animation: weather-fog 14s ease-in-out calc(var(--n) * -5s) infinite alternate; }
+@keyframes weather-fog { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
+/* One slow glow, not a flash. */
+.weather-bolt { fill: var(--island-plant-gold); opacity: 0; animation: weather-bolt 9s ease-in-out infinite; }
+@keyframes weather-bolt { 0%, 84%, 100% { opacity: 0; } 90%, 94% { opacity: 0.9; } }
+.sky-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+#sky-towns { display: grid; gap: var(--space-2); margin: var(--space-2) 0; }
+#sky-towns:empty { display: none; }
+#sky-hint a { color: inherit; }
 .night-moon { fill: var(--night-moon); }
 .night-moon-shade { fill: var(--night-moon-shade); }
 .night-moon-halo { fill: var(--night-moon); opacity: 0.08; }

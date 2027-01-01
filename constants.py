@@ -19,6 +19,12 @@ DB_PATH = os.environ.get("WEIGHT_LOSS_DB", str(BASE_DIR / "weight_loss.db"))
 VAPID_KEYS_PATH = os.environ.get(
     "WEIGHT_LOSS_VAPID_KEYS", str(BASE_DIR / "vapid_keys.json")
 )
+# The weather of the sky (weather.py), in seconds.
+WEATHER_KEEP_S = 60 * 60
+WEATHER_RETRY_S = 10 * 60  # after a fault of the service
+WEATHER_TIMEOUT_S = 8
+WEATHER_MAX_PLACES = 50  # kept in memory
+SKY_REQUESTS_PER_HOUR = 40  # searches and new places, for each user
 # The list of packet foods (packet_list.py). Without the file the scan is off.
 PACKET_LIST_PATH = os.environ.get(
     "WEIGHT_LOSS_PACKET_LIST", str(BASE_DIR / "packet_list.db")

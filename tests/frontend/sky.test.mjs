@@ -51,3 +51,16 @@ test("the sun is high at noon and gone at night", () => {
   const night = skyAt(Date.parse("2027-01-01T22:00Z"), London);
   assert.ok(!night.sunUp && night.dark === 1 && night.night === 1);
 });
+
+test("each weather of the server has a look, and only some have drops", () => {
+  const { LOOKS, weatherLook, weatherArt } = createRequire(import.meta.url)("../../static/sky.js");
+  const box = [0, 0, 240, 150];
+  assert.deepEqual(Object.keys(LOOKS).sort(), ["clear", "cloudy", "fog", "partly", "rain", "snow", "thunder"]);
+  assert.equal(weatherLook("frogs"), LOOKS.clear);
+  for (const sky of ["clear", "partly", "cloudy", ""]) assert.equal(weatherArt(sky, box, 0.4), "");
+  for (const sky of ["rain", "snow", "fog", "thunder"]) {
+    const art = weatherArt(sky, box, 0.4);
+    assert.match(art, new RegExp(`weather-${sky === "thunder" ? "bolt" : sky}`));
+    assert.doesNotMatch(art, /NaN|undefined/);
+  }
+});
