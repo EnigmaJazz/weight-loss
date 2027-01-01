@@ -19,6 +19,6 @@ function curveLength(d) {
 
 test("every fox arm has the same length in every pose", () => {
   const arms = [...html.matchAll(/class="fox-arm" d="([^"]+)"/g)].map((m) => curveLength(m[1]));
-  assert.equal(arms.length, 16);
+  assert.equal(arms.length, 20);
   for (const length of arms) assert.ok(Math.abs(length - 21) < 0.3, `arm of ${length.toFixed(1)}`);
 });

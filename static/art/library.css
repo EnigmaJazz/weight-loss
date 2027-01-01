@@ -376,6 +376,36 @@
   --island-plant-brown: #b07848;
   --island-plant-brown-shade: #8a5a33;
 }
+/* The library plants keep a thin edge; the plants in the app have none. */
+.ip-green, .ip-green-deep, .ip-cream, .ip-coral, .ip-red, .ip-gold,
+.ip-purple, .ip-blue, .ip-tan {
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ip-green { fill: var(--island-plant-green); stroke: var(--island-plant-green-shade); }
+.ip-green-deep { fill: var(--island-plant-green-deep); stroke: var(--island-plant-green-deep-shade); }
+.ip-cream { fill: var(--island-plant-cream); stroke: var(--island-plant-cream-shade); }
+.ip-coral { fill: var(--island-plant-coral); stroke: var(--island-plant-coral-shade); }
+.ip-red { fill: var(--island-plant-red); stroke: var(--island-plant-red-shade); }
+.ip-gold { fill: var(--island-plant-gold); stroke: var(--island-plant-gold-shade); }
+.ip-purple { fill: var(--island-plant-purple); stroke: var(--island-plant-purple-shade); }
+.ip-blue { fill: var(--island-plant-blue); stroke: var(--island-plant-blue-shade); }
+.ip-tan { fill: var(--island-plant-tan); stroke: var(--island-plant-tan-shade); }
+.ip-stem {
+  fill: none;
+  stroke: var(--island-plant-green-shade);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.ip-line {
+  fill: none;
+  stroke: var(--island-plant-outline);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .ip-pink, .ip-orange, .ip-snow, .ip-ice, .ip-teal, .ip-brown {
   stroke-width: 0.8;
   stroke-linejoin: round;

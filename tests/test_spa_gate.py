@@ -1874,15 +1874,17 @@ async def test_journey_collectibles_surface(client):
             "collectible CSS must be token-only (no hex literals)"
         )
     # Shelf art styling (r2a-island-polish): the inline SVG is sized to its
-    # 20x28 box, locked rows silhouette descendant fills to --island-plant-locked
-    # exactly like the island layer (outline retained), and the obsolete
+    # 20x28 box, one rule gives locked rows and locked island plants the two
+    # locked tones, and the obsolete
     # medallion disc / ::after dot are gone.
     assert re.search(r"\.collectible-art\s*\{\s*display:\s*inline-flex", sheet) is not None
     assert re.search(r"\.collectible-art svg\s*\{\s*display:\s*block", sheet) is not None
-    assert re.search(
-        r'\.collectible-row\[data-state="locked"\]\s+\.collectible-art\s*\*\s*\{\s*fill:\s*var\(--island-plant-locked\)',
-        sheet,
-    ) is not None, "locked collectible art must silhouette via --island-plant-locked"
+    locked = re.search(
+        r'\.collectible-row\[data-state="locked"\] \.collectible-art,\s*#island-plants \.island-plant\[data-earned="false"\] \{([^}]*)}', sheet
+    )
+    assert locked is not None, "one rule must give locked plants the locked tones"
+    used = set(re.findall(r"^\.ip-[a-z-]+[^{]*\{[^}]*var\((--island-plant-[a-z-]+)\)", sheet, re.M))
+    assert used and used <= set(re.findall(r"(--island-plant-[a-z-]+): var\(--island-plant-locked(?:-shade)?\);", locked.group(1)))
     assert not re.search(r"\.collectible[a-z-]*::after", sheet), (
         "collectible art must not depend on ::after"
     )

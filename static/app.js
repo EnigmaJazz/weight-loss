@@ -4580,21 +4580,21 @@ const ISLAND_PLANT_STAGES = [
  * because the plant layer renders below the stage groups. */
 const ISLAND_PLANT_PLACEMENT = {
   getting_started: [28, 112, 0.85, -3],
-  moving_forward: [55, 132, 1.05, 4],
+  moving_forward: [62, 131, 0.95, 4],
   consistency: [44, 107, 0.72, 5],
   comeback: [118, 103, 0.7, -2],
   explorer: [76, 123, 0.85, 3],
   personal_best: [184, 135, 1.1, 2],
   checkpoint_10: [90, 118, 1.0, 2],
   checkpoint_25: [196, 106, 0.74, -5],
-  checkpoint_50: [144, 120, 0.95, -2],
-  checkpoint_75: [156, 136, 1.05, -5],
-  checkpoint_100: [38, 135, 0.98, 3],
-  meal_7: [168, 134, 1.05, -4],
+  checkpoint_50: [150, 117, 0.9, 0],
+  checkpoint_75: [146, 137, 1.05, -2],
+  checkpoint_100: [37, 135, 1.05, 0],
+  meal_7: [166, 133, 1.0, 0],
   meal_30: [128, 119, 0.88, 4],
-  meal_100: [112, 137, 1.05, -4],
+  meal_100: [114, 138, 0.95, 0],
   weekly_quests: [210, 111, 0.8, 3],
-  weekly_good_days: [103, 124, 0.82, -3],
+  weekly_good_days: [100, 128, 0.85, -3],
 };
 
 let collectibleTitles = new Map();
@@ -4615,7 +4615,8 @@ function renderIslandPlants(stage, earnedSet) {
   const layer = $("island-plants");
   const focused = document.activeElement?.closest?.(".island-plant")?.dataset.plantKey;
   layer.replaceChildren();
-  for (const key of islandPlants(ISLAND_PLANT_STAGES, stage, earnedSet)) {
+  const depth = (key) => ISLAND_PLANT_PLACEMENT[key][1]; // a plant in front covers the one behind it
+  for (const key of [...islandPlants(ISLAND_PLANT_STAGES, stage, earnedSet)].sort((a, b) => depth(a) - depth(b))) {
     const art = plantArt(key);
     if (!art) continue;
     art.classList.add("plant-art");

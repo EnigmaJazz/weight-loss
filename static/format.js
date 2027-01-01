@@ -449,7 +449,7 @@
     if (ev.type === "level_up") {
       return {
         tone: "gold",
-        pose: "cheer",
+        pose: "proud",
         title: `Level ${ev.to}!`,
         text: `Your title is ${ev.title}.`,
         stats: [["Total XP", ev.totalXp.toLocaleString("en-GB")], ["XP to next level", (ev.nextLevelAt - ev.totalXp).toLocaleString("en-GB")]],
