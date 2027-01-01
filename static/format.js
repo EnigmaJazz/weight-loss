@@ -279,6 +279,23 @@
     return curEarned > prevEarned ? "fire" : "suppress";
   }
 
+  const SLEEP_MS = 12 * 3600 * 1000;
+
+  /** True while the fox sleeps: from the bedtime ("22:00", or empty for never)
+   * or from the moment that the user put it to bed (`sleptAt`), until the user
+   * wakes it (`wokeAt`) or 12 hours are over. All moments are in milliseconds. */
+  function foxAsleep({ bedtime, sleptAt, wokeAt, now }) {
+    let start = sleptAt || 0;
+    const [, hours, minutes] = /^(\d\d):(\d\d)$/.exec(bedtime ?? "") ?? [];
+    if (hours) {
+      const bed = new Date(now);
+      bed.setHours(Number(hours), Number(minutes), 0, 0);
+      if (bed.getTime() > now) bed.setDate(bed.getDate() - 1);
+      start = Math.max(start, bed.getTime());
+    }
+    return start > (wokeAt || 0) && now - start < SLEEP_MS;
+  }
+
   /** Resolve a three-state theme preference to a concrete light/dark choice.
    * An explicit light/dark pref always wins; "system" (or any unknown pref)
    * follows the OS color scheme via systemPref ("dark" | "light"); an
@@ -449,7 +466,7 @@
     if (ev.type === "level_up") {
       return {
         tone: "gold",
-        pose: "cheer",
+        pose: "proud",
         title: `Level ${ev.to}!`,
         text: `Your title is ${ev.title}.`,
         stats: [["Total XP", ev.totalXp.toLocaleString("en-GB")], ["XP to next level", (ev.nextLevelAt - ev.totalXp).toLocaleString("en-GB")]],
@@ -572,7 +589,7 @@
   /** One celebration for each place that has a higher level than at the last read. */
   function newValleyLevels(previous, current) {
     const before = new Map((previous ?? []).map(({ key, level }) => [key, level]));
-    return current.filter(({ key, level }) => level > (before.get(key) ?? level)).map(({ name, level }) => ({ type: "valley_level", name, level }));
+    return current.filter(({ key, level }) => level > (before.get(key) ?? level)).map(({ key, name, level }) => ({ type: "valley_level", key, name, level }));
   }
 
   /** One message for each animal that came for the first time since the last read. */
@@ -942,7 +959,7 @@
     ].join("");
   }
 
-  const api = { islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { foxAsleep, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

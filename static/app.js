@@ -25,8 +25,9 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
+const { foxAsleep, fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardener;
+const { drawPlace, foxScale, PLACE_SPOTS } = globalThis.Places;
 const {
   normalizeUsername,
   validateUsername,
@@ -101,7 +102,7 @@ async function showCelebration(ev) {
   const show = {
     achievement: () => { if (!reducedMotion()) fireConfetti(); toast(`Achievement unlocked: ${ev.title}`); },
     weekly_met: () => toast(ev.goal === "quests" ? "Weekly quests met! +40 XP" : "Good days met! +40 XP"),
-    valley_level: () => { if (!reducedMotion()) fireConfetti(); toast(`Your valley grows: ${ev.name}, level ${ev.level}`); },
+    valley_level: () => { if (!reducedMotion()) fireConfetti(); toast(`Your valley grows: ${ev.name}, level ${ev.level}`, () => openPlace(ev.key)); },
     valley_visitor: () => toast(`A new animal in your valley: ${ev.name}`),
     new_record: () => toast(`New record: ${ev.label}, ${ev.value}`),
   }[ev.type];
@@ -249,7 +250,8 @@ function forgetProgress() {
   celebrationQueue = [];
   freshBuds.clear();
   gardenDay = null;
-  valleyPlace = prevValley = valleyLast = valleyVisitor = prevAlbum = null;
+  prevValley = valleyLast = valleyVisitor = prevAlbum = null;
+  $("place").close();
   renderShop({ open: false, acorns: 0, items: [] });
   $("delete-form").reset();
   $("friend-form").reset();
@@ -4053,13 +4055,46 @@ function drawPlantState() {
   $("plant-root").dataset.state = state.inBloom && !freshBuds.size ? "bloom" : "growing";
   $("plant-root").setAttribute("aria-label", `Today's plant, ${done} of ${plantQuests.length} buds in bloom`);
   setFoxMood();
-  $("garden-say").textContent = state.say;
+  $("garden-say").textContent = foxSleeps ? "Shh, the fox is asleep." : state.say;
+}
+
+/* ---- night: the scenes are dark and the fox sleeps ------------------------ */
+
+const DEFAULT_BEDTIME = "22:00";
+const NIGHT_SCENES = ["garden-map", "world-island", "valley", "place-scene"];
+let foxSleeps = false;
+
+const foxBedtime = () => localStorage.getItem("fox-bedtime") ?? DEFAULT_BEDTIME;
+
+/* The scenes take the tokens of the dark theme; the page keeps its own theme. */
+function drawNight() {
+  const before = foxSleeps;
+  const moment = (key) => Number(localStorage.getItem(key));
+  foxSleeps = foxAsleep({ bedtime: foxBedtime(), sleptAt: moment("fox-slept-at"), wokeAt: moment("fox-woke-at"), now: Date.now() });
+  if (foxSleeps === before) return;
+  for (const id of NIGHT_SCENES) {
+    $(id).toggleAttribute("data-asleep", foxSleeps);
+    if (foxSleeps) $(id).dataset.theme = "dark";
+    else delete $(id).dataset.theme;
+  }
+  $("wake-fox").hidden = !foxSleeps;
+  $("fox-bed").textContent = foxSleeps ? "Wake the fox" : "Put the fox to bed";
+  drawPlantState();
+}
+
+function setFoxAsleep(asleep) {
+  localStorage.setItem(asleep ? "fox-slept-at" : "fox-woke-at", Date.now());
+  drawNight();
+}
+
+function onSceneTap(ev) {
+  if (foxSleeps && ev.target.closest(".fox-walker")) setFoxAsleep(false);
 }
 
 /* ---- the fox tends the plants --------------------------------------------- */
 
-const onToday = () => !trackerEl.hidden && !$("tab-today").hidden && !$("reward").open;
-const onIsland = () => !trackerEl.hidden && !$("tab-world").hidden && !$("reward").open;
+const onToday = () => !trackerEl.hidden && !$("tab-today").hidden && !$("reward").open && !$("place").open;
+const onIsland = () => !trackerEl.hidden && !$("tab-world").hidden && !$("reward").open && !$("place").open;
 
 /* The foot of today's plant, for the bud on the left, in the middle and on the right. */
 const BUD_FEET = [{ x: 164, y: 559 }, { x: 236, y: 559 }, { x: 236, y: 559 }];
@@ -4140,7 +4175,7 @@ async function openFreshBuds() {
     while (freshBuds.size && onToday()) {
       const [id] = freshBuds;
       const spot = BUD_FEET[plantQuests.findIndex((q) => q.id === id)];
-      if (spot && !reducedMotion()) {
+      if (spot && !reducedMotion() && !foxSleeps) {
         const task = nextTask();
         $("garden-say").textContent = TENDING[task].say;
         await todayFox.tend(spot, task, true);
@@ -4160,7 +4195,7 @@ async function openFreshBuds() {
 async function roam() {
   for (;;) {
     await wait(4000 + Math.random() * 4000);
-    if (document.hidden || reducedMotion() || tending) continue;
+    if (document.hidden || reducedMotion() || tending || foxSleeps) continue;
     const island = onIsland();
     if (!island && (!onToday() || recipeJob?.state === "reading")) continue; // it stays with its book
     const card = ["recipe-job", "shared-meal", "day-offer"].some((id) => !$(id).hidden);
@@ -4578,21 +4613,21 @@ const ISLAND_PLANT_STAGES = [
  * because the plant layer renders below the stage groups. */
 const ISLAND_PLANT_PLACEMENT = {
   getting_started: [28, 112, 0.85, -3],
-  moving_forward: [55, 132, 1.05, 4],
+  moving_forward: [62, 131, 0.95, 4],
   consistency: [44, 107, 0.72, 5],
   comeback: [118, 103, 0.7, -2],
   explorer: [76, 123, 0.85, 3],
   personal_best: [184, 135, 1.1, 2],
   checkpoint_10: [90, 118, 1.0, 2],
   checkpoint_25: [196, 106, 0.74, -5],
-  checkpoint_50: [144, 120, 0.95, -2],
-  checkpoint_75: [156, 136, 1.05, -5],
-  checkpoint_100: [38, 135, 0.98, 3],
-  meal_7: [168, 134, 1.05, -4],
+  checkpoint_50: [150, 117, 0.9, 0],
+  checkpoint_75: [146, 137, 1.05, -2],
+  checkpoint_100: [37, 135, 1.05, 0],
+  meal_7: [166, 133, 1.0, 0],
   meal_30: [128, 119, 0.88, 4],
-  meal_100: [112, 137, 1.05, -4],
+  meal_100: [114, 138, 0.95, 0],
   weekly_quests: [210, 111, 0.8, 3],
-  weekly_good_days: [103, 124, 0.82, -3],
+  weekly_good_days: [100, 128, 0.85, -3],
 };
 
 let collectibleTitles = new Map();
@@ -4613,7 +4648,8 @@ function renderIslandPlants(stage, earnedSet) {
   const layer = $("island-plants");
   const focused = document.activeElement?.closest?.(".island-plant")?.dataset.plantKey;
   layer.replaceChildren();
-  for (const key of islandPlants(ISLAND_PLANT_STAGES, stage, earnedSet)) {
+  const depth = (key) => ISLAND_PLANT_PLACEMENT[key][1]; // a plant in front covers the one behind it
+  for (const key of [...islandPlants(ISLAND_PLANT_STAGES, stage, earnedSet)].sort((a, b) => depth(a) - depth(b))) {
     const art = plantArt(key);
     if (!art) continue;
     art.classList.add("plant-art");
@@ -4706,7 +4742,6 @@ function onIslandTap(plant) {
 /* ---- the valley (R7) ---------------------------------------------------- */
 
 let valleyPlaces = [];
-let valleyPlace = null; // the key of the place whose text is shown
 let prevValley = null; // the places of the last successful read, for the celebration of a new level
 let valleyLast = null; // the key of the place of the last finished quest
 let valleyVisitor = null; // the animal of today
@@ -4733,8 +4768,8 @@ function renderValley(result) {
   valleyVisitor = failed ? null : result.value.album.find(({ key }) => key === result.value.visitor) ?? null;
   renderVisitor();
   renderAlbum(failed ? [] : result.value.album);
-  showValleyPlace(valleyPlace);
-  if (failed) $("valley-note").textContent = "Could not load your valley.";
+  $("valley-note").textContent = failed ? "Could not load your valley." : valleyText(null, valleyVisitor);
+  if (placeKey) drawOpenPlace();
 }
 
 function animalArt(key) {
@@ -4766,18 +4801,70 @@ function renderAlbum(album) {
   }));
 }
 
-/* Say what builds one place; null shows the general text. */
-function showValleyPlace(key) {
-  const place = valleyPlaces.find((p) => p.key === key);
-  valleyPlace = place?.key ?? null;
-  for (const el of document.querySelectorAll(".valley-place")) el.setAttribute("aria-pressed", String(el.dataset.place === valleyPlace));
-  $("valley-note").textContent = valleyText(place, valleyVisitor);
+/* ---- one place of the valley on the full screen ---- */
+
+let placeKey = null; // the place that is open
+let placeRound = 0; // a new round ends the work of the fox in the round before it
+const placeFox = createGardener($("place-fox"), { middle: 180, speed: 90, scaleAt: foxScale });
+const PLACE_DOOR = { x: 318, y: 404 }; // the fox waits beside it
+
+function openPlace(key) {
+  if (!valleyPlaces.some((place) => place.key === key)) return; // the valley did not load
+  placeKey = key;
+  drawOpenPlace();
+  if (!$("place").open) $("place").showModal();
+  $("place").scrollTo(0, 0);
+  $("place-title").focus({ preventScroll: true });
+  void playInPlace();
 }
 
-function onValleyTap(el) {
-  if (!el) return;
-  showValleyPlace(el.dataset.place === valleyPlace ? null : el.dataset.place);
-  if (valleyPlace) $("valley-note").scrollIntoView({ block: "nearest" }); // a short screen ends above the text
+/* Draw the open place from the newest data. */
+function drawOpenPlace() {
+  const at = valleyPlaces.findIndex(({ key }) => key === placeKey);
+  if (at < 0) {
+    $("place").close();
+    return;
+  }
+  const place = valleyPlaces[at];
+  $("place-title").textContent = place.name;
+  $("place-text").textContent = valleyText(place, valleyVisitor);
+  $("place-art").innerHTML = drawPlace(placeKey, place.level, shopData.items.filter(({ in_use }) => in_use).map(({ key }) => key));
+  const visits = valleyVisitor?.place === placeKey;
+  $("place-visitor").toggleAttribute("hidden", !visits);
+  if (visits) {
+    const [x, y] = PLACE_SPOTS[placeKey].visitor;
+    $("place-visitor").setAttribute("transform", `translate(${x - 32} ${y - 60})`);
+    $("place-visitor").firstElementChild.setAttribute("href", `#animal-${valleyVisitor.key}`);
+  }
+  for (const button of document.querySelectorAll("#place-nav button")) {
+    const next = valleyPlaces.at((at + Number(button.dataset.step)) % valleyPlaces.length);
+    button.textContent = next.name;
+    button.dataset.place = next.key;
+  }
+}
+
+/* The fox does the things of this place, one after the other, until the user
+ * closes the place or opens another one. */
+async function playInPlace() {
+  placeRound += 1;
+  const mine = placeRound;
+  placeFox.stand(PLACE_DOOR);
+  let play = null;
+  while (!reducedMotion()) {
+    await wait(1200);
+    if (mine !== placeRound) return;
+    play = document.hidden || foxSleeps ? null : drawPlay(valleyPlaces.filter(({ key }) => key === placeKey), { before: play });
+    if (!play) continue; // it waves before it does the only thing of level 1 again
+    const [x, y] = PLACE_SPOTS[placeKey].play[play];
+    await placeFox.tend({ x, y }, play);
+    if (mine !== placeRound) return;
+  }
+}
+
+function onPlaceClosed() {
+  placeKey = null;
+  placeRound += 1;
+  placeFox.stand(PLACE_DOOR);
 }
 
 /* ---- the shop (R7) ------------------------------------------------------ */
@@ -5810,6 +5897,9 @@ async function init() {
   $("delete-form").addEventListener("submit", deleteAccount);
   $("friends-list").addEventListener("click", onFriendTap);
   $("pair-actions").addEventListener("click", onFriendTap);
+  $("place-close").addEventListener("click", () => $("place").close());
+  $("place").addEventListener("close", onPlaceClosed);
+  $("place-nav").addEventListener("click", (ev) => openPlace(ev.target.closest("button")?.dataset.place));
   $("pair-close").addEventListener("click", () => $("friend-garden").close());
   $("friend-code-make").addEventListener("click", () => void makeFriendCode());
   $("friend-code-copy").addEventListener("click", () => void copyFriendCode());
@@ -5910,11 +6000,25 @@ async function init() {
     freshPlants.delete(plant.dataset.plantKey);
     delete plant.dataset.fresh;
   });
-  $("valley").addEventListener("click", (ev) => onValleyTap(ev.target.closest(".valley-place")));
+  for (const id of NIGHT_SCENES) $(id).addEventListener("click", onSceneTap);
+  $("wake-fox").addEventListener("click", () => {
+    setFoxAsleep(false);
+    $("plant-root").focus({ preventScroll: true }); // the button is gone
+  });
+  $("fox-bed").addEventListener("click", () => setFoxAsleep(!foxSleeps));
+  $("fox-bedtime").value = foxBedtime();
+  $("fox-bedtime").addEventListener("change", (ev) => {
+    localStorage.setItem("fox-bedtime", ev.target.value);
+    drawNight();
+  });
+  drawNight();
+  setInterval(drawNight, 60_000);
+  document.addEventListener("visibilitychange", drawNight);
+  $("valley").addEventListener("click", (ev) => openPlace(ev.target.closest(".valley-place")?.dataset.place));
   $("valley").addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" && ev.key !== " ") return;
     ev.preventDefault();
-    onValleyTap(ev.target.closest(".valley-place"));
+    openPlace(ev.target.closest(".valley-place")?.dataset.place);
   });
   $("daily-plant").addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && selectedQuestId !== null) closeQuest();

@@ -107,5 +107,5 @@ test("rewardScreen names the quest, the Great Day and the new level", () => {
   assert.equal(great.title, "Great Day!");
   assert.deepEqual(great.stats[1], ["Quests", "3 of 3"]);
   assert.deepEqual(rewardScreen({ type: "level_up", from: 2, to: 3, title: "Trailblazer", totalXp: 1300, nextLevelAt: 1450 }, 4),
-    { tone: "gold", pose: "cheer", title: "Level 3!", text: "Your title is Trailblazer.", stats: [["Total XP", "1,300"], ["XP to next level", "150"]] });
+    { tone: "gold", pose: "proud", title: "Level 3!", text: "Your title is Trailblazer.", stats: [["Total XP", "1,300"], ["XP to next level", "150"]] });
 });

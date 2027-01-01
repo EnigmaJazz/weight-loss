@@ -18,7 +18,7 @@ test("no selected place gives the general text", () => {
 test("only a place that grew since the last read gets a celebration", () => {
   const before = [place({ level: 1 }), place({ key: "pond", name: "Pond", level: 0 })];
   const after = [place({ level: 1, done: 4 }), place({ key: "pond", name: "Pond", level: 1 })];
-  assert.deepEqual(newValleyLevels(before, after), [{ type: "valley_level", name: "Pond", level: 1 }]);
+  assert.deepEqual(newValleyLevels(before, after), [{ type: "valley_level", key: "pond", name: "Pond", level: 1 }]);
   assert.deepEqual(newValleyLevels(after, after), []);
   assert.deepEqual(newValleyLevels(null, after), []); // the first read of this session
 });
