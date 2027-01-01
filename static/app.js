@@ -27,8 +27,9 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
  * before app.js) so node:test can pin the exact display contract. */
 const { foxAsleep, fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardener;
-const { drawPlace, foxScale, PLACE_SPOTS } = globalThis.Places;
-const { NIGHT, skyAt, weatherLook, weatherArt } = globalThis.Sky;
+const { MOMENTS, drawMoment } = globalThis.Moments;
+const { drawPlace, foxScale, PLACE_SPOTS, THING_STANDS } = globalThis.Places;
+const { NIGHT, skyAt, timeOf, weatherLook, weatherArt } = globalThis.Sky;
 const {
   normalizeUsername,
   validateUsername,
@@ -4289,7 +4290,12 @@ function islandJob() {
     return (top + bottom) / 2 > 0 && (top + bottom) / 2 < innerHeight;
   };
   const inValley = seen("valley") && (!seen("world-island") || Math.random() < 0.5);
-  if (!inValley) return { fox: islandFox(), spots: islandSpots() };
+  const moment = Math.random() < MOMENT_SHARE;
+  if (!inValley) {
+    const spots = islandSpots();
+    return { fox: islandFox(), spots, moment: moment && nextMoment(plantTargets(), spots) };
+  }
+  if (moment) return { fox: valleyFox, spots: [valleySpot()], moment: nextMoment(valleyTargets(), Object.values(VALLEY_SPOTS).map(([x, y]) => ({ x, y }))) };
   const play = drawPlay(valleyPlaces, { last: valleyLast, before: valleyPlay });
   if (!play) return { fox: valleyFox, spots: [valleySpot()] }; // nothing is built: a garden task
   valleyPlay = play;
@@ -4297,10 +4303,75 @@ function islandJob() {
   return { fox: valleyFox, spots: [{ x, y }], task: play };
 }
 
+/* No water from a can when it rains or snows. */
+const isWet = () => ["rain", "thunder", "snow"].includes(skyNow?.weather?.sky);
 let taskRound = {};
 function nextTask() {
-  taskRound = drawTask(taskRound);
+  do taskRound = drawTask(taskRound);
+  while (isWet() && ["water", "spray"].includes(taskRound.last));
   return taskRound.last;
+}
+
+/* ---- the moments of the fox (moments.js) ---- */
+
+/* How often the fox does a moment, and not a task in the garden or the valley. */
+const MOMENT_SHARE = 0.6;
+let momentRound = {};
+
+/* The things and the animal that the fox can visit, each with its foot and its
+ * drawing: on the island the earned plants, in the valley the rest. */
+function plantTargets() {
+  return [...document.querySelectorAll('#island-plants .island-plant[data-earned="true"]')].map((el) => {
+    const [x, y] = ISLAND_PLANT_PLACEMENT[el.dataset.plantKey];
+    return { name: `plant:${el.dataset.plantKey}`, x, y: Math.min(y, 130), el };
+  });
+}
+
+function valleyTargets() {
+  const things = shopData.items.filter(({ in_use }) => in_use).flatMap(({ key }) => {
+    const el = $("valley").querySelector(`[data-thing="${key}"]`);
+    const art = el?.querySelector("use");
+    if (!art) return []; // the fox wears it
+    const [x, y, size] = ["x", "y", "width"].map((name) => Number(art.getAttribute(name)));
+    return [{ name: `thing:${key}`, ...(THING_STANDS[key]?.valley ?? { x: x + size / 2, y: y + size }), el }];
+  });
+  if (!valleyVisitor) return things;
+  const [x, y] = VISITOR_SPOTS[valleyVisitor.place];
+  return [...things, { name: `animal:${valleyVisitor.key}`, x, y, el: $("valley-visitor") }];
+}
+
+function placeTargets() {
+  const { things, visitor: [x, y] } = PLACE_SPOTS[placeKey];
+  const used = shopData.items.filter(({ key, in_use }) => in_use && things[key]).map(({ key }) => {
+    const [left, foot] = things[key];
+    return { name: `thing:${key}`, ...(THING_STANDS[key]?.place ?? { x: left, y: foot }) };
+  });
+  return valleyVisitor?.place === placeKey ? [...used, { name: `animal:${valleyVisitor.key}`, x, y, el: $("place-visitor") }] : used;
+}
+
+/* One moment for the weather, the time and the `targets` of a scene: what the
+ * fox does, where, and what moves with it. Null when nothing fits. */
+function nextMoment(targets, spots) {
+  const now = {
+    weather: skyNow?.weather?.sky ?? "",
+    wind: skyNow?.weather?.wind_kmh ?? 0,
+    time: timeOf(skyAt(Date.now(), skyNow?.place ?? undefined)),
+    targets: targets.map(({ name }) => name),
+  };
+  momentRound = drawMoment(now, momentRound);
+  const task = momentRound.last;
+  if (!task) return null;
+  const target = targets.find(({ name }) => name === MOMENTS[task].target);
+  return { task, spot: target ?? spots[Math.floor(Math.random() * spots.length)], el: target?.el };
+}
+
+/* The fox does a moment, and its plant, thing or animal moves with it. */
+async function doMoment(fox, { task, spot, el }) {
+  try {
+    return await fox.tend(spot, task, false, () => el?.setAttribute("data-glad", ""));
+  } finally {
+    el?.removeAttribute("data-glad");
+  }
 }
 
 let tending = false;
@@ -4330,6 +4401,8 @@ async function openFreshBuds() {
   }
 }
 
+const todayJob = (spots) => ({ fox: todayFox, spots, moment: Math.random() < MOMENT_SHARE && nextMoment([], spots) });
+
 /* Between the quests, the fox goes from plant to plant on the page that is open. */
 async function roam() {
   for (;;) {
@@ -4338,8 +4411,9 @@ async function roam() {
     const island = onIsland();
     if (!island && (!onToday() || recipeJob?.state === "reading")) continue; // it stays with its book
     const card = ["recipe-job", "shared-meal", "day-offer"].some((id) => !$(id).hidden);
-    const { fox, spots, task } = island ? islandJob() : { fox: todayFox, spots: SCENE_PLANTS.filter(({ y }) => !card || y > 500) };
-    await fox.tend(spots[Math.floor(Math.random() * spots.length)], task ?? nextTask());
+    const { fox, spots, task, moment } = island ? islandJob() : todayJob(SCENE_PLANTS.filter(({ y }) => !card || y > 500));
+    if (moment) await doMoment(fox, moment);
+    else await fox.tend(spots[Math.floor(Math.random() * spots.length)], task ?? nextTask());
   }
 }
 
@@ -4992,7 +5066,14 @@ async function playInPlace() {
   while (!reducedMotion()) {
     await wait(1200);
     if (mine !== placeRound) return;
-    play = document.hidden || foxSleeps ? null : drawPlay(valleyPlaces.filter(({ key }) => key === placeKey), { before: play });
+    if (document.hidden || foxSleeps) continue;
+    const moment = Math.random() < MOMENT_SHARE && nextMoment(placeTargets(), [PLACE_DOOR]);
+    if (moment) {
+      await doMoment(placeFox, moment);
+      if (mine !== placeRound) return;
+      continue;
+    }
+    play = drawPlay(valleyPlaces.filter(({ key }) => key === placeKey), { before: play });
     if (!play) continue; // it waves before it does the only thing of level 1 again
     const [x, y] = PLACE_SPOTS[placeKey].play[play];
     await placeFox.tend({ x, y }, play);

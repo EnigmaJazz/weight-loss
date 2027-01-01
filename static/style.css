@@ -892,6 +892,10 @@ main {
 .tool-gold { fill: var(--gold); }
 .tool-cream { fill: var(--island-plant-cream); }
 .tool-red { fill: var(--island-plant-red); }
+.tool-violet { fill: var(--island-plant-purple); }
+.tool-haze { opacity: 0.4; }
+.tool-snow { fill: var(--island-fox-eye-white); stroke: var(--island-rock); stroke-width: 0.6; }
+.tool-dark { fill: var(--island-plant-eye); }
 /* Every part turns around the hand of the fox. */
 .tool-tilt, .tool-sweep, .tool-stab, .tool-blade, .tool-tug { transform-origin: 64px 54px; animation: 0.65s ease-in-out infinite alternate; }
 .tool-tilt { animation-name: tool-tilt; }
@@ -1058,6 +1062,89 @@ main {
 .animal-neck { stroke: var(--animal-shape, var(--island-fox-eye-white)); stroke-width: 4.4; }
 .animal-arm { stroke: var(--animal-shape, var(--island-flower)); stroke-width: 3; }
 .animal-line { fill: none; stroke: var(--animal-shape, var(--island-fox-eye)); stroke-width: 1.2; stroke-linecap: round; }
+/* The moments of the fox (moments.js). The body and what it holds move together
+ * around the feet; --side is 1 when the fox looks to the right and -1 to the left. */
+[data-pose="rest"] { --fox-rest: inline; }
+[data-face="happy"] { --fox-happy: inline; --fox-blink: none; }
+[data-face="shut"] { --fox-shut: inline; --fox-blink: none; }
+[data-face="laugh"] { --fox-laugh: inline; }
+[data-face="wink"] { --fox-wink: inline; --fox-blink: none; }
+[data-pose="nap"][data-face="happy"] { --fox-shut: none; }
+.fox-held { transform-origin: 32px 79px; }
+[data-move] .fox-walker-body { transform-box: view-box; transform-origin: 32px 79px; }
+[data-move] :is(.fox-walker-body, .fox-held) { animation: var(--move) infinite; }
+:is([data-move="roll"], [data-move="flip"], [data-move="lie"]) .garden-shadow { opacity: 0; }
+[data-move="jump"] { --move: fox-jump 0.8s ease-in-out; }
+@keyframes fox-jump { 0%, 100% { transform: scale(1.08, 0.88); } 20% { transform: scale(0.95, 1.06); } 50% { transform: translateY(-22px); } 80% { transform: scale(0.97, 1.04); } }
+[data-move="hop"] { --move: fox-hop 1.2s ease-in-out; }
+@keyframes fox-hop { 0%, 50%, 100% { transform: none; } 25% { transform: translate(-9px, -12px) rotate(-6deg); } 75% { transform: translate(9px, -12px) rotate(6deg); } }
+[data-move="spin"] { --move: fox-spin 1.1s linear; }
+@keyframes fox-spin { 0%, 100% { transform: none; } 25% { transform: translateY(-5px) scaleX(0.15); } 50% { transform: scaleX(-1); } 75% { transform: translateY(-5px) scaleX(-0.15); } }
+[data-move="roll"] { --move: fox-roll 2.1s ease-in-out; }
+@keyframes fox-roll { 0%, 100% { transform: none; } 12% { transform: scale(1.08, 0.86); } 50% { transform: translateY(-40px) rotate(calc(var(--side) * 180deg)) translateY(40px); } 88% { transform: translateY(-40px) rotate(calc(var(--side) * 360deg)) translateY(40px); } 100% { transform: translateY(-40px) rotate(calc(var(--side) * 360deg)) translateY(40px); } }
+[data-move="flip"] { --move: fox-flip 4.2s ease-in-out; }
+@keyframes fox-flip { 0%, 100% { transform: none; } 15%, 35%, 55%, 75% { transform: translateY(-82px) rotate(176deg) translateY(0); } 25%, 45%, 65% { transform: translateY(-82px) rotate(186deg) translateY(0); } }
+[data-move="sway"] { --move: fox-sway 1.8s ease-in-out; }
+@keyframes fox-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+[data-move="dance"] { --move: fox-dance 1.2s ease-in-out; }
+@keyframes fox-dance { 0%, 100% { transform: translateX(-7px) rotate(-9deg); } 25%, 75% { transform: translateY(-7px); } 50% { transform: translateX(7px) rotate(9deg); } }
+[data-move="wiggle"] { --move: fox-wiggle 0.5s ease-in-out; }
+@keyframes fox-wiggle { 0%, 100% { transform: translateX(-3px) rotate(3deg); } 50% { transform: translateX(3px) rotate(-3deg); } }
+[data-move="shiver"] { --move: fox-shiver 0.14s linear; }
+@keyframes fox-shiver { 0%, 100% { transform: translateX(-1px); } 50% { transform: translateX(1px); } }
+[data-move="stretch"] { --move: fox-stretch 2.1s ease-in-out; }
+@keyframes fox-stretch { 0%, 100% { transform: scale(1.05, 0.93); } 45%, 65% { transform: scale(0.94, 1.14); } }
+[data-move="crouch"] { --move: fox-crouch 2.1s ease-in-out; }
+@keyframes fox-crouch { 0%, 30%, 100% { transform: scale(1.06, 0.62); } 50%, 80% { transform: none; } }
+[data-move="stomp"] { --move: fox-stomp 0.6s ease-in-out; }
+@keyframes fox-stomp { 0%, 100% { transform: translateY(-10px) rotate(-5deg); } 25%, 75% { transform: translateY(0); } 50% { transform: translateY(-10px) rotate(5deg); } }
+[data-move="slide"] { --move: fox-slide 2.1s ease-in-out; }
+@keyframes fox-slide { 0%, 100% { transform: translateX(-24px) rotate(-4deg); } 50% { transform: translateX(24px) rotate(4deg); } }
+[data-move="glide"] { --move: fox-glide 2.1s ease-in-out; }
+@keyframes fox-glide { 0%, 100% { transform: none; } 50% { transform: translate(calc(var(--side) * 10px), -30px) rotate(calc(var(--side) * 14deg)); } }
+[data-move="slow"] { --move: fox-slow 4.2s linear; }
+@keyframes fox-slow { from { transform: translateX(calc(var(--side) * -14px)); } to { transform: translateX(calc(var(--side) * 6px)); } }
+[data-move="lean"] { --move: fox-lean 2.1s ease-in-out; }
+@keyframes fox-lean { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(calc(var(--side) * 12deg)); } }
+[data-move="brace"] { --move: fox-brace 0.7s ease-in-out; }
+@keyframes fox-brace { 0%, 100% { transform: rotate(calc(var(--side) * -9deg)); } 50% { transform: rotate(calc(var(--side) * -14deg)); } }
+[data-move="bow"] { --move: fox-bow 2.1s ease-in-out; }
+@keyframes fox-bow { 0%, 20%, 80%, 100% { transform: none; } 40%, 60% { transform: rotate(calc(var(--side) * 22deg)) scaleY(0.9); } }
+[data-move="bounceback"] { --move: fox-bounceback 2.1s ease-in-out; }
+@keyframes fox-bounceback { 0%, 20%, 100% { transform: none; } 40% { transform: translateX(calc(var(--side) * 14px)) rotate(calc(var(--side) * 8deg)); } 52% { transform: translate(calc(var(--side) * -12px), -20px) rotate(calc(var(--side) * -12deg)); } 65%, 80% { transform: translateX(calc(var(--side) * -10px)); } }
+[data-move="lie"] { --move: fox-lie 4.2s ease-in-out; }
+@keyframes fox-lie { 0%, 100% { transform: none; } 12%, 30%, 50%, 70%, 88% { transform: translate(calc(var(--side) * 40px), -14px) rotate(calc(var(--side) * -84deg)); } 20%, 40%, 60%, 80% { transform: translate(calc(var(--side) * 40px), -14px) rotate(calc(var(--side) * -80deg)); } }
+
+.tool-glow, .tool-blow, .tool-bounce, .tool-toss { transform-box: fill-box; transform-origin: center; animation: 1.4s ease-in-out calc(var(--n) * 0.24s) infinite backwards; }
+.tool-glow { animation-name: tool-glow; }
+@keyframes tool-glow { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+.tool-blow { animation-name: tool-blow; }
+@keyframes tool-blow { from { transform: translateX(-26px); opacity: 0; } 30%, 70% { opacity: 1; } to { transform: translate(40px, -8px) rotate(24deg); opacity: 0; } }
+.tool-bounce { animation-name: tool-bounce; animation-duration: 0.8s; }
+@keyframes tool-bounce { 0%, 100% { transform: none; } 50% { transform: translateY(-22px); } }
+.tool-toss { animation-name: tool-toss; animation-duration: 1.6s; }
+@keyframes tool-toss { 0%, 100% { transform: translate(-6px, 8px); } 25%, 75% { transform: translate(14px, -12px) rotate(90deg); } 50% { transform: translate(36px, 8px) rotate(180deg); } }
+.tool-crawl { animation: tool-crawl 4.2s linear calc(var(--n) * -0.6s) infinite; }
+@keyframes tool-crawl { from { transform: translateX(-6px); } to { transform: translateX(24px); } }
+.tool-grow { animation: tool-grow 4.2s ease-in-out infinite; }
+@keyframes tool-grow { from { transform: scale(0.35); } to { transform: scale(1.2); } }
+.tool-spin { animation: tool-spin 0.9s linear infinite; }
+@keyframes tool-spin { to { transform: rotate(360deg); } }
+.tool-rock-boat { animation: tool-rock-boat 1.4s ease-in-out infinite; }
+@keyframes tool-rock-boat { 0%, 100% { transform: rotate(-7deg); } 50% { transform: translateX(5px) rotate(7deg); } }
+.tool-rope { animation: tool-rope 0.8s linear infinite; }
+@keyframes tool-rope { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-1.3); } }
+.tool-hoop { animation: tool-hoop 0.5s linear infinite; }
+@keyframes tool-hoop { 0%, 100% { transform: translateX(-5px) rotate(5deg); } 50% { transform: translateX(5px) rotate(-5deg); } }
+.tool-strum { transform-origin: 32px 66px; animation: tool-strum 0.5s ease-in-out infinite alternate; }
+@keyframes tool-strum { from { transform: rotate(-2deg); } to { transform: rotate(3deg); } }
+
+/* The plant, the thing or the animal that the fox visits. */
+[data-glad] .valley-visitor-art { animation: glad-hop 0.7s ease-in-out infinite; }
+@keyframes glad-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-22%) rotate(5deg); } }
+[data-glad] > use, [data-glad] .plant-art { transform-box: fill-box; transform-origin: 50% 100%; animation: glad-sway 0.9s ease-in-out infinite; }
+@keyframes glad-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+
 /* The shop (R7). The fox wears a thing when its --wear property is "inline". */
 .valley-thing { pointer-events: none; }
 .valley-thing[hidden] { display: none; }
@@ -2516,7 +2603,10 @@ a:focus-visible,
   .fox-tail,
   .fox-zzz path,
   .valley-move,
-  .valley-visitor-art { animation: none !important; }
+  .valley-visitor-art,
+  [data-glad] > use,
+  [data-move] :is(.fox-walker-body, .fox-held),
+  .fox-tool * { animation: none !important; }
   /* S6: the reward screen stays static (reduced motion) */
   #reward[open],
   .reward-fox { animation: none !important; }

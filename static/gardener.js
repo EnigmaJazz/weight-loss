@@ -7,9 +7,14 @@
 (() => {
   "use strict";
 
+  const { MOMENTS, about } = typeof module !== "undefined" && module.exports ? require("./moments.js") : globalThis.Moments;
+
   const REACH = 58;
   const FEET = 79;
   const TEND_MS = 2600;
+  const MOMENT_MS = 4200;
+  /* A moment with a thing or an animal is farther from it, so the art has room. */
+  const GAP = { thing: 24, animal: 20 };
 
   const drops = (cls, points) => points.map(([x, y], i) => `<circle class="${cls}" style="--n:${i}" cx="${x}" cy="${y}" r="2.2"/>`).join("");
 
@@ -95,9 +100,9 @@
   }
 
   /* Where the fox stands for a plant at x: on the side of `middle`. */
-  function standFor({ x, y }, middle, scale) {
+  function standFor({ x, y }, middle, scale, gap = 0) {
     const side = x < middle ? -1 : 1; // the side of the fox that has the plant
-    return { x: x - side * REACH * scale, y, scale, side };
+    return { x: x - side * (REACH + gap) * scale, y, scale, side };
   }
 
   const still = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -119,6 +124,8 @@
       tool.replaceChildren();
       delete el.dataset.task;
       delete el.dataset.walking;
+      delete el.dataset.move;
+      delete el.dataset.face;
       if (mood) el.dataset.pose = mood;
       else delete el.dataset.pose;
     }
@@ -162,20 +169,27 @@
         at = standFor(spot, middle, scaleAt(spot.y));
         el.style.transform = place(at);
       },
-      /* Walk to the plant at `spot` and do `task`. False when a newer task ended this one. */
-      async tend(spot, task, hurry = false) {
+      /* Walk to the plant at `spot` and do `task` or a moment. `onStart` runs when
+       * the fox is there. False when a newer task ended this one. */
+      async tend(spot, task, hurry = false, onStart = null) {
         turn += 1;
         const mine = turn;
         rest();
-        const stand = standFor(spot, middle, scaleAt(spot.y));
+        const moment = MOMENTS[task];
+        const stand = standFor(spot, middle, scaleAt(spot.y), moment && (spot.gap ?? GAP[about(moment)]));
         await walkTo(stand, hurry);
         if (mine !== turn) return false;
         rest();
-        const { art, pose } = TENDING[task] ?? PLAY[task];
+        const { art = "", ground = "", pose, move, face } = moment ?? TENDING[task] ?? PLAY[task];
         el.dataset.pose = pose ?? (stand.side > 0 ? "right" : "left");
         el.dataset.task = task;
-        tool.innerHTML = `<g${stand.side > 0 ? "" : ' transform="translate(64 0) scale(-1 1)"'}>${art}</g>`;
-        await still(TEND_MS);
+        if (move) el.dataset.move = move;
+        if (face) el.dataset.face = face;
+        el.style.setProperty("--side", stand.side);
+        const turned = (part) => `<g${stand.side > 0 ? "" : ' transform="translate(64 0) scale(-1 1)"'}>${part}</g>`;
+        tool.innerHTML = `${turned(ground)}<g class="fox-held">${turned(art)}</g>`;
+        onStart?.();
+        await still(moment ? MOMENT_MS : TEND_MS);
         if (mine !== turn) return false;
         rest();
         return true;

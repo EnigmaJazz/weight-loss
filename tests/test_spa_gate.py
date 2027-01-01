@@ -230,6 +230,7 @@ _STAMPED_ASSETS = (
     ("/static/style.css", "href"),
     ("/static/icons/icon-192.png", "href"),
     ("/static/format.js", "src"),
+    ("/static/moments.js", "src"),
     ("/static/gardener.js", "src"),
     ("/static/places.js", "src"),
     ("/static/sky.js", "src"),
