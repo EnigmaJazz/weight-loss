@@ -25,16 +25,15 @@
   const flower = (x, y, cls = "island-flower") => `${line("valley-reed", `M${x} ${y}v-12`, 2)}${each([[-4, 0], [4, 0], [0, -4], [0, 4]], ([dx, dy]) => dot(cls, x + dx, y - 15 + dy, 3.6))}${dot("island-flower-center", x, y - 15, 2.8)}`;
   const gull = (x, y, s = 1) => `<path class="island-bird" transform="translate(${x} ${y}) scale(${s})" d="M0 0q6-7 11 0 5-7 11 0"/>`;
 
-  /* A drawing that shows only while the fox sleeps. */
+  /* A drawing that shows only after dusk. */
   const night = (id, x, y, w, h = w, n = 0) => `<use class="night-only" href="#${id}" style="--n:${n}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
   const FLIES = [[30, 236], [92, 300], [168, 250], [236, 346], [300, 262], [326, 372], [58, 388]];
 
-  const sky = (sunX, sunY) => [
+  const sky = (moonX, moonY) => [
     '<rect class="island-sky" width="360" height="440"/>',
     path("island-sky-low", "M0 90Q180 60 360 90V240H0Z"),
-    each([[30, 26], [96, 60], [178, 20], [226, 76], [334, 34], [150, 96], [300, 104]], ([x, y]) => dot("island-star", x, y, 1.6)),
-    `<g class="day-only">${dot("island-sun-halo", sunX, sunY, 34)}${dot("island-sun", sunX, sunY, 22)}</g>`,
-    night("night-sky", 0, 0, 360, 200), night("night-moon", sunX - 42, sunY - 42, 84),
+    `<g class="scene-sun" style="--mid:180px;--reach:145px;--low:160px;--rise:104px">${dot("island-sun-halo", 0, 0, 34)}${dot("island-sun", 0, 0, 22)}</g>`,
+    night("night-sky", 0, 0, 360, 200), night("night-moon", moonX - 42, moonY - 42, 84),
   ].join("");
 
   /* ---- the lookout ------------------------------------------------------- */

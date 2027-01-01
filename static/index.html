@@ -281,19 +281,19 @@
           <!-- today's plant: the page is one screen. app.js draws one bud for
                each quest and opens #quests-card as a pop-up on the chosen bud. -->
           <section class="daily-plant" id="daily-plant" aria-label="Today's quests">
-            <svg id="garden-map" viewBox="0 0 400 620" preserveAspectRatio="xMidYMax slice">
+            <svg id="garden-map" class="scene" viewBox="0 0 400 620" preserveAspectRatio="xMidYMax slice">
               <defs>
                 <linearGradient id="garden-sky" x2="0" y2="1"><stop class="garden-sky-top"/><stop class="garden-sky-low" offset="1"/></linearGradient>
                 <symbol id="garden-tree" viewBox="0 0 60 80"><ellipse class="garden-shadow" cx="30" cy="75" rx="20" ry="5"/><path class="garden-trunk" d="M26 44h8l2 31H24Z"/><circle class="garden-leaf-dark" cx="30" cy="28" r="24"/><circle class="garden-leaf" cx="24" cy="22" r="16"/></symbol>
                 <symbol id="garden-flower" viewBox="0 0 40 60"><path class="garden-stem" d="M20 58V28"/><g class="garden-petal"><circle cx="20" cy="8" r="7"/><circle cx="30" cy="16" r="7"/><circle cx="26" cy="27" r="7"/><circle cx="14" cy="27" r="7"/><circle cx="10" cy="16" r="7"/></g><circle class="garden-sun" cx="20" cy="18.5" r="6.5"/></symbol>
-                <!-- Night: the scenes show these only while the fox sleeps (.night-only). -->
+                <!-- Night: the scenes show these only after dusk (.night-only). -->
                 <symbol id="night-sky" viewBox="0 0 200 100" preserveAspectRatio="xMidYMin slice"><g class="island-star night-twinkle" style="--n:0"><path d="M66 13.8l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z"/><circle cx="85" cy="81" r="0.7"/><circle cx="12" cy="84" r="1"/><path d="M127 34.6l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z"/><circle cx="114" cy="52" r="1"/><circle cx="133" cy="75" r="0.7"/><path d="M132 5.3l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z"/><circle cx="7" cy="46" r="1"/><circle cx="110" cy="86" r="0.7"/><path d="M54 -0.0l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z"/><circle cx="154" cy="85" r="0.5"/><circle cx="173" cy="61" r="0.7"/><path d="M187 49.3l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z"/><circle cx="153" cy="53" r="0.7"/><circle cx="185" cy="96" r="1"/><path d="M192 36.8l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z"/><circle cx="36" cy="48" r="1"/><circle cx="33" cy="70" r="0.7"/><path d="M114 65.4l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z"/><circle cx="62" cy="74" r="0.5"/><circle cx="58" cy="26" r="0.7"/><path d="M98 -0.1l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z"/></g><g class="island-star night-twinkle" style="--n:1"><circle cx="17" cy="53" r="0.5"/><circle cx="46" cy="62" r="0.5"/><circle cx="31" cy="14" r="0.7"/><circle cx="15" cy="9" r="1"/><circle cx="145" cy="30" r="0.5"/><circle cx="173" cy="32" r="0.5"/><circle cx="129" cy="96" r="0.5"/><circle cx="28" cy="26" r="0.5"/><circle cx="73" cy="86" r="1"/><circle cx="75" cy="56" r="0.7"/><circle cx="79" cy="41" r="0.7"/><circle cx="27" cy="83" r="0.7"/><circle cx="108" cy="6" r="0.5"/><circle cx="103" cy="36" r="1"/><circle cx="178" cy="82" r="0.5"/><circle cx="187" cy="71" r="0.5"/><circle cx="112" cy="26" r="1"/><circle cx="46" cy="93" r="1"/><circle cx="14" cy="68" r="1"/><circle cx="100" cy="20" r="0.7"/><circle cx="194" cy="17" r="0.7"/><circle cx="96" cy="67" r="0.5"/></g><g class="island-star night-twinkle" style="--n:2"><circle cx="87" cy="10" r="1"/><circle cx="115" cy="40" r="0.7"/><circle cx="161" cy="20" r="0.7"/><circle cx="157" cy="69" r="1"/><circle cx="26" cy="42" r="0.7"/><circle cx="166" cy="92" r="1"/><circle cx="58" cy="39" r="0.7"/><circle cx="172" cy="11" r="1"/><circle cx="48" cy="49" r="0.7"/><circle cx="137" cy="51" r="0.5"/><circle cx="44" cy="18" r="0.7"/><circle cx="93" cy="48" r="0.7"/><circle cx="193" cy="84" r="0.7"/><circle cx="8" cy="29" r="1"/><circle cx="156" cy="34" r="0.7"/><circle cx="39" cy="3" r="1"/><circle cx="96" cy="92" r="0.7"/><circle cx="143" cy="5" r="0.7"/><circle cx="55" cy="15" r="0.7"/><circle cx="162" cy="44" r="0.5"/><circle cx="125" cy="62" r="1"/><circle cx="62" cy="56" r="0.7"/></g><path class="night-shoot" d="M150 14l-26 11"/></symbol>
                 <symbol id="night-moon" viewBox="0 0 60 60"><circle class="night-moon-halo" cx="30" cy="30" r="29"/><circle class="night-moon-halo" cx="30" cy="30" r="23"/><path class="night-moon" d="M35 13A17.5 17.5 0 1 0 47 36 14.5 14.5 0 0 1 35 13Z"/><g class="night-moon-shade"><circle cx="21" cy="28" r="2.4"/><circle cx="27" cy="38" r="3"/><circle cx="25" cy="20" r="1.5"/><circle cx="36" cy="42" r="1.6"/></g></symbol>
                 <symbol id="night-fly" viewBox="0 0 20 20"><g class="night-fly"><circle class="valley-glow" cx="10" cy="10" r="6"/><circle class="valley-lit" cx="10" cy="10" r="2"/></g></symbol>
               </defs>
               <g aria-hidden="true">
                 <rect x="-1000" y="-400" width="2400" height="600" fill="url(#garden-sky)"/>
-                <g class="day-only"><circle class="garden-sun" cx="318" cy="78" r="40" opacity="0.3"/><circle class="garden-sun" cx="318" cy="78" r="28"/></g><use class="night-only" href="#night-sky" x="0" y="-50" width="400" height="200"/><use class="night-only" href="#night-moon" x="268" y="28" width="100" height="100"/>
+                <g class="scene-sun" style="--mid:200px;--reach:140px;--low:175px;--rise:110px"><circle class="island-sun-halo" r="40"/><circle class="island-sun" r="28"/></g><use class="night-only" href="#night-sky" x="0" y="-50" width="400" height="200"/><use class="night-only" href="#night-moon" x="268" y="28" width="100" height="100"/>
                 <path class="garden-cloud" d="M60 100a16 16 0 0 1 4-31 23 23 0 0 1 43-4 18 18 0 0 1 16 35Z"/><path class="garden-cloud" opacity="0.7" d="M196 126a10 10 0 0 1 2-20 15 15 0 0 1 28-2 11 11 0 0 1 9 22Z"/>
                 <rect class="garden-sea" x="-1000" y="150" width="2400" height="470"/><path class="garden-sea-deep" d="M-1000 172q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0v448H-1000Z"/><path class="night-only night-glint" d="M296 160h44M306 169h26M290 178h36M312 187h22"/>
                 <path class="garden-sand" d="M-170 640C-130 540-68 424-40 330C-10 230 90 168 210 164s230 60 250 180C482 432 540 540 580 640Z"/><path class="garden-ground-shade" d="M-146 640C-110 550-70 440-40 350C-6 250 96 186 210 182s210 62 230 178C456 450 520 550 556 640Z"/><path class="garden-ground" d="M-128 640C-96 560-76 458-40 368C0 268 100 202 208 198s196 64 226 180C457 467 508 560 540 640Z"/>
@@ -537,7 +537,7 @@
         <div class="tab-panel" id="tab-world" hidden>
           <section class="card" id="world-card" aria-label="XP island">
             <h2>Island</h2>
-            <svg id="world-island" viewBox="0 0 240 150" role="group" aria-label="Your XP island, stage 1, Sprout Isle" data-current-stage="1">
+            <svg id="world-island" class="scene" viewBox="0 0 240 150" role="group" aria-label="Your XP island, stage 1, Sprout Isle" data-current-stage="1">
               <!-- Backdrop + baseline scenery (every stage): layered sky,
                    sun/halo, clouds, far hills, sea with waves, beach, rocks and
                    grass tufts. Flat Duolingo-style fills, shade-first depth,
@@ -545,7 +545,7 @@
               <rect class="island-sky" x="0" y="0" width="240" height="150" rx="12"/>
               <path class="island-sky-low" d="M0 94 C60 90 180 90 240 94 L240 112 L0 112 Z"/>
               <g class="island-stars"><circle class="island-star" cx="16" cy="14" r="1.1"/><circle class="island-star" cx="44" cy="46" r="0.8"/><circle class="island-star" cx="70" cy="10" r="1"/><circle class="island-star" cx="96" cy="32" r="0.8"/><circle class="island-star" cx="142" cy="12" r="1.1"/><circle class="island-star" cx="160" cy="40" r="0.8"/><circle class="island-star" cx="226" cy="58" r="0.9"/><circle class="island-star" cx="8" cy="60" r="0.8"/><circle class="island-star" cx="178" cy="8" r="0.8"/><circle class="island-star" cx="118" cy="50" r="0.7"/></g>
-              <g class="day-only"><circle class="island-sun-halo" cx="198" cy="28" r="19"/><circle class="island-sun" cx="198" cy="28" r="12"/><ellipse class="island-sun-light" cx="193.5" cy="23" rx="3.6" ry="2.4" transform="rotate(-35 193.5 23)"/></g><use class="night-only" href="#night-sky" x="0" y="0" width="240" height="100"/><use class="night-only" href="#night-moon" x="174" y="4" width="48" height="48"/>
+              <g class="scene-sun" style="--mid:120px;--reach:96px;--low:112px;--rise:84px"><circle class="island-sun-halo" r="19"/><circle class="island-sun" r="12"/><ellipse class="island-sun-light" cx="-4.5" cy="-5" rx="3.6" ry="2.4" transform="rotate(-35 -4.5 -5)"/></g><use class="night-only" href="#night-sky" x="0" y="0" width="240" height="100"/><use class="night-only" href="#night-moon" x="174" y="4" width="48" height="48"/>
               <g class="island-cloud-group" transform="translate(22 30) scale(0.95)"><path class="island-cloud" d="M3 6 C-2 6 -2 -1 4 -1 C4 -8 14 -11 18 -5 C22 -10 31 -7 30 0 C35 0 35 6 30 6 Z"/><path class="island-cloud-shade" d="M3 6 L30 6 C33 6 34 4 33 3 C30 4.4 6 4.4 0 3 C-0.5 4.6 0.6 6 3 6 Z"/></g>
               <g class="island-cloud-group" transform="translate(122 16) scale(0.7)"><path class="island-cloud" d="M3 6 C-2 6 -2 -1 4 -1 C4 -8 14 -11 18 -5 C22 -10 31 -7 30 0 C35 0 35 6 30 6 Z"/><path class="island-cloud-shade" d="M3 6 L30 6 C33 6 34 4 33 3 C30 4.4 6 4.4 0 3 C-0.5 4.6 0.6 6 3 6 Z"/></g>
               <g class="island-cloud-group" transform="translate(160 52) scale(0.55)"><path class="island-cloud" d="M3 6 C-2 6 -2 -1 4 -1 C4 -8 14 -11 18 -5 C22 -10 31 -7 30 0 C35 0 35 6 30 6 Z"/><path class="island-cloud-shade" d="M3 6 L30 6 C33 6 34 4 33 3 C30 4.4 6 4.4 0 3 C-0.5 4.6 0.6 6 3 6 Z"/></g>
@@ -815,7 +815,7 @@
                shows the parts whose data-at has that level. Keys: valley.py. -->
           <section class="card" id="valley-card" aria-labelledby="valley-heading">
             <h2 id="valley-heading">Valley</h2>
-            <svg id="valley" viewBox="0 0 360 330" role="group" aria-label="Your valley, five places">
+            <svg id="valley" class="scene" viewBox="0 0 360 330" role="group" aria-label="Your valley, five places">
               <defs>
                 <symbol id="valley-tree" viewBox="0 0 40 56"><path class="island-trunk" d="M17 34h6l2 22H15Z"/><circle class="island-foliage-shade" cx="20" cy="20" r="18"/><circle class="island-foliage" cx="17" cy="16" r="13"/></symbol>
                 <symbol id="valley-sign" viewBox="0 0 26 28"><path class="island-trunk-shade" d="M11 12h4v16h-4Z"/><rect class="island-trunk" x="1" y="2" width="24" height="13" rx="3"/><path class="valley-leaf" d="M13 13V8M13 9q-5 0-5-4 5 0 5 4ZM13 9q5 0 5-4-5 0-5 4Z"/></symbol>
@@ -853,8 +853,8 @@
                 <symbol id="animal-seal" viewBox="0 0 32 32"><path class="animal-grey" d="M3 13Q3 6 10 6t8 8q4 5 9 7l4-3-1 6 1 4-5-1q-4 3-13 2.4Q4 29 3 13Z"/><path class="animal-white" d="M5 18q5 3 9 0 1 7-1 10-7 0-8-10Z"/><ellipse class="animal-grey-light" cx="7.4" cy="13.6" rx="4" ry="2.8"/><circle class="animal-dark" cx="6.6" cy="12.2" r="1.3"/><circle class="animal-dark" cx="6" cy="9.4" r="1.2"/><circle class="animal-dark" cx="11.4" cy="9.4" r="1.2"/><path class="animal-grey-light" d="M13 24q7 0 8 5-7 2-8-5Z"/></symbol>
               </defs>
               <g aria-hidden="true">
-                <rect class="island-sky" width="360" height="330" rx="14"/>
-                <g class="day-only"><circle class="island-sun-halo" cx="206" cy="38" r="24"/><circle class="island-sun" cx="206" cy="38" r="15"/></g><use class="night-only" href="#night-sky" x="0" y="0" width="360" height="150"/><use class="night-only" href="#night-moon" x="176" y="8" width="60" height="60"/>
+                <rect class="island-sky" width="360" height="330" rx="14"/><path class="island-sky-low" d="M0 92Q180 66 360 88V170H0Z"/>
+                <g class="scene-sun" style="--mid:180px;--reach:150px;--low:140px;--rise:104px"><circle class="island-sun-halo" r="24"/><circle class="island-sun" r="15"/></g><use class="night-only" href="#night-sky" x="0" y="0" width="360" height="150"/><use class="night-only" href="#night-moon" x="176" y="8" width="60" height="60"/>
                 <g class="island-stars"><circle class="island-star" cx="24" cy="22" r="1.3"/><circle class="island-star" cx="140" cy="18" r="1.1"/><circle class="island-star" cx="262" cy="26" r="1.3"/><circle class="island-star" cx="338" cy="50" r="1.1"/></g>
                 <path class="island-cloud" d="M280 56a9 9 0 0 1 2-18 14 14 0 0 1 27-3 11 11 0 0 1 9 21Z"/><path class="island-cloud" d="M16 62a7 7 0 0 1 1-13 11 11 0 0 1 21-2 8 8 0 0 1 6 15Z"/>
                 <g class="valley-thing" data-thing="rainbow" hidden><use href="#thing-rainbow" x="92" y="2" width="190" height="190"/></g>
@@ -1076,7 +1076,7 @@
               </fieldset>
               <label for="fox-bedtime">Bedtime of the fox</label>
               <input type="time" id="fox-bedtime" aria-describedby="fox-bedtime-hint">
-              <p class="hint" id="fox-bedtime-hint">It becomes night on Today and the Island, and the fox sleeps until you wake it, or for 12 hours. Clear the time to turn this off. This choice is for this device only.</p>
+              <p class="hint" id="fox-bedtime-hint">The fox sleeps from this time until you wake it, or for 12 hours, and its sky is dark. Clear the time to turn this off. This choice is for this device only.</p>
               <p class="hint">Appearance choices save automatically.</p>
             </form>
           </section>
@@ -1242,7 +1242,7 @@
       <button type="button" class="log-nav" id="place-close" aria-label="Close"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <h2 id="place-title" tabindex="-1"></h2>
     </div>
-    <svg id="place-scene" viewBox="0 0 360 440" aria-hidden="true">
+    <svg id="place-scene" class="scene" viewBox="0 0 360 440" aria-hidden="true">
       <clipPath id="place-edge"><rect width="360" height="440" rx="18"/></clipPath>
       <g clip-path="url(#place-edge)">
         <g id="place-art"></g>
@@ -1553,6 +1553,7 @@
   <script src="/static/format.js"></script>
   <script src="/static/gardener.js"></script>
   <script src="/static/places.js"></script>
+  <script src="/static/sky.js"></script>
   <script src="/static/auth.js"></script>
   <script src="/static/app.js" defer></script>
 </body>

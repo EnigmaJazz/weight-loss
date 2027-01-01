@@ -232,6 +232,7 @@ _STAMPED_ASSETS = (
     ("/static/format.js", "src"),
     ("/static/gardener.js", "src"),
     ("/static/places.js", "src"),
+    ("/static/sky.js", "src"),
     ("/static/auth.js", "src"),
     ("/static/app.js", "src"),
 )
@@ -2301,19 +2302,19 @@ async def test_the_page_and_the_version_endpoint_agree(client):
 
 
 @pytest.mark.asyncio
-async def test_night_does_not_look_like_the_dark_theme(client) -> None:
-    """In the dark theme, the night must change the scenes and not only the fox."""
+async def test_the_scenes_have_a_colour_for_each_stage_and_for_the_night(client) -> None:
     css = (await client.get("/static/style.css")).text
-
-    def tokens(selector: str) -> dict[str, str]:
-        block = re.search(rf"^{re.escape(selector)} \{{\n(.*?)^\}}", css, re.DOTALL | re.MULTILINE)
-        assert block is not None, selector
-        return dict(re.findall(r"(--island-[\w-]+): ([^;]+);", block.group(1)))
-
-    dark, night = tokens('[data-theme="dark"]'), tokens("[data-asleep]")
-    assert {"--island-sky", "--island-sky-low", "--island-sea", "--island-ground", "--island-foliage"} <= night.keys()
-    assert [name for name, value in night.items() if dark[name] == value] == []
-    assert dark["--island-star"] == "transparent"
+    js = (await client.get("/static/sky.js")).text
+    scene = re.search(r"^\.scene \{\n(.*?)^\}", css, re.DOTALL | re.MULTILINE)
+    assert scene is not None
+    tokens = dict(re.findall(r"(--[\w-]+): ([^;]+);", scene.group(1)))
+    stages = set(re.findall(r'^    \["(\w+)", ', js, re.MULTILINE))
+    assert stages == {"night", "dusk", "dawn", "morning", "midday", "afternoon", "sunset"}
+    assert {f"--sky-{s}-{p}" for s in stages for p in ("top", "low", "cloud", "sun")} <= tokens.keys()
+    # Each colour of the land goes from the colour of the theme to its night colour.
+    for name in re.findall(r"--day-([\w-]+):", css):
+        assert tokens[f"--island-{name}"] == f"color-mix(in oklab, var(--night-{name}) var(--dark, 0%), var(--day-{name}))"
+        assert f"--night-{name}" in tokens
 
 
 @pytest.mark.asyncio
