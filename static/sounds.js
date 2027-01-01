@@ -63,7 +63,9 @@
 
   /* ---- the background ------------------------------------------------------ */
 
-  /* bed: noise that always plays; sway: [seconds of one wave, how much it goes up
+  /* file: a recording that goes round, and the seconds of one round. Its last half
+   * second is the start again, so no silence of the file format is in the loop.
+   * bed: noise that always plays; sway: [seconds of one wave, how much it goes up
    * and down (0 to 1), how far the filter moves (Hz)]. now: some notes and the
    * seconds until the next ones; r(a, b) gives a number between a and b. */
   const CHIMES = [0, 2, 4, 7, 9, 12, 14];
@@ -92,6 +94,7 @@
   /* ---- how a sound is made ------------------------------------------------- */
 
   const SILENT = 0.0001;
+  const LOOP_FROM = 0.25;
   const between = (a, b) => a + Math.random() * (b - a);
 
   function noiseBuffer(ctx, seconds, kind) {
@@ -146,6 +149,14 @@
       if (until) lfo.stop(until);
       return lfo;
     };
+    const files = new Map();
+    const load = (url) => {
+      if (!files.has(url)) {
+        files.set(url, fetch(url).then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`${url}: ${res.status}`)))).then((data) => ctx.decodeAudioData(data)));
+        files.get(url).catch(() => files.delete(url)); // the next start tries again
+      }
+      return files.get(url);
+    };
     const source = (kind) => {
       const node = ctx.createBufferSource();
       Object.assign(node, { buffer: noise[kind], loop: true });
@@ -199,7 +210,7 @@
 
     /** A layer of the background. It comes in `fade` seconds; the answer stops it. */
     function startLayer(name, { fade = 6, level = 1, plan = null } = {}) {
-      const { bed = [], now, far = 0 } = LAYERS[name];
+      const { file, seconds: round, bed = [], now, far = 0 } = LAYERS[name];
       const start = ctx.currentTime;
       const to = gain(0, master);
       to.gain.setValueAtTime(0, start);
@@ -215,6 +226,20 @@
         const [seconds, depth, move] = sway;
         return [voice, wobble(1 / seconds, loud * depth, amp.gain, start), wobble(1 / seconds, move, tone.frequency, start)];
       });
+      let stopped = false;
+      if (file) {
+        load(file).then((buffer) => {
+          if (stopped) return;
+          const voice = ctx.createBufferSource();
+          Object.assign(voice, { buffer, loop: true, loopStart: LOOP_FROM, loopEnd: LOOP_FROM + round });
+          voice.connect(to);
+          to.gain.cancelScheduledValues(ctx.currentTime);
+          to.gain.setValueAtTime(0, ctx.currentTime);
+          to.gain.linearRampToValueAtTime(level * (LOUD[name] ?? 1), ctx.currentTime + fade);
+          voice.start(0, between(LOOP_FROM, round));
+          running.push(voice);
+        }, () => {}); // without the file this layer is quiet
+      }
       let timer = null;
       const next = (at) => {
         const { notes, wait } = now(between);
@@ -232,6 +257,7 @@
         look();
       }
       return (gone = fade) => {
+        stopped = true;
         clearTimeout(timer);
         const t = ctx.currentTime;
         to.gain.cancelScheduledValues(t);
