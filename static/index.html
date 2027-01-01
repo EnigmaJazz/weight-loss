@@ -315,6 +315,7 @@
                 <button type="button" id="day-ease">Yes, make it easier</button>
                 <button type="button" id="day-keep" class="secondary">Keep my quests</button>
               </div>
+              <button type="button" id="wake-fox" class="secondary" hidden>The fox is asleep. Wake it</button>
               <button type="button" id="coach-open" class="secondary">How are you today?</button>
               <!-- a recipe photo that the server reads, or its result. -->
               <!-- a meal that a friend sent. Nothing is logged before the user saves it. -->
@@ -639,6 +640,7 @@
                   <g class="fox-arms fox-arms-thumb"><g><path class="fox-arm-edge" d="M19.5 57.5C14.5 65.7 6.4 63.6 6 54"/><path class="fox-arm" d="M19.5 57.5C14.5 65.7 6.4 63.6 6 54"/><circle class="island-fox-fur" cx="21.5" cy="57.5" r="4"/><path class="fox-thumb" d="M6 54v-6"/><circle class="island-fox-shade" cx="6" cy="54" r="3.8"/></g><g><path class="fox-arm-edge" d="M44.5 57.5C55.5 58.2 56.4 64.8 46 68.5"/><path class="fox-arm" d="M44.5 57.5C55.5 58.2 56.4 64.8 46 68.5"/><circle class="island-fox-fur" cx="42.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="46" cy="68.5" r="3.8"/></g></g>
                   <g class="fox-arms fox-arms-proud"><g><path class="fox-arm-edge" d="M19.5 57.5C10.8 57.5 10.3 69 20.5 70"/><path class="fox-arm" d="M19.5 57.5C10.8 57.5 10.3 69 20.5 70"/><circle class="island-fox-fur" cx="21.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="20.5" cy="70" r="3.8"/></g><g><path class="fox-arm-edge" d="M44.5 57.5C53.2 57.5 53.7 69 43.5 70"/><path class="fox-arm" d="M44.5 57.5C53.2 57.5 53.7 69 43.5 70"/><circle class="island-fox-fur" cx="42.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="43.5" cy="70" r="3.8"/></g></g>
                   <g class="fox-arms fox-arms-nap"><g><path class="fox-arm-edge" d="M19.5 57.5C14.1 61 16.8 72 28.5 66.5"/><path class="fox-arm" d="M19.5 57.5C14.1 61 16.8 72 28.5 66.5"/><circle class="island-fox-fur" cx="21.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="28.5" cy="66.5" r="3.8"/></g><g><path class="fox-arm-edge" d="M44.5 57.5C49.9 61 47.2 72 35.5 66.5"/><path class="fox-arm" d="M44.5 57.5C49.9 61 47.2 72 35.5 66.5"/><circle class="island-fox-fur" cx="42.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="35.5" cy="66.5" r="3.8"/></g></g>
+                  <g class="fox-zzz"><path style="--n:0" d="M54 26h6l-6 7h6"/><path style="--n:1" d="M61 13h8l-8 9h8"/><path style="--n:2" d="M71-3h10l-10 11h10"/></g>
                   <g class="fox-arms fox-arms-read"><path class="fox-book-page" d="M32 56Q24 50.5 17 52.5V68H47V52.5Q40 50.5 32 56Z"/><path class="fox-book-page fox-book-turn" d="M32 56Q39 47.5 46 50V66H32Z"/><path class="fox-book-cover" d="M32 59.5Q24 54.5 15.5 56V72Q24 70.5 32 75.5Q40 70.5 48.5 72V56Q40 54.5 32 59.5Z"/><path class="fox-book-spine" d="M32 59.5V75.5"/><g><path class="fox-arm-edge" d="M19.5 57.5C8.5 61.4 6 67 17 68"/><path class="fox-arm" d="M19.5 57.5C8.5 61.4 6 67 17 68"/><circle class="island-fox-fur" cx="21.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="17" cy="68" r="3.8"/></g><g><path class="fox-arm-edge" d="M44.5 57.5C55.5 61.4 58 67 47 68"/><path class="fox-arm" d="M44.5 57.5C55.5 61.4 58 67 47 68"/><circle class="island-fox-fur" cx="42.5" cy="57.5" r="4"/><circle class="island-fox-shade" cx="47" cy="68" r="3.8"/></g></g>
                 </symbol>
                 <!-- Plant artwork: 16 drawings, each a <g> keyed with
@@ -800,6 +802,7 @@
               <div class="progress-track"><div class="progress-fill" style="width:0%"></div></div>
               <p class="progress-label">0 / 100</p>
             </div>
+            <button type="button" id="fox-bed" class="secondary">Put the fox to bed</button>
             <p class="hint" id="garden-note"></p>
             <div id="garden-day" role="status"></div>
           </section>
@@ -1066,6 +1069,9 @@
                 <label class="accent-swatch"><input type="radio" name="accent" value="green" checked> <span class="swatch-dot swatch-green" aria-hidden="true"></span> Green</label>
                 <label class="accent-swatch"><input type="radio" name="accent" value="orange"> <span class="swatch-dot swatch-orange" aria-hidden="true"></span> Orange</label>
               </fieldset>
+              <label for="fox-bedtime">Bedtime of the fox</label>
+              <input type="time" id="fox-bedtime" aria-describedby="fox-bedtime-hint">
+              <p class="hint" id="fox-bedtime-hint">It becomes night on Today and the Island, and the fox sleeps until you wake it, or for 12 hours. Clear the time to turn this off. This choice is for this device only.</p>
               <p class="hint">Appearance choices save automatically.</p>
             </form>
           </section>

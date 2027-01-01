@@ -1145,6 +1145,17 @@ main {
 [data-pose="thumb"],
 [data-pose="proud"] { --fox-tail: fox-tail 0.45s ease-in-out infinite alternate; }
 @keyframes fox-tail { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
+#garden-say:has(~ #wake-fox:not([hidden])) { display: none; } /* the button says it */
+/* Night: app.js marks each scene. The fox sleeps there in place of its pose, but it can still read. */
+.fox-zzz { display: var(--fox-zzz, none); fill: none; stroke: var(--island-star); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fox-zzz path { animation: fox-zzz 3s ease-in-out calc(var(--n) * 0.5s) infinite; }
+@keyframes fox-zzz { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+[data-asleep] .fox-walker { pointer-events: auto; cursor: pointer; }
+[data-asleep] .fox-walker:not([data-pose="read"]) {
+  --fox-rest: none; --fox-wave: none; --fox-cheer: none; --fox-thumb: none;
+  --fox-laugh: none; --fox-wink: none; --fox-blink: none; --fox-tail: none;
+  --fox-nap: inline; --fox-shut: inline; --fox-zzz: inline;
+}
 /* The fox holds an open book and turns a page while the server reads a photo. */
 .fox-book-cover { fill: var(--qi-movement); }
 .fox-book-spine { fill: none; stroke: var(--fox-outline); stroke-width: 1.2; stroke-linecap: round; }
@@ -2333,6 +2344,7 @@ a:focus-visible,
   .fox-arm-wave,
   .fox-blink,
   .fox-tail,
+  .fox-zzz path,
   .valley-move,
   .valley-visitor-art { animation: none !important; }
   /* S6: the reward screen stays static (reduced motion) */

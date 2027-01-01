@@ -25,7 +25,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
+const { foxAsleep, fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardener;
 const { drawPlace, foxScale, PLACE_SPOTS } = globalThis.Places;
 const {
@@ -4055,7 +4055,40 @@ function drawPlantState() {
   $("plant-root").dataset.state = state.inBloom && !freshBuds.size ? "bloom" : "growing";
   $("plant-root").setAttribute("aria-label", `Today's plant, ${done} of ${plantQuests.length} buds in bloom`);
   setFoxMood();
-  $("garden-say").textContent = state.say;
+  $("garden-say").textContent = foxSleeps ? "Shh, the fox is asleep." : state.say;
+}
+
+/* ---- night: the scenes are dark and the fox sleeps ------------------------ */
+
+const DEFAULT_BEDTIME = "22:00";
+const NIGHT_SCENES = ["garden-map", "world-island", "valley", "place-scene"];
+let foxSleeps = false;
+
+const foxBedtime = () => localStorage.getItem("fox-bedtime") ?? DEFAULT_BEDTIME;
+
+/* The scenes take the tokens of the dark theme; the page keeps its own theme. */
+function drawNight() {
+  const before = foxSleeps;
+  const moment = (key) => Number(localStorage.getItem(key));
+  foxSleeps = foxAsleep({ bedtime: foxBedtime(), sleptAt: moment("fox-slept-at"), wokeAt: moment("fox-woke-at"), now: Date.now() });
+  if (foxSleeps === before) return;
+  for (const id of NIGHT_SCENES) {
+    $(id).toggleAttribute("data-asleep", foxSleeps);
+    if (foxSleeps) $(id).dataset.theme = "dark";
+    else delete $(id).dataset.theme;
+  }
+  $("wake-fox").hidden = !foxSleeps;
+  $("fox-bed").textContent = foxSleeps ? "Wake the fox" : "Put the fox to bed";
+  drawPlantState();
+}
+
+function setFoxAsleep(asleep) {
+  localStorage.setItem(asleep ? "fox-slept-at" : "fox-woke-at", Date.now());
+  drawNight();
+}
+
+function onSceneTap(ev) {
+  if (foxSleeps && ev.target.closest(".fox-walker")) setFoxAsleep(false);
 }
 
 /* ---- the fox tends the plants --------------------------------------------- */
@@ -4142,7 +4175,7 @@ async function openFreshBuds() {
     while (freshBuds.size && onToday()) {
       const [id] = freshBuds;
       const spot = BUD_FEET[plantQuests.findIndex((q) => q.id === id)];
-      if (spot && !reducedMotion()) {
+      if (spot && !reducedMotion() && !foxSleeps) {
         const task = nextTask();
         $("garden-say").textContent = TENDING[task].say;
         await todayFox.tend(spot, task, true);
@@ -4162,7 +4195,7 @@ async function openFreshBuds() {
 async function roam() {
   for (;;) {
     await wait(4000 + Math.random() * 4000);
-    if (document.hidden || reducedMotion() || tending) continue;
+    if (document.hidden || reducedMotion() || tending || foxSleeps) continue;
     const island = onIsland();
     if (!island && (!onToday() || recipeJob?.state === "reading")) continue; // it stays with its book
     const card = ["recipe-job", "shared-meal", "day-offer"].some((id) => !$(id).hidden);
@@ -4820,7 +4853,7 @@ async function playInPlace() {
   while (!reducedMotion()) {
     await wait(1200);
     if (mine !== placeRound) return;
-    play = document.hidden ? null : drawPlay(valleyPlaces.filter(({ key }) => key === placeKey), { before: play });
+    play = document.hidden || foxSleeps ? null : drawPlay(valleyPlaces.filter(({ key }) => key === placeKey), { before: play });
     if (!play) continue; // it waves before it does the only thing of level 1 again
     const [x, y] = PLACE_SPOTS[placeKey].play[play];
     await placeFox.tend({ x, y }, play);
@@ -5967,6 +6000,20 @@ async function init() {
     freshPlants.delete(plant.dataset.plantKey);
     delete plant.dataset.fresh;
   });
+  for (const id of NIGHT_SCENES) $(id).addEventListener("click", onSceneTap);
+  $("wake-fox").addEventListener("click", () => {
+    setFoxAsleep(false);
+    $("plant-root").focus({ preventScroll: true }); // the button is gone
+  });
+  $("fox-bed").addEventListener("click", () => setFoxAsleep(!foxSleeps));
+  $("fox-bedtime").value = foxBedtime();
+  $("fox-bedtime").addEventListener("change", (ev) => {
+    localStorage.setItem("fox-bedtime", ev.target.value);
+    drawNight();
+  });
+  drawNight();
+  setInterval(drawNight, 60_000);
+  document.addEventListener("visibilitychange", drawNight);
   $("valley").addEventListener("click", (ev) => openPlace(ev.target.closest(".valley-place")?.dataset.place));
   $("valley").addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" && ev.key !== " ") return;
