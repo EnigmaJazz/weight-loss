@@ -26,7 +26,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
 const { fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
-const { TENDING, drawTask, createGardener } = globalThis.Gardener;
+const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
   validateUsername,
@@ -4098,7 +4098,7 @@ function islandSpots() {
   return spots.map(([x, y]) => ({ x, y: Math.min(y, 130) }));
 }
 
-/* The foot of each place, where the valley fox does its garden task. */
+/* The foot of each place, where the valley fox stands for reduced motion. */
 const VALLEY_SPOTS = { lookout: [86, 186], garden: [134, 252], cabin: [268, 172], pond: [196, 230], harbour: [122, 270] };
 const valleyFox = createGardener($("valley-fox"), { middle: 180, speed: 40, scaleAt: () => 0.5 });
 const valleySpot = () => {
@@ -4108,14 +4108,19 @@ const valleySpot = () => {
 
 /* The island and the valley are on one long page. The fox works in the scene
  * that the user sees, and by turns if both are on the screen. */
+let valleyPlay = null; // the last thing that the fox did in the valley
 function islandJob() {
   const seen = (id) => {
     const { top, bottom } = $(id).getBoundingClientRect();
     return (top + bottom) / 2 > 0 && (top + bottom) / 2 < innerHeight;
   };
   const inValley = seen("valley") && (!seen("world-island") || Math.random() < 0.5);
-  const spots = inValley ? [valleySpot()] : islandSpots();
-  return { fox: inValley ? valleyFox : islandFox(), spots };
+  if (!inValley) return { fox: islandFox(), spots: islandSpots() };
+  const play = drawPlay(valleyPlaces, { last: valleyLast, before: valleyPlay });
+  if (!play) return { fox: valleyFox, spots: [valleySpot()] }; // nothing is built: a garden task
+  valleyPlay = play;
+  const [x, y] = PLAY[play].at;
+  return { fox: valleyFox, spots: [{ x, y }], task: play };
 }
 
 let taskRound = {};
@@ -4159,8 +4164,8 @@ async function roam() {
     const island = onIsland();
     if (!island && (!onToday() || recipeJob?.state === "reading")) continue; // it stays with its book
     const card = ["recipe-job", "shared-meal", "day-offer"].some((id) => !$(id).hidden);
-    const { fox, spots } = island ? islandJob() : { fox: todayFox, spots: SCENE_PLANTS.filter(({ y }) => !card || y > 500) };
-    await fox.tend(spots[Math.floor(Math.random() * spots.length)], nextTask());
+    const { fox, spots, task } = island ? islandJob() : { fox: todayFox, spots: SCENE_PLANTS.filter(({ y }) => !card || y > 500) };
+    await fox.tend(spots[Math.floor(Math.random() * spots.length)], task ?? nextTask());
   }
 }
 

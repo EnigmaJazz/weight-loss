@@ -1,5 +1,5 @@
 /* The fox as a gardener: it walks to a plant and does one garden task there.
- * Today and Island each have a fox; app.js decides where it goes and when.
+ * Today, the island and the valley each have a fox; app.js decides where it goes and when.
  *
  * The art is in the units of #island-fox-full-symbol (64 x 82) and is drawn for
  * the right hand, which is at 64.5,54. The plant is REACH units from the middle
@@ -49,6 +49,42 @@
       art: [[72, 38], [84, 46], [94, 36]].map(([x, y], i) => `<g class="tool-note" style="--n:${i}"><path class="tool-line" d="M${x + 3} ${y}v-13q6 1 6 6"/><ellipse class="tool-flower" cx="${x}" cy="${y}" rx="4" ry="3"/></g>`).join(""),
     },
   };
+
+  /* What the fox does in the valley: one thing for each level of each place. `at`
+   * is the spot of the work in the units of #valley. A new thing needs only a
+   * new entry. */
+  const PLAY = {
+    sweep: { place: "lookout", level: 1, at: [86, 186], art: `<g class="tool-sweep"><path class="tool-pole" d="M60 34 82 68"/><path class="tool-gold" d="m77 69 9-6 12 15-15 5Z"/></g>${drops("tool-hop tool-rock", [[88, 79], [97, 79]])}` },
+    step: { place: "lookout", level: 2, at: [72, 174], art: `<g class="tool-tilt"><path class="tool-pole" d="M62 56 84 50"/><path class="tool-rock" d="M80 40h10v20H80Z"/></g><path class="tool-rock" d="M80 75h24v6H80Z"/>${drops("tool-hop tool-gold", [[86, 74], [96, 74]])}` },
+    bubbles: { place: "lookout", level: 3, at: [105, 116], art: `<path class="tool-pole" d="M64 56 74 46"/><circle class="tool-line" cx="78" cy="42" r="5"/>${drops("tool-puff tool-sea", [[86, 38], [92, 30], [95, 42], [100, 34]])}` },
+    telescope: { place: "lookout", level: 4, at: [70, 82], art: `<path class="tool-edge" d="M78 48 70 78M78 48 88 78"/><g class="tool-tilt"><path class="tool-trunk" d="M54 40 78 36v10L54 47Z"/><path class="tool-gold" d="M78 34 98 31v18L78 47Z"/></g>` },
+    sow: { place: "garden", level: 1, at: [102, 240], art: `<path class="tool-trunk" d="M62 46h14l2 15H60Z"/><path class="tool-leaf" d="M69 58q-6-4-4-9 6 2 4 9Zm0 0q6-4 4-9-6 2-4 9Z"/>${drops("tool-fall tool-gold", [[82, 58], [88, 60], [94, 58], [99, 61]])}` },
+    carrot: { place: "garden", level: 2, at: [104, 214], art: `<g class="tool-tug"><path class="tool-leaf" d="M79 62Q66 56 70 44 80 50 79 62Q92 56 88 44 78 50 79 62Z"/><path class="tool-red" d="M71 62h16l-8 24Z"/></g>${drops("tool-hop tool-trunk", [[74, 80], [87, 80]])}` },
+    polish: { place: "garden", level: 3, at: [56, 222], art: `<g class="tool-sweep"><path class="tool-cream" d="M64 42q10-4 18 2l-2 15q-9 3-17-2Z"/></g>${drops("tool-puff tool-sea", [[88, 40], [92, 52], [86, 60]])}` },
+    apples: { place: "garden", level: 4, at: [160, 254], art: `<path class="tool-line" d="M76 66q12-22 24 0"/><path class="tool-trunk" d="M74 66h28l-4 15H78Z"/>${drops("tool-fall tool-red", [[82, 44], [90, 40], [96, 46]])}` },
+    nap: { place: "cabin", level: 1, at: [319, 164], pose: "think", art: [[66, 24, 9], [78, 12, 12], [92, -4, 15]].map(([x, y, w], i) => `<path class="tool-note tool-line" style="--n:${i}" d="M${x} ${y}h${w}l-${w} ${w}h${w}"/>`).join("") },
+    toast: { place: "cabin", level: 2, at: [284, 178], art: `<path class="tool-trunk" d="M80 77h28v4H80Z"/><g class="tool-stab"><path class="tool-red" d="M94 56q12 12 8 21H86q-4-9 8-21Z"/><path class="tool-gold" d="M94 64q7 7 5 13H89q-2-6 5-13Z"/></g><path class="tool-pole" d="M62 54 88 48"/><rect class="tool-cream" x="86" y="42" width="11" height="10" rx="3"/>` },
+    chop: { place: "cabin", level: 3, at: [300, 178], art: `<path class="tool-trunk" d="M82 68h22v13H82Z"/><g class="tool-tilt"><path class="tool-pole" d="M60 58 86 44"/><path class="tool-rock" d="m80 40 9-5 9 17-10 3Z"/></g>${drops("tool-hop tool-gold", [[90, 67], [98, 67]])}` },
+    tea: { place: "cabin", level: 4, at: [319, 172], art: `<path class="tool-line" d="M80 50q9 0 8 6t-9 5"/><path class="tool-red" d="M62 46h19l-2 19H64Z"/>${[66, 72, 78].map((x, i) => `<path class="tool-note tool-edge" style="--n:${i}" d="M${x} 42q-3-4 0-7t0-7"/>`).join("")}` },
+    skim: { place: "pond", level: 1, at: [214, 234], art: `<g class="tool-stab"><circle class="tool-rock" cx="68" cy="52" r="5"/></g>${drops("tool-hop tool-rock", [[84, 66], [96, 64], [108, 62]])}` },
+    flute: { place: "pond", level: 2, at: [214, 234], art: `<path class="tool-pole" d="M46 45 74 52"/>${[[80, 44], [90, 52], [98, 40]].map(([x, y], i) => `<g class="tool-note" style="--n:${i}"><path class="tool-line" d="M${x + 3} ${y}v-13q6 1 6 6"/><ellipse class="tool-flower" cx="${x}" cy="${y}" rx="4" ry="3"/></g>`).join("")}` },
+    toyboat: { place: "pond", level: 3, at: [214, 234], art: `<path class="tool-line" d="M64 54Q76 72 92 66"/><g class="tool-blade" style="transform-origin:102px 72px;animation-duration:1s"><path class="tool-cream" d="M102 62V42q14 8 13 20Z"/><path class="tool-red" d="M88 64h30q-3 11-10 11H98q-8 0-10-11Z"/></g>` },
+    fish: { place: "pond", level: 4, at: [279, 246], art: `<g class="tool-stab"><path class="tool-pole" d="M60 58 88 12"/><path class="tool-line" d="M88 12V42" style="stroke-width:1.2"/><circle class="tool-red" cx="88" cy="42" r="4"/></g>${drops("tool-puff tool-cream", [[88, 46]])}` },
+    rope: { place: "harbour", level: 1, at: [134, 272], art: `<g class="tool-tug"><path class="tool-pole" d="M62 54Q78 66 98 58"/></g><ellipse class="tool-pole" cx="74" cy="78" rx="11" ry="4"/><ellipse class="tool-pole" cx="74" cy="73" rx="9" ry="3"/>` },
+    net: { place: "harbour", level: 2, at: [134, 306], art: `<g class="tool-tilt"><path class="tool-pole" d="M58 50 88 68"/><path class="tool-cream" d="M84 66q10-8 20 2-2 16-12 16-9-4-8-18Z"/><path class="tool-edge" d="M84 66q10-8 20 2"/></g>${drops("tool-hop tool-sea", [[90, 84], [102, 84]])}` },
+    flag: { place: "harbour", level: 3, at: [192, 300], art: `<g class="tool-tilt"><path class="tool-pole" d="M64 58V14"/><path class="tool-red" d="M66 14q10-5 18 0t16 0v19q-8 5-16 0t-18 0Z"/></g>` },
+    signal: { place: "harbour", level: 4, at: [192, 300], art: `<path class="tool-edge" d="M64 52h14v5"/><circle class="tool-puff tool-gold" style="--n:0" cx="78" cy="66" r="9"/><path class="tool-trunk" d="M70 57h16v4H70ZM70 74h16v4H70Z"/><rect class="tool-gold" x="72" y="61" width="12" height="13"/>` },
+  };
+
+  /* Choose what the fox does in the valley, from the levels of `places`: half of
+   * the time at the place of the last quest. Null when nothing is built. */
+  function drawPlay(places, { last, before } = {}, random = Math.random) {
+    const level = Object.fromEntries(places.map((place) => [place.key, place.level]));
+    const open = Object.keys(PLAY).filter((name) => name !== before && PLAY[name].level <= (level[PLAY[name].place] ?? 0));
+    const near = open.filter((name) => PLAY[name].place === last);
+    const from = near.length && random() < 0.5 ? near : open;
+    return from[Math.floor(random() * from.length)] ?? null;
+  }
 
   /* Draw one task from `left`; an empty `left` starts a new round without
    * `last`. So every task comes before a repeat, and never twice in a row. */
@@ -135,7 +171,7 @@
         await walkTo(stand, hurry);
         if (mine !== turn) return false;
         rest();
-        const { art, pose } = TENDING[task];
+        const { art, pose } = TENDING[task] ?? PLAY[task];
         el.dataset.pose = pose ?? (stand.side > 0 ? "right" : "left");
         el.dataset.task = task;
         tool.innerHTML = `<g${stand.side > 0 ? "" : ' transform="translate(64 0) scale(-1 1)"'}>${art}</g>`;
@@ -147,7 +183,7 @@
     };
   }
 
-  const api = { TENDING, drawTask, standFor, createGardener };
+  const api = { TENDING, PLAY, drawTask, drawPlay, standFor, createGardener };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Gardener = api;
 })();
