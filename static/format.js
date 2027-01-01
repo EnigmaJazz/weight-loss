@@ -596,7 +596,7 @@
   function newVisitors(previous, current) {
     if (!previous) return [];
     const met = new Set(previous.filter(({ seen_on }) => seen_on).map(({ key }) => key));
-    return current.filter(({ key, seen_on }) => seen_on && !met.has(key)).map(({ name }) => ({ type: "valley_visitor", name }));
+    return current.filter(({ key, seen_on }) => seen_on && !met.has(key)).map(({ key, name }) => ({ type: "valley_visitor", key, name }));
   }
 
   /* ---- the shop ------------------------------------------------------------- */

@@ -30,6 +30,7 @@ const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardene
 const { MOMENTS, drawMoment } = globalThis.Moments;
 const { drawPlace, foxScale, PLACE_SPOTS, THING_STANDS } = globalThis.Places;
 const { NIGHT, skyAt, timeOf, weatherLook, weatherArt } = globalThis.Sky;
+const { createSounds } = globalThis.Sounds;
 const {
   normalizeUsername,
   validateUsername,
@@ -67,6 +68,54 @@ function toast(msg, onTap = null) {
   }, 3000);
 }
 
+/* ---- the sounds (sounds.js) ---- */
+
+/* Off until the user turns them on. null: the user did not answer yet. */
+const soundChoice = () => localStorage.getItem("sound-effects");
+const soundVolume = () => Number(localStorage.getItem("sound-volume") ?? 70);
+const SOUND_IDLE_MS = 10_000;
+let soundBox = null; // { ctx, out, sounds, idle }
+
+/* A browser permits sound only after a tap, so each tap wakes it. It rests
+ * again when no sound plays, to save the battery. */
+function wakeSounds() {
+  if (soundChoice() !== "1") return;
+  if (!soundBox) {
+    if (navigator.audioSession) navigator.audioSession.type = "ambient"; // the music of another app goes on
+    const ctx = new AudioContext();
+    const out = ctx.createGain();
+    out.connect(ctx.destination);
+    soundBox = { ctx, out, sounds: createSounds(ctx, out), idle: null };
+  }
+  const { ctx } = soundBox;
+  if (ctx.state !== "running") ctx.resume().catch(() => {}); // the next tap tries again
+  clearTimeout(soundBox.idle);
+  soundBox.idle = setTimeout(() => void ctx.suspend(), SOUND_IDLE_MS);
+}
+
+function playSound(name) {
+  if (soundChoice() !== "1" || document.hidden) return;
+  wakeSounds();
+  soundBox.out.gain.value = (soundVolume() / 100) ** 2 * 1.6; // the ear hears equal steps
+  soundBox.sounds.play(name);
+}
+
+function renderSounds() {
+  $("sound-effects").checked = soundChoice() === "1";
+  $("sound-volume").value = soundVolume();
+  $("sound-volume").disabled = soundChoice() !== "1";
+  $("sound-news").hidden = soundChoice() !== null;
+}
+
+function chooseSounds(on) {
+  localStorage.setItem("sound-effects", on ? "1" : "0");
+  renderSounds();
+  playSound("quest");
+}
+
+/* The sound of each celebration. The others are quiet. */
+const celebrationSound = (ev) => ({ quest_done: "quest", level_up: "level", collectible_first_earn: "plant", valley_level: "level", valley_visitor: ev.key })[ev.type];
+
 /* Celebration queue (S6): producers stage, one flush per load plays finished
  * quests > level > collectible > the rest. The first three fill the screen;
  * the others are toasts, so they wait until the screen is closed. */
@@ -98,6 +147,8 @@ const wait = (ms = 3000) => new Promise((resolve) => setTimeout(resolve, ms));
 const fillsScreen = (ev) => ["quest_done", "level_up", "collectible_first_earn"].includes(ev.type);
 
 async function showCelebration(ev) {
+  const sound = celebrationSound(ev);
+  if (sound) playSound(sound);
   if (fillsScreen(ev)) {
     return showReward(rewardScreen(ev, journeyData.records?.current_streak));
   }
@@ -2998,6 +3049,7 @@ async function saveLog(form, url, payload, message, first = null, then = null) {
   }
   closeLog();
   toast(message);
+  playSound("save");
   then?.(entry);
   try {
     await loadData();
@@ -3528,6 +3580,7 @@ async function saveTell(ev) {
   }
   closeLog();
   toast(saved === 1 ? "Entry saved" : `${saved} entries saved`);
+  playSound("save");
 }
 
 /* ---- a packet with a barcode --------------------------------------------- */
@@ -4240,6 +4293,7 @@ function drawNight() {
 
 function setFoxAsleep(asleep) {
   localStorage.setItem(asleep ? "fox-slept-at" : "fox-woke-at", Date.now());
+  playSound(asleep ? "bed" : "wake");
   drawNight();
 }
 
@@ -4714,6 +4768,7 @@ async function submitMood(ev) {
     $("mood-submit").disabled = true;
     closeLog();
     toast("Mood logged.");
+    playSound("save");
     const r1 = await loadQuestsAndXp();
     await loadJourneyCards(r1.quests, r1.xp);
   } catch (err) {
@@ -4741,6 +4796,7 @@ async function logHabit(habitType) {
     // cards so an assigned habit_checkin flips to Auto-completed everywhere.
     closeLog();
     toast("Habit logged.");
+    playSound("save");
     const r1 = await loadQuestsAndXp();
     await loadJourneyCards(r1.quests, r1.xp);
   } catch (err) {
@@ -6279,6 +6335,22 @@ async function init() {
   };
   setInterval(onMinute, 60_000);
   document.addEventListener("visibilitychange", onMinute);
+  renderSounds();
+  document.addEventListener("pointerup", wakeSounds, true);
+  document.addEventListener("keydown", wakeSounds, true);
+  $("sound-effects").addEventListener("change", (ev) => chooseSounds(ev.target.checked));
+  $("sound-volume").addEventListener("change", (ev) => {
+    localStorage.setItem("sound-volume", ev.target.value);
+    playSound("quest");
+  });
+  $("sound-news-yes").addEventListener("click", () => {
+    chooseSounds(true);
+    $("fox-bed").focus({ preventScroll: true }); // the buttons are gone
+  });
+  $("sound-news-no").addEventListener("click", () => {
+    chooseSounds(false);
+    $("fox-bed").focus({ preventScroll: true });
+  });
   $("sky-form").addEventListener("submit", findTowns);
   $("sky-phone").addEventListener("change", onPhoneChoice);
   $("sky-forget").addEventListener("click", () => changeSky(() => fetchJson("/api/sky/place", { method: "DELETE" })));
