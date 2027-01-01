@@ -754,6 +754,8 @@ main {
 .tool-leaf { fill: var(--island-foliage-shade); }
 .tool-flower { fill: var(--island-flower); }
 .tool-gold { fill: var(--gold); }
+.tool-cream { fill: var(--island-plant-cream); }
+.tool-red { fill: var(--island-plant-red); }
 /* Every part turns around the hand of the fox. */
 .tool-tilt, .tool-sweep, .tool-stab, .tool-blade, .tool-tug { transform-origin: 64px 54px; animation: 0.65s ease-in-out infinite alternate; }
 .tool-tilt { animation-name: tool-tilt; }
@@ -915,6 +917,32 @@ main {
 /* The shop (R7). The fox wears a thing when its --wear property is "inline". */
 .valley-thing { pointer-events: none; }
 .valley-thing[hidden] { display: none; }
+
+/* Small, slow movements of the valley: one shared rule, so that one line stops
+ * all of them for reduced motion. --n puts copies of a drawing out of step. */
+.valley-move { animation: 4s ease-in-out calc(var(--n, 0) * -1.3s) infinite alternate; }
+.move-boat { transform-origin: 227px 316px; animation-name: move-boat; animation-duration: 2.6s; }
+@keyframes move-boat { from { transform: rotate(-3deg); } to { transform: translateY(1.5px) rotate(3deg); } }
+.move-beam { animation-name: move-beam; animation-duration: 2.4s; }
+@keyframes move-beam { from { opacity: 0.25; } to { opacity: 1; } }
+.move-smoke { transform-box: fill-box; transform-origin: center; animation-name: move-smoke; animation-duration: 3.9s; animation-timing-function: linear; animation-direction: normal; }
+@keyframes move-smoke { from { transform: scale(0.5); opacity: 0; } 12% { opacity: 1; } to { transform: translate(16px, -36px) scale(1.2); opacity: 0; } }
+.move-hammock { transform-origin: 290px 128px; animation-name: move-hammock; animation-duration: 2.2s; }
+@keyframes move-hammock { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.move-reed { transform-box: fill-box; transform-origin: 50% 100%; animation-name: move-reed; animation-duration: 2.8s; }
+@keyframes move-reed { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+.move-drift { animation-name: move-drift; }
+@keyframes move-drift { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
+.move-bridge { animation-name: move-bridge; animation-duration: 3s; }
+@keyframes move-bridge { to { transform: translateY(1.5px); } }
+.move-balloon { animation-name: move-balloon; animation-duration: 6s; }
+@keyframes move-balloon { from { transform: translate(-4px, 3px); } to { transform: translate(5px, -4px); } }
+.move-kite { transform-origin: 218px 158px; animation-name: move-kite; animation-duration: 3s; }
+@keyframes move-kite { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+.move-fire { transform-origin: 16px 26px; animation-name: move-fire; animation-duration: 0.5s; }
+@keyframes move-fire { from { transform: scale(1.04, 0.92); } to { transform: scale(0.96, 1.05); } }
+.move-sails { transform-origin: 16px 11px; animation-name: move-sails; animation-duration: 12s; animation-timing-function: linear; animation-direction: normal; }
+@keyframes move-sails { to { transform: rotate(360deg); } }
 .wear-scarf { display: var(--wear-scarf, none); }
 .wear-bowtie { display: var(--wear-bowtie, none); }
 .wear-flower { display: var(--wear-flower, none); }
@@ -1144,6 +1172,14 @@ main {
 #island-plants .island-plant[data-earned="false"] .ip-line {
   fill: none;
 }
+
+.island-plant { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+#island-plants .island-plant .plant-hit { fill: transparent; stroke: none; }
+#island-plants .island-plant:focus-visible .plant-hit { stroke: var(--text); stroke-width: 1.5; }
+.island-stage { pointer-events: none; } /* a tap on a plant behind the fox or the tree */
+.island-plant[data-fresh] .plant-art { transform-box: fill-box; transform-origin: 50% 100%; animation: plant-grow 1.4s ease-out 0.4s backwards; }
+body:has(#reward[open]) .plant-art { animation-play-state: paused; } /* it grows when the user can see it */
+@keyframes plant-grow { from { transform: scale(0); } 60% { transform: scale(1.5); } 80% { transform: scale(0.9); } to { transform: none; } }
 
 /* stage name + progress (static stage-1 defaults; Slice 3 renders live). */
 .island-stage-name {
@@ -1843,8 +1879,10 @@ button.link:hover { color: var(--accent); background: none; }
   font-size: 0.9rem;
 }
 .collectible-row:last-child { border-bottom: none; }
-.collectible-title { font-weight: 600; }
+.collectible-title { flex: 1 1 8rem; font-weight: 600; }
+.collectible-title small { display: block; color: var(--muted); font-weight: 400; }
 .collectible-state { margin-left: auto; color: var(--muted); }
+.collectible-row[data-marked] { --mark: color-mix(in srgb, var(--accent) 16%, var(--card)); border-radius: var(--radius-sm, 8px); background: var(--mark); box-shadow: 0 0 0 7px var(--mark); }
 .collectible-row[data-state="earned"] .collectible-state {
   color: var(--accent-dark);
   font-weight: 600;
@@ -2147,9 +2185,11 @@ button.link:hover { color: var(--accent); background: none; }
 #reward[open] { display: flex; flex-direction: column; animation: sheet-up 0.22s ease-out; }
 .reward-fox { flex: 1 1 0; min-height: 120px; max-height: 44vh; width: min(56vw, 230px); margin: auto; animation: reward-cheer 0.7s ease-in-out infinite alternate; }
 @keyframes reward-cheer { from { transform: rotate(-3deg); } to { transform: translateY(-22px) rotate(3deg); } }
+#reward:not([data-plants="0"]) .reward-fox { width: min(86vw, 380px); }
 #reward-title { margin: 0; color: inherit; font-size: 2.4rem; line-height: 1.15; }
 #reward-text { margin: 4px 0 0; font-size: 1.15rem; }
 #reward-stats { display: flex; gap: 12px; margin: 22px 0; }
+#reward-stats:empty { margin-bottom: 0; }
 #reward-stats > div { flex: 1; padding: 10px 6px; border-radius: var(--radius-lg); background: var(--card); color: var(--text); }
 #reward-stats dd { margin: 0; font-size: 1.75rem; font-weight: 600; line-height: 1.15; }
 #reward-next { width: 100%; min-height: 56px; margin: 0; background: #ffffff; color: #1f2933; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); font-size: 1.15rem; }
@@ -2250,6 +2290,7 @@ a:focus-visible,
   }
   .bud-petals { transition: none !important; }
   .fox-arm-wave,
+  .valley-move,
   .valley-visitor-art { animation: none !important; }
   /* S6: the reward screen stays static (reduced motion) */
   #reward[open],
@@ -2267,6 +2308,7 @@ a:focus-visible,
   .island-fox,
   .island-plants,
   .island-plant,
+  .plant-art,
   .collectible-art {
     animation: none !important;
     transition: none !important;

@@ -24,6 +24,21 @@ from units import resolve_target_kg
 
 MEAL_MILESTONES: tuple[int, ...] = (7, 30, 100)
 
+# How to earn each collectible, in the words of the app.
+HOW: dict[str, str] = {
+    "getting_started": "Finish your first quest",
+    "moving_forward": f'Finish {achievements.MOVING_FORWARD_QUESTS} "Move for … minutes" quests',
+    "consistency": f"Have {achievements.CONSISTENCY_SUCCESSES} Good Days within {achievements.CONSISTENCY_WINDOW_DAYS} days",
+    "comeback": f"Come back after a break of {achievements.COMEBACK_INACTIVE_RUN} days",
+    "explorer": f"Finish quests in {achievements.EXPLORER_DOMAINS} different areas",
+    "personal_best": "Log your first exercise",
+    **{f"checkpoint_{p}": f"Go {p}% of the way to your goal weight" for p in rewards.CHECKPOINTS},
+    "checkpoint_100": "Reach your goal weight",
+    **{f"meal_{days}": f"Log your meals {days} days in a row" for days in MEAL_MILESTONES},
+    "weekly_quests": f"Finish {weekly.WEEK_TARGETS['quests']} quests in one week",
+    "weekly_good_days": f"Have {weekly.WEEK_TARGETS['good_days']} Good Days in one week",
+}
+
 
 def checkpoint_dates(
     weights: Sequence[WeightEntry], start: Optional[float], target: Optional[float]
@@ -84,4 +99,4 @@ def states(
 ) -> list[CollectibleState]:
     """One CollectibleState per catalogue entry, in catalogue order."""
     dates = token_dates(facts)
-    return [CollectibleState(key, title, dates.get(key) is not None, dates.get(key)) for key, title in catalog]
+    return [CollectibleState(key, title, HOW[key], dates.get(key) is not None, dates.get(key)) for key, title in catalog]

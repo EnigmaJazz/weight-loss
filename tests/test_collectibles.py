@@ -62,6 +62,8 @@ def test_catalogue_order_and_empty_all_locked() -> None:
     assert [s.key for s in states] == [k for k, _ in COLLECTIBLE_CATALOG]
     assert [s.title for s in states] == [t for _, t in COLLECTIBLE_CATALOG]
     assert all(not s.earned and s.unlocked_at is None for s in states)
+    assert list(collectibles.HOW) == [k for k, _ in COLLECTIBLE_CATALOG]
+    assert states[11].how == "Log your meals 7 days in a row"
     # Family dates reuse achievements.states: one done quest unlocks Getting
     # Started; Moving Forward still needs ten exercise_10 quests (R11).
     states = _by_key(_facts(done_quests=[_quest("2026-07-01")]))

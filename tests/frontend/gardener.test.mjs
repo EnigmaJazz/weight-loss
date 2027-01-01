@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import gardener from "../../static/gardener.js";
 
-const { TENDING, drawTask, standFor } = gardener;
+const { TENDING, PLAY, drawTask, drawPlay, standFor } = gardener;
 const tasks = Object.keys(TENDING);
 
 test("every task comes once before a repeat, and never twice in a row", () => {
@@ -32,4 +32,24 @@ test("the fox stands between the plant and the middle of the scene", () => {
 
 test("every task has a line for the fox and something to see", () => {
   for (const [task, { say, art }] of Object.entries(TENDING)) assert.ok(say && art.includes("class=\"tool-"), task);
+});
+
+test("the fox has one thing to do for each level of each place of the valley", () => {
+  const rows = Object.values(PLAY).map(({ place, level }) => `${place} ${level}`);
+  const places = ["lookout", "garden", "cabin", "pond", "harbour"];
+  assert.deepEqual(rows.sort(), places.flatMap((place) => [1, 2, 3, 4].map((level) => `${place} ${level}`)).sort());
+  for (const [name, { art }] of Object.entries(PLAY)) assert.ok(art.includes('class="tool-') && !(name in TENDING), name);
+});
+
+test("the fox does only what the levels of the valley permit", () => {
+  const places = [{ key: "pond", level: 2 }, { key: "cabin", level: 1 }, { key: "garden", level: 0 }];
+  const seen = new Set();
+  for (const a of [0, 0.3, 0.6, 0.99]) for (const b of [0, 0.3, 0.6, 0.99]) {
+    const values = [a, b];
+    seen.add(drawPlay(places, { last: "pond" }, () => values.shift()));
+  }
+  assert.deepEqual([...seen].sort(), ["flute", "nap", "skim"]);
+  assert.equal(drawPlay(places, { last: "cabin", before: "nap" }, () => 0), "skim"); // no repeat
+  assert.equal(drawPlay([{ key: "pond", level: 0 }]), null);
+  assert.equal(drawPlay([]), null);
 });

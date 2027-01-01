@@ -25,8 +25,8 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
 /* ---- formatting -------------------------------------------------------- */
 /* fmt1/weightLabel/summaryLabel live in static/format.js (index.html loads it
  * before app.js) so node:test can pin the exact display contract. */
-const { fmt1, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
-const { TENDING, drawTask, createGardener } = globalThis.Gardener;
+const { fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
+const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardener;
 const {
   normalizeUsername,
   validateUsername,
@@ -65,7 +65,7 @@ function toast(msg, onTap = null) {
 }
 
 /* Celebration queue (S6): producers stage, one flush per load plays finished
- * quests > level > achievement > the rest. Quests and levels fill the screen;
+ * quests > level > collectible > the rest. The first three fill the screen;
  * the others are toasts, so they wait until the screen is closed. */
 
 let celebrationQueue = [];
@@ -92,7 +92,7 @@ async function flushCelebrationQueue() {
 
 const wait = (ms = 3000) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const fillsScreen = (ev) => ev.type === "quest_done" || ev.type === "level_up";
+const fillsScreen = (ev) => ["quest_done", "level_up", "collectible_first_earn"].includes(ev.type);
 
 async function showCelebration(ev) {
   if (fillsScreen(ev)) {
@@ -101,7 +101,6 @@ async function showCelebration(ev) {
   const show = {
     achievement: () => { if (!reducedMotion()) fireConfetti(); toast(`Achievement unlocked: ${ev.title}`); },
     weekly_met: () => toast(ev.goal === "quests" ? "Weekly quests met! +40 XP" : "Good days met! +40 XP"),
-    collectible_first_earn: () => toast(`Collectible earned: ${(ev.titles ?? []).join(", ")}`),
     valley_level: () => { if (!reducedMotion()) fireConfetti(); toast(`Your valley grows: ${ev.name}, level ${ev.level}`); },
     valley_visitor: () => toast(`A new animal in your valley: ${ev.name}`),
     new_record: () => toast(`New record: ${ev.label}, ${ev.value}`),
@@ -121,10 +120,16 @@ function drainCelebrationSignals() {
 
 /* The full-screen reward. The promise resolves when the user closes it with
  * Continue, Escape or the phone's back gesture. */
-function showReward({ tone, pose, title, text, stats }) {
+function showReward({ tone, pose, title, text, stats, plants = [] }) {
   const dialog = $("reward");
   dialog.dataset.tone = tone;
   dialog.dataset.pose = pose;
+  // At most three plants fit beside the fox on a phone.
+  const art = plants.slice(0, 3).map(plantArt).filter(Boolean);
+  art.forEach((plant, i) => plant.setAttribute("transform", `translate(${64 + i * 38} 26) scale(2)`));
+  $("reward-plants").replaceChildren(...art);
+  dialog.querySelector(".reward-fox").setAttribute("viewBox", `0 0 ${64 + art.length * 38} 82`);
+  dialog.dataset.plants = art.length;
   $("reward-title").textContent = title;
   $("reward-text").textContent = text;
   $("reward-stats").replaceChildren(...stats.map(([label, value]) => {
@@ -255,6 +260,7 @@ function forgetProgress() {
   showSharedMeals([]);
   prevEarned = prevWorldStage = prevLevel = pendingLevelUp = null;
   prevQuestStatus = prevAchievementKeys = prevCollectibleKeys = null;
+  freshPlants.clear();
 }
 
 function showTracker() {
@@ -724,6 +730,10 @@ let prevCollectibleKeys = null;
 // newly earned keys since the previous successful read queue as minimal
 // pending signals for the S6 queue; S5 never consumes or celebrates them.
 let collectibleSignals = [];
+
+/* The collectibles of this visit that did not grow on the island yet: each one
+ * plays its animation the first time that the user sees the Island. */
+const freshPlants = new Set();
 
 async function loadData() {
   const [weight, rewards, settings, me, exercise, meals, streaks, saved] = await Promise.all([
@@ -2185,11 +2195,13 @@ function renderCollectibles(collRes) {
   // read; first render and unchanged/lost sets stay quiet.
   if (prevCollectibleKeys !== null) {
     const fresh = newAchievementKeys(prevCollectibleKeys, earned);
+    for (const key of fresh) freshPlants.add(key);
     if (fresh.length > 0) {
       collectibleSignals.push({ type: "collectible_first_earn", keys: fresh, titles: fresh.map((key) => collectibles.find((c) => c.key === key)?.title ?? key) });
     }
   }
   prevCollectibleKeys = earned;
+  collectibleTitles = new Map(collectibles.map((c) => [c.key, c.title]));
   renderCollectibleShelf(collectibles);
   renderIslandPlantsForCurrentStage();
 }
@@ -2219,6 +2231,9 @@ function renderCollectibleShelf(collectibles) {
     const title = document.createElement("span");
     title.className = "collectible-title";
     title.textContent = c.title;
+    const how = document.createElement("small");
+    how.textContent = c.how;
+    title.append(how);
     const state = document.createElement("span");
     state.className = "collectible-state";
     state.textContent = c.earned ? `Unlocked ${formatDate(c.unlocked_at)}` : "Locked";
@@ -4083,7 +4098,7 @@ function islandSpots() {
   return spots.map(([x, y]) => ({ x, y: Math.min(y, 130) }));
 }
 
-/* The foot of each place, where the valley fox does its garden task. */
+/* The foot of each place, where the valley fox stands for reduced motion. */
 const VALLEY_SPOTS = { lookout: [86, 186], garden: [134, 252], cabin: [268, 172], pond: [196, 230], harbour: [122, 270] };
 const valleyFox = createGardener($("valley-fox"), { middle: 180, speed: 40, scaleAt: () => 0.5 });
 const valleySpot = () => {
@@ -4093,14 +4108,19 @@ const valleySpot = () => {
 
 /* The island and the valley are on one long page. The fox works in the scene
  * that the user sees, and by turns if both are on the screen. */
+let valleyPlay = null; // the last thing that the fox did in the valley
 function islandJob() {
   const seen = (id) => {
     const { top, bottom } = $(id).getBoundingClientRect();
     return (top + bottom) / 2 > 0 && (top + bottom) / 2 < innerHeight;
   };
   const inValley = seen("valley") && (!seen("world-island") || Math.random() < 0.5);
-  const spots = inValley ? [valleySpot()] : islandSpots();
-  return { fox: inValley ? valleyFox : islandFox(), spots };
+  if (!inValley) return { fox: islandFox(), spots: islandSpots() };
+  const play = drawPlay(valleyPlaces, { last: valleyLast, before: valleyPlay });
+  if (!play) return { fox: valleyFox, spots: [valleySpot()] }; // nothing is built: a garden task
+  valleyPlay = play;
+  const [x, y] = PLAY[play].at;
+  return { fox: valleyFox, spots: [{ x, y }], task: play };
 }
 
 let taskRound = {};
@@ -4144,8 +4164,8 @@ async function roam() {
     const island = onIsland();
     if (!island && (!onToday() || recipeJob?.state === "reading")) continue; // it stays with its book
     const card = ["recipe-job", "shared-meal", "day-offer"].some((id) => !$(id).hidden);
-    const { fox, spots } = island ? islandJob() : { fox: todayFox, spots: SCENE_PLANTS.filter(({ y }) => !card || y > 500) };
-    await fox.tend(spots[Math.floor(Math.random() * spots.length)], nextTask());
+    const { fox, spots, task } = island ? islandJob() : { fox: todayFox, spots: SCENE_PLANTS.filter(({ y }) => !card || y > 500) };
+    await fox.tend(spots[Math.floor(Math.random() * spots.length)], task ?? nextTask());
   }
 }
 
@@ -4530,17 +4550,14 @@ function renderWorld(xp) {
   // Island plants (r2a-island-polish Unit 2): render the current stage's set
   // from the single prevCollectibleKeys cache (null => no earned => all
   // locked); renderCollectibles recolours it after a successful read.
-  renderIslandPlants(
-    ISLAND_PLANT_STAGES[currentStage - 1] ?? [],
-    new Set(prevCollectibleKeys ?? [])
-  );
+  renderIslandPlants(currentStage, new Set(prevCollectibleKeys ?? []));
   return currentStage;
 }
 
 /* ---- island plants (r2a-island-polish Unit 2) ------------------------- */
 
-/* Progressive ordered stage sets: each stage renders its own cumulative list
- * (declared once, used exactly). Artwork <g> definitions with matching
+/* Progressive ordered stage sets: each stage renders its own cumulative list,
+ * and islandPlants() adds every earned plant of a later stage. Artwork <g> definitions with matching
  * data-plant-key live in #world-island <defs> (index.html). */
 const ISLAND_PLANT_STAGES = [
   ["getting_started", "moving_forward", "checkpoint_10", "meal_7", "weekly_quests"],
@@ -4578,31 +4595,57 @@ const ISLAND_PLANT_PLACEMENT = {
   weekly_good_days: [103, 124, 0.82, -3],
 };
 
-/* Render a stage's plant set into #island-plants by cloning the keyed <g>
- * definitions (so the locked override can restyle descendant fills). Earned
- * comes from the single prevCollectibleKeys cache; null/empty => all locked. */
-function renderIslandPlants(stageKeys, earnedSet) {
+let collectibleTitles = new Map();
+
+/* A copy of the drawing of one collectible, in a 20x28 box with its foot at
+ * (10, 28), or null when there is no drawing. */
+function plantArt(key) {
+  const def = $("island-plant-defs").querySelector(`[data-plant-key="${key}"]`);
+  const art = def?.cloneNode(true) ?? null;
+  art?.removeAttribute("data-plant-key");
+  return art;
+}
+
+/* Render the plants of a stage and the earned plants into #island-plants.
+ * Earned comes from the single prevCollectibleKeys cache; null/empty => all
+ * locked. Each plant is a button that opens its row in the list. */
+function renderIslandPlants(stage, earnedSet) {
   const layer = $("island-plants");
-  if (!layer) return;
-  layer.innerHTML = "";
-  const defs = $("island-plant-defs");
-  if (!defs) return;
-  for (const key of stageKeys) {
-    const def = defs.querySelector('[data-plant-key="' + key + '"]');
-    if (!def) continue;
-    const clone = def.cloneNode(true);
-    clone.classList.add("island-plant");
-    clone.dataset.plantKey = key;
-    clone.dataset.earned = earnedSet.has(key) ? "true" : "false";
-    const [px, py, pscale = 1, prot = 0] = ISLAND_PLANT_PLACEMENT[key] ?? [10, 28];
-    // Anchor the local artwork baseline (10, 28) at (px, py); scale and
-    // rotation apply around that baseline point.
-    clone.setAttribute(
-      "transform",
-      "translate(" + px + ", " + py + ") rotate(" + prot + ") scale(" + pscale + ") translate(-10, -28)"
-    );
-    layer.append(clone);
+  const focused = document.activeElement?.closest?.(".island-plant")?.dataset.plantKey;
+  layer.replaceChildren();
+  for (const key of islandPlants(ISLAND_PLANT_STAGES, stage, earnedSet)) {
+    const art = plantArt(key);
+    if (!art) continue;
+    art.classList.add("plant-art");
+    const earned = earnedSet.has(key);
+    const plant = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    plant.classList.add("island-plant");
+    plant.dataset.plantKey = key;
+    plant.dataset.earned = String(earned);
+    if (freshPlants.has(key)) plant.dataset.fresh = "";
+    plant.setAttribute("role", "button");
+    plant.setAttribute("tabindex", "0");
+    plant.setAttribute("aria-label", `${collectibleTitles.get(key) ?? "Collectible"}, ${earned ? "earned" : "not earned yet"}`);
+    const [x, y, scale, turn] = ISLAND_PLANT_PLACEMENT[key];
+    // Scale and rotation apply around the foot of the drawing, (10, 28).
+    plant.setAttribute("transform", `translate(${x}, ${y}) rotate(${turn}) scale(${scale}) translate(-10, -28)`);
+    const hit = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    for (const [name, value] of Object.entries({ class: "plant-hit", x: -1, y: 0, width: 22, height: 30, rx: 5 })) hit.setAttribute(name, value);
+    plant.append(hit, art);
+    layer.append(plant);
   }
+  if (focused) layer.querySelector(`[data-plant-key="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+/* Open the list of collectibles at the plant that the user tapped. */
+function onPlantTap(plant) {
+  const row = plant && document.querySelector(`.collectible-row[data-key="${plant.dataset.plantKey}"]`);
+  if (!row) return;
+  switchTab("journey");
+  openView("awards");
+  for (const el of document.querySelectorAll(".collectible-row[data-marked]")) delete el.dataset.marked;
+  row.dataset.marked = "";
+  row.scrollIntoView({ block: "center" });
 }
 
 /* The plants of the last Great Days grow at the front of the island. The server
@@ -5179,10 +5222,7 @@ async function connectFriend() {
 function renderIslandPlantsForCurrentStage() {
   const island = $("world-island");
   const stage = Number(island?.dataset.currentStage) || 1;
-  renderIslandPlants(
-    ISLAND_PLANT_STAGES[stage - 1] ?? [],
-    new Set(prevCollectibleKeys ?? [])
-  );
+  renderIslandPlants(stage, new Set(prevCollectibleKeys ?? []));
 }
 
 /* ---- settings ---------------------------------------------------------- */
@@ -5858,6 +5898,17 @@ async function init() {
     if (ev.key !== "Enter" && ev.key !== " ") return;
     ev.preventDefault();
     onIslandTap(ev.target.closest(".garden-plant"));
+  });
+  $("island-plants").addEventListener("click", (ev) => onPlantTap(ev.target.closest(".island-plant")));
+  $("island-plants").addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    onPlantTap(ev.target.closest(".island-plant"));
+  });
+  $("island-plants").addEventListener("animationend", (ev) => {
+    const plant = ev.target.closest(".island-plant");
+    freshPlants.delete(plant.dataset.plantKey);
+    delete plant.dataset.fresh;
   });
   $("valley").addEventListener("click", (ev) => onValleyTap(ev.target.closest(".valley-place")));
   $("valley").addEventListener("keydown", (ev) => {

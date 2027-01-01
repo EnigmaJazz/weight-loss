@@ -84,7 +84,7 @@ assert_visibility() {
 assert_island_scene() {
   local theme="$1"
   local got
-  got="$(playwright-cli --raw eval "(() => { const stage = Number(document.querySelector('#world-island').dataset.currentStage); const vis = [...document.querySelectorAll('#world-island .island-stage')].find(s => getComputedStyle(s).display !== 'none'); const fox = vis && vis.querySelector('.island-fox'); const box = fox && fox.getBoundingClientRect(); const x = new XMLHttpRequest(); x.open('GET', '/api/collectibles', false); x.send(); const server = new Set(JSON.parse(x.responseText).collectibles.filter(c => c.earned).map(c => c.key)); const plants = [...document.querySelectorAll('#island-plants .island-plant')]; const keys = plants.map(p => p.dataset.plantKey); const problems = []; if (!box || box.width <= 0 || box.height <= 0) problems.push('no-fox'); if (keys.join() !== ISLAND_PLANT_STAGES[stage - 1].join()) problems.push('plant-set'); if (plants.some(p => (p.dataset.earned === 'true') !== server.has(p.dataset.plantKey))) problems.push('earned-split'); return problems.length ? problems.join(' ') : 'ok ' + plants.length; })()" 2>&1 | tr -d '"')"
+  got="$(playwright-cli --raw eval "(() => { const stage = Number(document.querySelector('#world-island').dataset.currentStage); const vis = [...document.querySelectorAll('#world-island .island-stage')].find(s => getComputedStyle(s).display !== 'none'); const fox = vis && vis.querySelector('.island-fox'); const box = fox && fox.getBoundingClientRect(); const x = new XMLHttpRequest(); x.open('GET', '/api/collectibles', false); x.send(); const server = new Set(JSON.parse(x.responseText).collectibles.filter(c => c.earned).map(c => c.key)); const plants = [...document.querySelectorAll('#island-plants .island-plant')]; const keys = plants.map(p => p.dataset.plantKey); const problems = []; if (!box || box.width <= 0 || box.height <= 0) problems.push('no-fox'); if (keys.join() !== WeightFormat.islandPlants(ISLAND_PLANT_STAGES, stage, server).join()) problems.push('plant-set'); if (plants.some(p => (p.dataset.earned === 'true') !== server.has(p.dataset.plantKey))) problems.push('earned-split'); return problems.length ? problems.join(' ') : 'ok ' + plants.length; })()" 2>&1 | tr -d '"')"
   case "$got" in
     "ok "[1-9]*) step_ok "island scene: fox visible, plant set and earned split match the server ($theme, ${got#ok } plants)" ;;
     *) step_fail "island scene: fox visible, plant set and earned split match the server ($theme, got '$got')" ;;
@@ -629,6 +629,7 @@ if [ "$MOOD_QUEST_ID" != "none" ]; then
   fi
   REWARD_SCREEN="$(playwright-cli --raw eval "(() => { const r = document.querySelector('#reward').getBoundingClientRect(); return [r.width === innerWidth && r.height === innerHeight, document.activeElement.id, document.querySelector('#reward-stats').textContent].join('|'); })()" 2>&1 | tr -d '"')"
   close_rewards
+  REWARDS="${REWARDS/New collectible!|/}" # the first quest also earns Getting Started
   case "$REWARD_SCREEN|$REWARDS" in
     "true|reward-next|XP earned+$MOOD_XP"*"|Quest complete!|"|"true|reward-next|XP earned+$MOOD_XP"*"|Great Day!|") step_ok "a finished quest fills the screen with its reward ($REWARD_SCREEN)" ;;
     *) step_fail "a finished quest fills the screen with its reward (got '$REWARD_SCREEN|$REWARDS')" ;;
@@ -993,11 +994,11 @@ collectible_items() {
       consistency) [ "$variant" = "new" ] && e=true ;;
     esac
     if [ "$e" = "true" ] && [ "$key" = "consistency" ]; then
-      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"earned\":true,\"unlocked_at\":\"10/08/26\"}")
+      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"how\":\"How to earn it\",\"earned\":true,\"unlocked_at\":\"10/08/26\"}")
     elif [ "$e" = "true" ]; then
-      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"earned\":true,\"unlocked_at\":\"$date\"}")
+      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"how\":\"How to earn it\",\"earned\":true,\"unlocked_at\":\"$date\"}")
     else
-      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"earned\":false,\"unlocked_at\":null}")
+      COLLECTIBLE_ITEMS+=("{\"key\":\"$key\",\"title\":\"$title\",\"how\":\"How to earn it\",\"earned\":false,\"unlocked_at\":null}")
     fi
   done
   printf '{"collectibles":[%s]}' "$(IFS=,; printf '%s' "${COLLECTIBLE_ITEMS[*]}")"
@@ -1054,8 +1055,10 @@ WORLD_PLANTS="$(playwright-cli --raw eval "(() => { const plants = [...document.
 playwright-cli route "**/api/collectibles" --body="$COLLECTIBLE_NEW_MOCK" --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1
 sleep 1
-COLLECTIBLE_SEAM="$(playwright-cli --raw eval "collectibleSignals.length + '|' + (document.querySelector('.toast.is-visible')?.textContent.trim() ?? '') + '|' + document.querySelectorAll('.confetti-piece').length" 2>&1 | tr -d '"')"
-[ "${COLLECTIBLE_SEAM%%|*}" = "0" ] && printf '%s' "$COLLECTIBLE_SEAM" | grep -q 'Consistency' && printf '%s' "$COLLECTIBLE_SEAM" | grep -Eq '\|0$' && step_ok "first-earn key consumed once into a collectible toast, no confetti" || step_fail "first-earn key consumed once into a collectible toast (got '$COLLECTIBLE_SEAM')"
+# Consistency is a plant of stage 2 or later: the full-screen reward shows it, and
+# it grows on the island at any stage. A tap opens its row in the list.
+COLLECTIBLE_SEAM="$(playwright-cli --raw eval "(async () => { const shown = [collectibleSignals.length, document.querySelector('#reward').open, document.querySelector('#reward-title').textContent, document.querySelector('#reward-text').textContent, document.querySelectorAll('#reward-plants > g').length]; document.querySelector('#reward-next').click(); const plant = document.querySelector('#island-plants [data-plant-key=consistency]'); shown.push(plant.dataset.earned, 'fresh' in plant.dataset); for (let i = 0; i < 40 && 'fresh' in plant.dataset; i += 1) await wait(100); shown.push('fresh' in plant.dataset); plant.dispatchEvent(new MouseEvent('click', { bubbles: true })); const row = document.querySelector('.collectible-row[data-marked]'); const box = row.getBoundingClientRect(); shown.push(row.dataset.key, box.height > 0 && box.top >= 0 && box.bottom <= innerHeight); return shown.join('|'); })()" 2>&1 | tr -d '"')"
+[ "$COLLECTIBLE_SEAM" = "0|true|New collectible!|Consistency. It grows on your island now.|1|true|true|false|consistency|true" ] && step_ok "a new collectible: reward with its plant, it grows on the island, and a tap opens its row" || step_fail "a new collectible: reward with its plant, it grows on the island, and a tap opens its row (got '$COLLECTIBLE_SEAM')"
 # Failed read: card-scoped error surfaces while the 16 shelf rows stay intact
 # (loadData without reload — no reload before the failure), and the consumed
 # seam never re-signals (drained once, failed read adds nothing).
@@ -1205,7 +1208,7 @@ ROAM="$(playwright-cli --raw eval "(async () => { switchTab('world'); tending = 
 playwright-cli unroute "**/api/garden" >/dev/null 2>&1
 
 # The valley: the server's levels choose the drawings, a tap explains a place, a
-# new level gets one message, and the fox works at the last place.
+# new level gets one message, and the fox does what the levels permit.
 valley_body() { printf '{"last":"pond","places":[{"key":"lookout","name":"Lookout","domains":["movement","exercise","strength"],"done":50,"level":4,"next_at":null},{"key":"garden","name":"Kitchen garden","domains":["nutrition"],"done":0,"level":0,"next_at":3},{"key":"cabin","name":"Cabin","domains":["sleep","recovery"],"done":4,"level":1,"next_at":10},{"key":"pond","name":"Pond","domains":["wellbeing"],"done":%s,"level":%s,"next_at":%s},{"key":"harbour","name":"Harbour","domains":["routine"],"done":30,"level":3,"next_at":50}],"visitor":%s,"album":[{"key":"frog","name":"Frog","place":"pond","seen_on":%s},{"key":"owl","name":"Owl","place":"cabin","seen_on":null}]}' "$@"; }
 playwright-cli route "**/api/valley" --body="$(valley_body 9 1 10 null null)" --content-type=application/json >/dev/null 2>&1
 playwright-cli --raw eval "loadData()" >/dev/null 2>&1; sleep 1
@@ -1217,8 +1220,8 @@ GROWN="$(playwright-cli --raw eval "(async () => { await loadData(); const toast
 [ "$GROWN" = "Your valley grows: Pond, level 2" ] && step_ok "a new level of a place gets one message" || step_fail "a new level of a place gets one message (got '$GROWN')"
 VISITOR="$(playwright-cli --raw eval "(async () => { const toastEl = document.querySelector('#toast'); for (let i = 0; i < 100 && !toastEl.textContent.includes('Frog'); i += 1) await wait(100); showValleyPlace(null); document.querySelector('#valley').scrollIntoView({ block: 'center' }); const art = document.querySelector('.valley-visitor-art').getBoundingClientRect(); const pond = document.querySelector('[data-place=pond] .valley-hit').getBoundingClientRect(); const inPond = art.width > 0 && art.x > pond.x && art.right < pond.right; const album = [...document.querySelectorAll('#album-list li')].map(li => [...li.querySelectorAll('b, small')].map(el => el.textContent).join(' ')).join(); return [toastEl.textContent, document.querySelector('#valley-note').textContent.endsWith('Frog visits today.'), inPond, album].join('|'); })()" 2>&1 | tr -d '"')"
 [ "$VISITOR" = "A new animal in your valley: Frog|true|true|Frog 05/01/27,Not seen yet Cabin" ] && step_ok "an animal visits its place and goes in the album" || step_fail "an animal visits its place and goes in the album (got '$VISITOR')"
-VFOX="$(playwright-cli --raw eval "(async () => { tending = true; document.querySelector('#valley').scrollIntoView({ block: 'center' }); const el = document.querySelector('#valley-fox'); const done = valleyFox.tend(valleySpot(), 'water'); let art = 0; while (!art) { await wait(100); art = el.querySelectorAll('.tool-fall').length; } const fox = el.getBoundingClientRect(); const pond = document.querySelector('[data-place=pond] .valley-hit').getBoundingClientRect(); const near = Math.abs(fox.x + fox.width / 2 - pond.x) < pond.width / 2; const ended = await done; tending = false; return [art, near, ended].join('|'); })()" 2>&1 | tr -d '"')"
-[ "$VFOX" = "4|true|true" ] && step_ok "the valley fox works at the place of the last quest" || step_fail "the valley fox works at the place of the last quest (got '$VFOX')"
+VFOX="$(playwright-cli --raw eval "(async () => { tending = true; document.querySelector('#valley').scrollIntoView({ block: 'center' }); const el = document.querySelector('#valley-fox'); const open = Object.keys(PLAY).filter(name => PLAY[name].level <= valleyPlaces.find(p => p.key === PLAY[name].place).level).length; valleyPlaces = valleyPlaces.filter(p => p.key === 'pond').map(p => ({ ...p, level: 1 })); document.querySelector('#world-island').style.display = 'none'; document.querySelector('#valley').scrollIntoView({ block: 'center' }); const { fox: worker, spots, task } = islandJob(); document.querySelector('#world-island').style.display = ''; const done = worker.tend(spots[0], task); let art = 0; while (!art) { await wait(100); art = el.querySelectorAll('.tool-hop').length; } const fox = el.getBoundingClientRect(); const pond = document.querySelector('[data-place=pond] .valley-hit').getBoundingClientRect(); const near = Math.abs(fox.x + fox.width / 2 - pond.x) < pond.width / 2; const ended = await done; tending = false; return [open, task, art, near, ended].join('|'); })()" 2>&1 | tr -d '"')"
+[ "$VFOX" = "10|skim|3|true|true" ] && step_ok "the valley fox does what the levels of the places permit" || step_fail "the valley fox does what the levels of the places permit (got '$VFOX')"
 playwright-cli unroute "**/api/valley" >/dev/null 2>&1
 # The shop: nobody sees it before the owner opens it. A price asks one time, then
 # the fox wears the thing, and a thing for the valley is in the picture.

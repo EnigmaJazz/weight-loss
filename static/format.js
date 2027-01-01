@@ -437,7 +437,13 @@
       greatDay,
     };
   }
-  /** What the full-screen reward shows for a finished quest or a new level.
+  /** The plants to draw on the island, in the order of the last stage: the ones
+   * of this stage, and every earned one at any stage. */
+  function islandPlants(stages, stage, earned) {
+    return stages.at(-1).filter((key) => stages[stage - 1].includes(key) || earned.has(key));
+  }
+  /** What the full-screen reward shows for a finished quest, a new level or a
+   * new collectible.
    * A streak of null (failed read) is left out. */
   function rewardScreen(ev, streak) {
     if (ev.type === "level_up") {
@@ -449,6 +455,17 @@
         stats: [["Total XP", ev.totalXp.toLocaleString("en-GB")], ["XP to next level", (ev.nextLevelAt - ev.totalXp).toLocaleString("en-GB")]],
       };
     }
+    if (ev.type === "collectible_first_earn") {
+      const many = ev.titles.length > 1;
+      return {
+        tone: "gold",
+        pose: "cheer",
+        title: many ? `${ev.titles.length} new collectibles!` : "New collectible!",
+        text: `${ev.titles.join(", ")}. ${many ? "They grow" : "It grows"} on your island now.`,
+        stats: [],
+        plants: ev.keys,
+      };
+    }
     const stats = [[ev.greatDay ? "Quest XP" : "XP earned", `+${ev.xp}`]];
     if (ev.greatDay) stats.push(["Quests", `${ev.done} of ${ev.total}`]);
     if (streak != null) stats.push(["Day streak", String(streak)]);
@@ -456,10 +473,14 @@
     const several = ev.titles.length > 1;
     return { tone: "accent", pose: "thumb", title: several ? `${ev.titles.length} quests complete!` : "Quest complete!", text: ev.titles.join(" · "), stats };
   }
-  const CELEBRATION_PRIORITY = { quest_done: 1, level_up: 2, achievement: 3, weekly_met: 4, collectible_first_earn: 4, new_record: 4, valley_level: 4, valley_visitor: 5 };
+  const CELEBRATION_PRIORITY = { quest_done: 1, level_up: 2, collectible_first_earn: 3, achievement: 4, weekly_met: 5, new_record: 5, valley_level: 5, valley_visitor: 6 };
+  /** The full-screen rewards come first. Six collectibles are also achievements,
+   * and the reward of the collectible is then enough. */
   function enqueueCelebrations(events) {
+    const shown = new Set((events ?? []).flatMap((ev) => (ev?.type === "collectible_first_earn" ? ev.keys : [])));
     return (events ?? [])
       .filter((ev) => ev && typeof ev.type === "string" && CELEBRATION_PRIORITY[ev.type] !== undefined)
+      .filter((ev) => ev.type !== "achievement" || !shown.has(ev.key))
       .sort((a, b) => CELEBRATION_PRIORITY[a.type] - CELEBRATION_PRIORITY[b.type]);
   }
 
@@ -921,7 +942,7 @@
     ].join("");
   }
 
-  const api = { valleyText, newValleyLevels, newVisitors, shopAction, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
+  const api = { islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt, samplesToPcm, joinSpeech, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, stepValue, stoneAndLb, fmt1, weightLabel, summaryLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, weekTitle, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, QUEST_DOMAIN_ICONS, iconForDomain, questStatusChanged, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, HABIT_LABELS, habitLabel, validateMood, moodLabel, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (global) global.WeightFormat = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
