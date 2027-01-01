@@ -4066,7 +4066,7 @@ let foxSleeps = false;
 
 const foxBedtime = () => localStorage.getItem("fox-bedtime") ?? DEFAULT_BEDTIME;
 
-/* The scenes take the tokens of the dark theme; the page keeps its own theme. */
+/* The scenes take the tokens of the dark theme and then those of [data-asleep]; the page keeps its own theme. */
 function drawNight() {
   const before = foxSleeps;
   const moment = (key) => Number(localStorage.getItem(key));

@@ -3,7 +3,7 @@
  * drawPlace(key, level) gives the SVG of one place in a 360 x 440 box. The
  * levels add parts, as in the small picture (#valley in index.html), and the
  * symbols "valley-", "thing-" and "animal-" of that picture are used here too.
- * Colours come only from the classes of style.css, so the dark theme works. */
+ * Colours come only from the classes of style.css, so the dark theme and the night work. */
 (() => {
   "use strict";
 
@@ -25,11 +25,16 @@
   const flower = (x, y, cls = "island-flower") => `${line("valley-reed", `M${x} ${y}v-12`, 2)}${each([[-4, 0], [4, 0], [0, -4], [0, 4]], ([dx, dy]) => dot(cls, x + dx, y - 15 + dy, 3.6))}${dot("island-flower-center", x, y - 15, 2.8)}`;
   const gull = (x, y, s = 1) => `<path class="island-bird" transform="translate(${x} ${y}) scale(${s})" d="M0 0q6-7 11 0 5-7 11 0"/>`;
 
+  /* A drawing that shows only while the fox sleeps. */
+  const night = (id, x, y, w, h = w, n = 0) => `<use class="night-only" href="#${id}" style="--n:${n}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  const FLIES = [[30, 236], [92, 300], [168, 250], [236, 346], [300, 262], [326, 372], [58, 388]];
+
   const sky = (sunX, sunY) => [
     '<rect class="island-sky" width="360" height="440"/>',
     path("island-sky-low", "M0 90Q180 60 360 90V240H0Z"),
     each([[30, 26], [96, 60], [178, 20], [226, 76], [334, 34], [150, 96], [300, 104]], ([x, y]) => dot("island-star", x, y, 1.6)),
-    dot("island-sun-halo", sunX, sunY, 34), dot("island-sun", sunX, sunY, 22),
+    `<g class="day-only">${dot("island-sun-halo", sunX, sunY, 34)}${dot("island-sun", sunX, sunY, 22)}</g>`,
+    night("night-sky", 0, 0, 360, 200), night("night-moon", sunX - 42, sunY - 42, 84),
   ].join("");
 
   /* ---- the lookout ------------------------------------------------------- */
@@ -242,7 +247,7 @@
     // The rainbow is behind the hills, so it comes after the sky.
     const behind = shop.filter(([name]) => name === "rainbow");
     art.splice(1, 0, draw(behind));
-    return art.join("") + draw(shop.filter((thing) => !behind.includes(thing)));
+    return art.join("") + draw(shop.filter((thing) => !behind.includes(thing))) + each(FLIES, ([x, y], i) => night("night-fly", x, y, 26, 26, i));
   }
 
   const api = { drawPlace, foxScale, PLACE_SPOTS };
