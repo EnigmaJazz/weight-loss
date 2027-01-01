@@ -2947,7 +2947,7 @@ function openLog(id) {
   resetLogFields();
   for (const kind of document.querySelectorAll(".log-kind")) kind.hidden = kind.id !== id;
   logSteps = [...$(id).querySelectorAll(".log-step")];
-  $("log-flow").showModal();
+  if (!$("log-flow").open) $("log-flow").showModal();
   showLogStep(0);
 }
 
@@ -4008,6 +4008,13 @@ function dropRecipeJob() {
   if (id) void fetchJson(`${RECIPE_URL}/${id}`, { method: "DELETE" }).catch(() => {});
 }
 
+function stopTell() {
+  if (!tellRead) return;
+  tellRead.abort();
+  tellRead = null;
+  setReading("tell", false);
+}
+
 /* The page loads once, after the steps close, so the rewards show once. */
 async function onLogClosed() {
   hidePacket(); // the camera stops
@@ -4018,11 +4025,7 @@ async function onLogClosed() {
     photoRead = null;
     setPhotoReading(false);
   }
-  if (tellRead) {
-    tellRead.abort();
-    tellRead = null;
-    setReading("tell", false);
-  }
+  stopTell();
   if (!tellStale) return;
   tellStale = false;
   try {
@@ -4228,7 +4231,28 @@ function setFoxAsleep(asleep) {
 }
 
 function onSceneTap(ev) {
-  if (foxSleeps && ev.target.closest(".fox-walker")) setFoxAsleep(false);
+  if (!ev.target.closest(".fox-walker")) return;
+  if (foxSleeps) setFoxAsleep(false);
+  else talkToFox();
+}
+
+/* A tap on the fox: log something in a sentence, or say how you are. Without the
+ * model only the second works. */
+function talkToFox() {
+  if ($("place").open) $("place").close();
+  const tells = !document.querySelector('[data-add="tell"]').hidden;
+  openLog(tells ? "log-tell" : "log-coach");
+  $(tells ? "tell-text" : "coach-text").focus();
+}
+
+/* From the sentence to the coach, with the words that are there. */
+function tellFeeling() {
+  const text = $("tell-text").value;
+  cancelSpeech();
+  stopTell();
+  openLog("log-coach");
+  $("coach-text").value = text;
+  $("coach-text").focus();
 }
 
 /* ---- the fox tends the plants --------------------------------------------- */
@@ -6182,6 +6206,7 @@ async function init() {
       $(`${name}-form`).requestSubmit();
     });
   }
+  $("tell-feel").addEventListener("click", tellFeeling);
   $("tell-manual").addEventListener("click", () => {
     $("log-flow").close();
     $("add-sheet").showModal();
