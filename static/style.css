@@ -897,6 +897,7 @@ main {
 .tool-haze { opacity: 0.4; }
 .tool-snow { fill: var(--island-fox-eye-white); stroke: var(--island-rock); stroke-width: 0.6; }
 .tool-dark { fill: var(--island-plant-eye); }
+.fox-paw { fill: var(--fox-dark); stroke: none; }
 /* Every part turns around the hand of the fox. */
 .tool-tilt, .tool-sweep, .tool-stab, .tool-blade, .tool-tug { transform-origin: 64px 54px; animation: 0.65s ease-in-out infinite alternate; }
 .tool-tilt { animation-name: tool-tilt; }
@@ -910,7 +911,7 @@ main {
 .tool-blade-low { animation-direction: alternate-reverse; animation-name: tool-blade-low; }
 @keyframes tool-blade-low { from { transform: none; } to { transform: rotate(16deg); } }
 .tool-tug { animation-name: tool-tug; animation-duration: 0.5s; }
-@keyframes tool-tug { from { transform: translateY(6px) rotate(3deg); } to { transform: translateY(-9px) rotate(-7deg); } }
+@keyframes tool-tug { from { transform: translateY(2px) rotate(9deg); } to { transform: translateY(-3px) rotate(-8deg); } }
 /* What falls, jumps up or floats away; --n is the turn of each part. */
 .tool-fall, .tool-hop, .tool-puff, .tool-note { transform-box: fill-box; transform-origin: center; animation: 0.9s linear calc(var(--n) * 0.22s) infinite backwards; }
 .tool-fall { animation-name: tool-fall; }

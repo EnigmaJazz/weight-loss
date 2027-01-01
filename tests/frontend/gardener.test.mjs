@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import gardener from "../../static/gardener.js";
 
-const { TENDING, PLAY, drawTask, drawPlay, standFor, wayAround } = gardener;
+const { TENDING, PLAY, drawTask, drawPlay, standFor, wayAround, held } = gardener;
 const tasks = Object.keys(TENDING);
 
 test("every task comes once before a repeat, and never twice in a row", () => {
@@ -69,4 +69,10 @@ test("the fox walks around a box, on the shortest way", () => {
   assert.deepEqual(way([60, 480], [180, 590]), [[100, 560], [180, 590]]);
   assert.deepEqual(way([200, 530], [350, 450]), [[350, 450]]); // it starts in the box
   assert.deepEqual(wayAround({ x: 0, y: 0 }, { x: 9, y: 9 }), [{ x: 9, y: 9 }]); // no box
+});
+
+test("the paw goes over the thing that the fox holds, but not in a pose of its own", () => {
+  assert.match(held({ art: "<path/>" }), /^<path\/><circle class="fox-paw"/);
+  assert.equal(held({ art: "<path/>", pose: "cheer" }), "<path/>");
+  assert.equal(held({ ground: "<path/>" }), "");
 });
