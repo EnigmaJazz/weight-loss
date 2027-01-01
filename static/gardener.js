@@ -99,19 +99,52 @@
     return { last: task, left: from.filter((other) => other !== task) };
   }
 
-  /* Where the fox stands for a plant at x: on the side of `middle`. */
-  function standFor({ x, y }, middle, scale, gap = 0) {
-    const side = x < middle ? -1 : 1; // the side of the fox that has the plant
+  /* Where the fox stands for a plant at x: on the side of `middle`, or where
+   * `side` says. `side` is the side of the fox that has the plant. */
+  function standFor({ x, y, side: given }, middle, scale, gap = 0) {
+    const side = given ?? (x < middle ? -1 : 1);
     return { x: x - side * (REACH + gap) * scale, y, scale, side };
   }
+
+  /* True when the straight way from a to b goes through the box, and not only along its edge. */
+  function crosses(a, b, { left, right, back, front }) {
+    let [start, end] = [0, 1];
+    for (const [from, to, low, high] of [[a.x, b.x, left, right], [a.y, b.y, back, front]]) {
+      if (from === to) {
+        if (from <= low || from >= high) return false;
+        continue;
+      }
+      const [one, two] = [(low - from) / (to - from), (high - from) / (to - from)];
+      start = Math.max(start, Math.min(one, two));
+      end = Math.min(end, Math.max(one, two));
+    }
+    return end - start > 1e-9;
+  }
+
+  /** The points from `from` to `to` on the shortest way around `box`, a thing on
+   * the ground that the feet cannot go through. The last point is `to`. */
+  function wayAround(from, to, box) {
+    if (!box || !crosses(from, to, box)) return [to];
+    const corners = [[box.left, box.back], [box.right, box.back], [box.right, box.front], [box.left, box.front]].map(([x, y]) => ({ x, y }));
+    const ways = corners.flatMap((corner, i) => [[corner], [corner, corners[(i + 1) % 4]], [corner, corners[(i + 3) % 4]]]).map((way) => [...way, to]);
+    const legs = (way) => way.map((point, i) => [way[i - 1] ?? from, point]);
+    const length = (way) => legs(way).reduce((sum, [a, b]) => sum + Math.hypot(b.x - a.x, b.y - a.y), 0);
+    const open = ways.filter((way) => legs(way).every(([a, b]) => !crosses(a, b, box)));
+    return open.sort((a, b) => length(a) - length(b))[0] ?? [to]; // [to]: it is in the box
+  }
+
+  /* One speed on all the legs of a way: slow only at the start and at the end. */
+  const EASE = { only: "ease-in-out", first: "cubic-bezier(0.4, 0, 0.6, 0.6)", middle: "linear", last: "cubic-bezier(0.4, 0.4, 0.6, 1)" };
+  const easeOf = (i, count) => EASE[count === 1 ? "only" : i === 0 ? "first" : i === count - 1 ? "last" : "middle"];
 
   const still = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const place = ({ x, y, scale }) => `translate(${x - 32 * scale}px, ${y - FEET * scale}px) scale(${scale})`;
 
   /* One fox. `el` is a .fox-walker; its transform attribute is its home.
    * `scaleAt(y)` makes it smaller at the back of a scene, `speed` is in units
-   * of the scene per second, and `onMove(from, to)` can change the layer. */
-  function createGardener(el, { middle, speed, scaleAt, onMove }) {
+   * of the scene per second, `onMove(from, to)` can change the layer, and the
+   * fox walks around the box `around`. */
+  function createGardener(el, { middle, speed, scaleAt, onMove, around }) {
     const { a, e, f } = el.transform.baseVal.consolidate().matrix;
     let at = { x: e + 32 * a, y: f + FEET * a, scale: a };
     const home = at;
@@ -132,18 +165,23 @@
 
     async function walkTo(to, hurry) {
       const now = new DOMMatrix(getComputedStyle(el).transform);
-      const from = walk ? { x: now.e + 32 * now.a, y: now.f + FEET * now.a, scale: now.a } : at;
+      let from = walk ? { x: now.e + 32 * now.a, y: now.f + FEET * now.a, scale: now.a } : at;
       walk?.cancel();
-      onMove?.(from, to);
       delete el.dataset.pose;
       el.dataset.walking = "";
-      const duration = (Math.hypot(to.x - from.x, to.y - from.y) / (speed * (hurry ? 2.2 : 1))) * 1000;
-      el.style.transform = place(to);
       at = to;
-      const mine = el.animate([{ transform: place(from) }, { transform: place(to) }], { duration, easing: "ease-in-out" });
-      walk = mine;
-      await mine.finished.catch(() => {}); // cancelled by the next task
-      if (walk !== mine) return;
+      const way = wayAround(from, to, around);
+      for (const [i, point] of way.entries()) {
+        const next = { scale: scaleAt(point.y), ...point };
+        onMove?.(from, next);
+        const duration = (Math.hypot(next.x - from.x, next.y - from.y) / (speed * (hurry ? 2.2 : 1))) * 1000;
+        el.style.transform = place(next);
+        const mine = el.animate([{ transform: place(from) }, { transform: place(next) }], { duration, easing: easeOf(i, way.length) });
+        walk = mine;
+        await mine.finished.catch(() => {}); // cancelled by the next task
+        if (walk !== mine) return;
+        from = next;
+      }
       walk = null;
       onMove?.(to, to);
     }
@@ -165,6 +203,8 @@
       /* Be at the plant at `spot` without a walk, for reduced motion. */
       stand(spot) {
         turn += 1;
+        walk?.cancel();
+        walk = null;
         rest();
         at = standFor(spot, middle, scaleAt(spot.y));
         el.style.transform = place(at);
@@ -197,7 +237,7 @@
     };
   }
 
-  const api = { TENDING, PLAY, drawTask, drawPlay, standFor, createGardener };
+  const api = { TENDING, PLAY, drawTask, drawPlay, standFor, wayAround, createGardener };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Gardener = api;
 })();

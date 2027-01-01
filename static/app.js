@@ -4260,8 +4260,10 @@ function tellFeeling() {
 const onToday = () => !trackerEl.hidden && !$("tab-today").hidden && !$("reward").open && !$("place").open;
 const onIsland = () => !trackerEl.hidden && !$("tab-world").hidden && !$("reward").open && !$("place").open;
 
-/* The foot of today's plant, for the bud on the left, in the middle and on the right. */
-const BUD_FEET = [{ x: 164, y: 559 }, { x: 236, y: 559 }, { x: 236, y: 559 }];
+/* The edge of the soil of today's plant, for the bud on the left, in the middle and
+ * on the right. The fox stands beside the soil, and its feet do not go through it. */
+const BUD_FEET = [{ x: 150, y: 562, side: 1 }, { x: 250, y: 562, side: -1 }, { x: 250, y: 562, side: -1 }];
+const PLANT_SOIL = { left: 113, right: 287, back: 530, front: 575 };
 /* The foot of each tree and flower of the Today scene. */
 const SCENE_PLANTS = [[57, 330], [344, 305], [365, 534], [155, 240], [57, 512], [315, 588], [98, 583], [270, 242]].map(([x, y]) => ({ x, y }));
 
@@ -4269,6 +4271,7 @@ const todayFox = createGardener($("garden-fox"), {
   middle: 200,
   speed: 75,
   scaleAt: (y) => 0.55 + ((y - 240) / 317) * 0.427, // smaller at the back
+  around: PLANT_SOIL,
   // Behind today's plant when it goes to or comes from the back of the scene.
   onMove: (from, to) => {
     const behind = Math.min(from.y, to.y) < 545;
