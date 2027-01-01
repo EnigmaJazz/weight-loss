@@ -61,7 +61,7 @@
   --island-sun: #ffd84d;
   /* Duolingo-style art pass: backdrop, scenery and shading tokens. */
   --island-sky-low: #e2f4ff;
-  --island-star: transparent;  /* stars only appear at night ([data-asleep]) */
+  --island-star: transparent;  /* stars only appear at night (.scene) */
   --island-sun-halo: #fff1b8;
   --island-sun-light: #fff8dc;
   --island-cloud: #ffffff;
@@ -179,25 +179,25 @@
   --toast-text: #e2e8f0;
   /* r2-world-xp-island S2: island tokens in the dark palette; foliage-deep
    * stays lockstep with --accent in both themes. */
-  --island-sky: #34336e;
-  --island-sea: #3d5688;
+  --island-sky: #172554;
+  --island-sea: #1d4a6b;
   --island-ground: #3f6b46;
   --island-foliage: #4f9a5c;
   --island-foliage-deep: #2f7d54;
   --island-trunk: #8a5a33;
   --island-flower: #f49ab6;
-  --island-sun: #ffa45c;
-  /* The dark theme is the evening: a low sun and no stars. Night has its own tokens below. */
-  --island-sky-low: #c9738a;
-  --island-star: transparent;
-  --island-sun-halo: #8a5590;
-  --island-sun-light: #ffd0a0;
-  --island-cloud: #7d5f9c;
-  --island-cloud-shade: #674f8a;
-  --island-bird: #2b2a55;
-  --island-hill-far: #514a80;
-  --island-sea-deep: #304673;
-  --island-wave: #8a8fc4;
+  --island-sun: #fde68a;
+  /* Duolingo-style art pass: night backdrop, scenery and shading tokens. */
+  --island-sky-low: #1e3a6b;
+  --island-star: #fef3c7;
+  --island-sun-halo: #2c4a7c;
+  --island-sun-light: #fff7d6;
+  --island-cloud: #33507f;
+  --island-cloud-shade: #2a4370;
+  --island-bird: #9fb3d1;
+  --island-hill-far: #1f4a5a;
+  --island-sea-deep: #163a57;
+  --island-wave: #4f7fa3;
   --island-sand: #a08b5f;
   --island-ground-light: #4d7d52;
   --island-ground-shade: #2f5537;
@@ -238,47 +238,138 @@
   --island-plant-tan-shade: #b5844f;
 }
 
-/* Night: app.js puts data-asleep on the scenes. Cold moonlight, and only the lamps, the windows and the fox are warm. */
-[data-asleep] {
-  --island-sky: #060a22;
-  --island-sky-low: #18235a;
-  --island-star: #fff3c4;
-  --island-cloud: #1b2650;
-  --island-cloud-shade: #141d42;
-  --island-hill-far: #14284a;
-  --island-sea: #0d2a50;
-  --island-sea-deep: #081c3b;
-  --island-wave: #3f6ba3;
-  --island-sand: #575d80;
-  --island-ground: #1b3d4a;
-  --island-ground-light: #255060;
-  --island-ground-shade: #122c3a;
-  --island-grass: #122c3a;
-  --island-rock: #434a68;
-  --island-rock-light: #5c6588;
-  --island-foliage: #37857c;
-  --island-foliage-shade: #27665f;
-  --island-foliage-light: #4f9c90;
-  --island-foliage-deep: #1a4f52;
-  --island-bush: #1f5557;
-  --island-trunk: #54414f;
-  --island-trunk-shade: #3a2d3e;
-  --island-flower: #9a6aa6;
-  --island-flower-center: #c9ac62;
-  --island-plant-locked: #4a5f6c;
-  --island-plant-locked-shade: #3b4f5c;
-  --island-plant-green: #4b9470;
-  --island-plant-green-shade: #33705a;
-  --island-plant-green-deep: #357a63;
-  --island-plant-green-deep-shade: #265a50;
-  --island-plant-cream: #c3c4de;
-  --island-plant-cream-shade: #9193b8;
-  --island-plant-coral: #b5688a;
-  --island-plant-coral-shade: #8a4a70;
-  --island-plant-red: #b04f74;
-  --island-plant-red-shade: #7d3659;
+/* The sky of the day. app.js sets --sky-top, --sky-low, --sky-cloud and --sky-sun on
+ * each .scene, mixed from two of the stages below (sky.js), and --dark: 0% is
+ * the land of the theme, 100% is moonlight. */
+body {
+  --day-hill-far: var(--island-hill-far);
+  --day-sea: var(--island-sea);
+  --day-sea-deep: var(--island-sea-deep);
+  --day-wave: var(--island-wave);
+  --day-sand: var(--island-sand);
+  --day-ground: var(--island-ground);
+  --day-ground-light: var(--island-ground-light);
+  --day-ground-shade: var(--island-ground-shade);
+  --day-grass: var(--island-grass);
+  --day-rock: var(--island-rock);
+  --day-rock-light: var(--island-rock-light);
+  --day-foliage: var(--island-foliage);
+  --day-foliage-shade: var(--island-foliage-shade);
+  --day-foliage-light: var(--island-foliage-light);
+  --day-foliage-deep: var(--island-foliage-deep);
+  --day-bush: var(--island-bush);
+  --day-trunk: var(--island-trunk);
+  --day-trunk-shade: var(--island-trunk-shade);
+  --day-flower: var(--island-flower);
+  --day-flower-center: var(--island-flower-center);
+  --day-plant-locked: var(--island-plant-locked);
+  --day-plant-locked-shade: var(--island-plant-locked-shade);
+  --day-plant-green: var(--island-plant-green);
+  --day-plant-green-shade: var(--island-plant-green-shade);
+  --day-plant-green-deep: var(--island-plant-green-deep);
+  --day-plant-green-deep-shade: var(--island-plant-green-deep-shade);
+  --day-plant-cream: var(--island-plant-cream);
+  --day-plant-cream-shade: var(--island-plant-cream-shade);
+  --day-plant-coral: var(--island-plant-coral);
+  --day-plant-coral-shade: var(--island-plant-coral-shade);
+  --day-plant-red: var(--island-plant-red);
+  --day-plant-red-shade: var(--island-plant-red-shade);
+}
+.scene {
+  --sky-dawn-top: #8fa5d8; --sky-dawn-low: #ffc9b0; --sky-dawn-cloud: #f6d3d6; --sky-dawn-sun: #ffb070;
+  --sky-morning-top: #a4d6fa; --sky-morning-low: #e9f6ff; --sky-morning-cloud: #ffffff; --sky-morning-sun: #ffd84d;
+  --sky-midday-top: #74c0f5; --sky-midday-low: #cbe9ff; --sky-midday-cloud: #ffffff; --sky-midday-sun: #ffdd3c;
+  --sky-afternoon-top: #a5cbec; --sky-afternoon-low: #ffe2a2; --sky-afternoon-cloud: #fff3dc; --sky-afternoon-sun: #ffc53a;
+  --sky-sunset-top: #6a5aa8; --sky-sunset-low: #ff9a6b; --sky-sunset-cloud: #f2a3a3; --sky-sunset-sun: #ff7a45;
+  --sky-dusk-top: #27306b; --sky-dusk-low: #8d5f95; --sky-dusk-cloud: #4f4d86; --sky-dusk-sun: #d9695a;
+  --sky-night-top: #060a22; --sky-night-low: #18235a; --sky-night-cloud: #1b2650; --sky-night-sun: #d9695a;
+  --night-hill-far: #14284a;
+  --night-sea: #0d2a50;
+  --night-sea-deep: #081c3b;
+  --night-wave: #3f6ba3;
+  --night-sand: #575d80;
+  --night-ground: #1b3d4a;
+  --night-ground-light: #255060;
+  --night-ground-shade: #122c3a;
+  --night-grass: #122c3a;
+  --night-rock: #434a68;
+  --night-rock-light: #5c6588;
+  --night-foliage: #37857c;
+  --night-foliage-shade: #27665f;
+  --night-foliage-light: #4f9c90;
+  --night-foliage-deep: #1a4f52;
+  --night-bush: #1f5557;
+  --night-trunk: #54414f;
+  --night-trunk-shade: #3a2d3e;
+  --night-flower: #9a6aa6;
+  --night-flower-center: #c9ac62;
+  --night-plant-locked: #4a5f6c;
+  --night-plant-locked-shade: #3b4f5c;
+  --night-plant-green: #4b9470;
+  --night-plant-green-shade: #33705a;
+  --night-plant-green-deep: #357a63;
+  --night-plant-green-deep-shade: #265a50;
+  --night-plant-cream: #c3c4de;
+  --night-plant-cream-shade: #9193b8;
+  --night-plant-coral: #b5688a;
+  --night-plant-coral-shade: #8a4a70;
+  --night-plant-red: #b04f74;
+  --night-plant-red-shade: #7d3659;
   --night-moon: #f4f1ff;
   --night-moon-shade: #cfcbe8;
+  --sky-veil: #1a2140; /* makes the day softer in the dark theme */
+  --soft: 0%;
+  --island-star: #fff3c4;
+  --island-sky: color-mix(in oklab, var(--sky-veil) var(--soft), var(--sky-top, var(--sky-midday-top)));
+  --island-sky-low: color-mix(in oklab, var(--sky-veil) var(--soft), var(--sky-low, var(--sky-midday-low)));
+  --island-cloud: color-mix(in oklab, var(--sky-veil) var(--soft), var(--sky-cloud, var(--sky-midday-cloud)));
+  --island-cloud-shade: color-mix(in oklab, var(--island-sky) 25%, var(--island-cloud));
+  --island-sun: var(--sky-sun, var(--sky-midday-sun));
+  --island-sun-halo: color-mix(in oklab, var(--island-sun) 35%, var(--island-sky));
+  --island-sun-light: color-mix(in oklab, var(--island-sun) 30%, white);
+  --island-hill-far: color-mix(in oklab, var(--night-hill-far) var(--dark, 0%), var(--day-hill-far));
+  --island-sea: color-mix(in oklab, var(--night-sea) var(--dark, 0%), var(--day-sea));
+  --island-sea-deep: color-mix(in oklab, var(--night-sea-deep) var(--dark, 0%), var(--day-sea-deep));
+  --island-wave: color-mix(in oklab, var(--night-wave) var(--dark, 0%), var(--day-wave));
+  --island-sand: color-mix(in oklab, var(--night-sand) var(--dark, 0%), var(--day-sand));
+  --island-ground: color-mix(in oklab, var(--night-ground) var(--dark, 0%), var(--day-ground));
+  --island-ground-light: color-mix(in oklab, var(--night-ground-light) var(--dark, 0%), var(--day-ground-light));
+  --island-ground-shade: color-mix(in oklab, var(--night-ground-shade) var(--dark, 0%), var(--day-ground-shade));
+  --island-grass: color-mix(in oklab, var(--night-grass) var(--dark, 0%), var(--day-grass));
+  --island-rock: color-mix(in oklab, var(--night-rock) var(--dark, 0%), var(--day-rock));
+  --island-rock-light: color-mix(in oklab, var(--night-rock-light) var(--dark, 0%), var(--day-rock-light));
+  --island-foliage: color-mix(in oklab, var(--night-foliage) var(--dark, 0%), var(--day-foliage));
+  --island-foliage-shade: color-mix(in oklab, var(--night-foliage-shade) var(--dark, 0%), var(--day-foliage-shade));
+  --island-foliage-light: color-mix(in oklab, var(--night-foliage-light) var(--dark, 0%), var(--day-foliage-light));
+  --island-foliage-deep: color-mix(in oklab, var(--night-foliage-deep) var(--dark, 0%), var(--day-foliage-deep));
+  --island-bush: color-mix(in oklab, var(--night-bush) var(--dark, 0%), var(--day-bush));
+  --island-trunk: color-mix(in oklab, var(--night-trunk) var(--dark, 0%), var(--day-trunk));
+  --island-trunk-shade: color-mix(in oklab, var(--night-trunk-shade) var(--dark, 0%), var(--day-trunk-shade));
+  --island-flower: color-mix(in oklab, var(--night-flower) var(--dark, 0%), var(--day-flower));
+  --island-flower-center: color-mix(in oklab, var(--night-flower-center) var(--dark, 0%), var(--day-flower-center));
+  --island-plant-locked: color-mix(in oklab, var(--night-plant-locked) var(--dark, 0%), var(--day-plant-locked));
+  --island-plant-locked-shade: color-mix(in oklab, var(--night-plant-locked-shade) var(--dark, 0%), var(--day-plant-locked-shade));
+  --island-plant-green: color-mix(in oklab, var(--night-plant-green) var(--dark, 0%), var(--day-plant-green));
+  --island-plant-green-shade: color-mix(in oklab, var(--night-plant-green-shade) var(--dark, 0%), var(--day-plant-green-shade));
+  --island-plant-green-deep: color-mix(in oklab, var(--night-plant-green-deep) var(--dark, 0%), var(--day-plant-green-deep));
+  --island-plant-green-deep-shade: color-mix(in oklab, var(--night-plant-green-deep-shade) var(--dark, 0%), var(--day-plant-green-deep-shade));
+  --island-plant-cream: color-mix(in oklab, var(--night-plant-cream) var(--dark, 0%), var(--day-plant-cream));
+  --island-plant-cream-shade: color-mix(in oklab, var(--night-plant-cream-shade) var(--dark, 0%), var(--day-plant-cream-shade));
+  --island-plant-coral: color-mix(in oklab, var(--night-plant-coral) var(--dark, 0%), var(--day-plant-coral));
+  --island-plant-coral-shade: color-mix(in oklab, var(--night-plant-coral-shade) var(--dark, 0%), var(--day-plant-coral-shade));
+  --island-plant-red: color-mix(in oklab, var(--night-plant-red) var(--dark, 0%), var(--day-plant-red));
+  --island-plant-red-shade: color-mix(in oklab, var(--night-plant-red-shade) var(--dark, 0%), var(--day-plant-red-shade));
+}
+[data-theme="dark"] .scene { --soft: calc(35% * (1 - var(--night, 0))); }
+/* The weather: --grey is how much of the sky is cloud, --clear how much of the sun and the stars shows. */
+.scene { --grey-sky: color-mix(in oklab, #20273d var(--dark, 0%), #9aabba); --grey-cloud: color-mix(in oklab, #2c3550 var(--dark, 0%), #c9d3dc); --snow: color-mix(in oklab, #5d6e96 var(--dark, 0%), #f3f8ff); --rain: color-mix(in oklab, #7d96c4 var(--dark, 0%), #5f8fbd); }
+.scene:is([data-weather="rain"], [data-weather="thunder"]) { --grey-cloud: color-mix(in oklab, #262e47 var(--dark, 0%), #8795a5); }
+.scene[data-weather="snow"] {
+  --island-ground: color-mix(in oklab, var(--snow) 72%, var(--day-ground));
+  --island-ground-light: color-mix(in oklab, var(--snow) 90%, var(--day-ground-light));
+  --island-ground-shade: color-mix(in oklab, var(--snow) 50%, var(--night-ground-light));
+  --island-foliage-light: color-mix(in oklab, var(--snow) 60%, var(--day-foliage-light));
+  --island-hill-far: color-mix(in oklab, var(--snow) 60%, var(--night-hill-far));
 }
 
 /* Accent colour swatch previews — each swatch uses its own CSS token so the
@@ -1190,12 +1281,33 @@ main {
 @keyframes fox-tail { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
 #garden-say:has(~ #wake-fox:not([hidden])) { display: none; } /* the button says it */
 /* Night: app.js marks each scene. The fox sleeps there in place of its pose, but it can still read. */
-.night-only, [data-asleep] :is(.day-only, .island-bird) { display: none; }
-[data-asleep] .night-only { display: inline; pointer-events: none; }
+/* data-dark: the first stars are out. --night is 1 when all of them are. */
+.night-only, .scene[data-dark] .island-bird, .scene:not([data-sun]) .scene-sun { display: none; }
+[data-dark] .night-only { display: inline; opacity: var(--night, 0); pointer-events: none; }
+.island-stars { opacity: calc(var(--night, 0) * var(--clear, 1)); }
+[data-dark] .night-only:is([href="#night-sky"], [href="#night-moon"], .night-glint) { opacity: calc(var(--night, 0) * var(--clear, 1)); }
+/* The sun goes along an arc; each scene says where its arc is. */
+.scene-sun { transform: translate(calc(var(--mid) + var(--sun-x, 0) * var(--reach)), calc(var(--low) - var(--sun-h, 1) * var(--rise))); opacity: var(--clear, 1); }
+.sky-clouds { display: none; }
+.scene:is([data-weather="cloudy"], [data-weather="fog"], [data-weather="rain"], [data-weather="snow"], [data-weather="thunder"]) .sky-clouds { display: inline; animation: sky-clouds var(--drift, 20s) ease-in-out infinite alternate; }
+@keyframes sky-clouds { from { transform: translateX(-1.5%); } to { transform: translateX(1.5%); } }
+.scene-weather { pointer-events: none; }
+.weather-rain { fill: none; stroke: var(--rain); stroke-linecap: round; stroke-opacity: 0.75; animation: weather-fall 0.75s linear calc(var(--n) * -0.25s) infinite; }
+.weather-snow { fill: white; fill-opacity: 0.9; animation: weather-fall 5.4s linear calc(var(--n) * -1.8s) infinite; }
+@keyframes weather-fall { 0% { transform: translate(calc(var(--fall) * 0.22), calc(var(--fall) * -1)); opacity: 0; } 20%, 80% { opacity: 1; } 100% { transform: translate(calc(var(--fall) * -0.22), var(--fall)); opacity: 0; } }
+.weather-fog { fill: var(--grey-cloud); fill-opacity: 0.5; animation: weather-fog 14s ease-in-out calc(var(--n) * -5s) infinite alternate; }
+@keyframes weather-fog { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
+/* One slow glow, not a flash. */
+.weather-bolt { fill: var(--island-plant-gold); opacity: 0; animation: weather-bolt 9s ease-in-out infinite; }
+@keyframes weather-bolt { 0%, 84%, 100% { opacity: 0; } 90%, 94% { opacity: 0.9; } }
+.sky-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+#sky-towns { display: grid; gap: var(--space-2); margin: var(--space-2) 0; }
+#sky-towns:empty { display: none; }
+#sky-hint a { color: inherit; }
 .night-moon { fill: var(--night-moon); }
 .night-moon-shade { fill: var(--night-moon-shade); }
 .night-moon-halo { fill: var(--night-moon); opacity: 0.08; }
-.night-glint { fill: none; stroke: var(--night-moon); stroke-width: 2; stroke-linecap: round; opacity: 0.55; }
+.night-glint { fill: none; stroke: var(--night-moon); stroke-width: 2; stroke-linecap: round; stroke-opacity: 0.55; }
 .night-twinkle { animation: night-twinkle 3.4s ease-in-out calc(var(--n) * -1.1s) infinite alternate; }
 @keyframes night-twinkle { from { opacity: 0.35; } to { opacity: 1; } }
 .night-shoot { fill: none; stroke: var(--island-star); stroke-width: 1; stroke-linecap: round; opacity: 0; animation: night-shoot 11s ease-in infinite; }
@@ -1203,8 +1315,8 @@ main {
 .night-fly { animation: night-fly 5s ease-in-out calc(var(--n) * -1.7s) infinite alternate; }
 @keyframes night-fly { 0% { opacity: 0.2; transform: translate(-4px, 3px); } 40% { opacity: 1; } 60% { opacity: 0.3; transform: translate(3px, -3px); } 100% { opacity: 1; transform: translate(4px, 2px); } }
 /* The lamps are on behind each window. */
-[data-asleep] .valley-glass { fill: var(--island-plant-gold); fill-opacity: 0.75; }
-[data-asleep] .valley-glow { fill-opacity: 0.4; }
+[data-dark] .valley-glass { fill: var(--island-plant-gold); fill-opacity: 0.75; }
+[data-dark] .valley-glow { fill-opacity: 0.4; }
 .fox-zzz { display: var(--fox-zzz, none); fill: none; stroke: var(--island-star); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .fox-zzz path { animation: fox-zzz 3s ease-in-out calc(var(--n) * 0.5s) infinite; }
 @keyframes fox-zzz { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }

@@ -136,6 +136,7 @@ import rest
 import saved_meals
 import shop
 import valley
+import weather
 import weekly_summary
 import xp
 from messages import RECIPE_MESSAGES
@@ -3109,6 +3110,95 @@ async def get_achievements(
     facts = await run_db(db.achievement_facts, user.id)
     states = achievements.states(facts, ACHIEVEMENTS)
     return {"achievements": [asdict(state) for state in states]}
+
+
+# ---- the sky -------------------------------------------------------------
+
+
+class SpotIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class TownSearchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=2, max_length=80)
+
+
+class TownIn(SpotIn):
+    name: str = Field(min_length=1, max_length=80)
+
+
+async def _sky_view(
+    request: Request, name: Optional[str], lat: Optional[float], lon: Optional[float]
+) -> dict[str, Any]:
+    if lat is None or lon is None:
+        return {"place": None, "weather": None}
+    found = await request.app.state.weather.at(lat, lon, time.monotonic())
+    return {
+        "place": {"name": name, "lat": weather.rough(lat), "lon": weather.rough(lon)},
+        "weather": asdict(found) if found else None,
+    }
+
+
+@router.get("/api/sky")
+async def get_sky(
+    request: Request, user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    """The town of the user and its weather."""
+    settings = await run_db(db.get_settings, user.id)
+    return await _sky_view(request, settings.sky_town, settings.sky_lat, settings.sky_lon)
+
+
+@router.post("/api/sky/here")
+async def sky_here(
+    payload: SpotIn, request: Request, user: User = Depends(require_user)
+) -> dict[str, Any]:
+    """The weather at the location of the phone, which is not saved."""
+    _refuse_wait(request.app.state.sky_limit.take(user.id, time.monotonic()))
+    return await _sky_view(request, None, payload.lat, payload.lon)
+
+
+@router.post("/api/sky/towns")
+async def sky_towns(
+    payload: TownSearchIn, request: Request, user: User = Depends(require_user)
+) -> dict[str, Any]:
+    """The towns with a name. A POST, because the access log keeps each URL."""
+    _refuse_wait(request.app.state.sky_limit.take(user.id, time.monotonic()))
+    try:
+        towns = await weather.find_towns(payload.name.strip())
+    except weather.WeatherError as exc:
+        logger.warning("town search failed: %s", exc)
+        raise HTTPException(status_code=503, detail="not available") from exc
+    return {"towns": [asdict(town) for town in towns]}
+
+
+@router.put("/api/sky/place")
+async def put_sky_place(
+    payload: TownIn,
+    request: Request,
+    user: User = Depends(require_user),
+    db: Database = Depends(get_db),
+) -> dict[str, Any]:
+    _refuse_wait(request.app.state.sky_limit.take(user.id, time.monotonic()))
+    lat, lon = weather.rough(payload.lat), weather.rough(payload.lon)
+    await run_db(
+        db.update_settings, user.id, {"sky_town": payload.name, "sky_lat": lat, "sky_lon": lon}
+    )
+    return await _sky_view(request, payload.name, lat, lon)
+
+
+@router.delete("/api/sky/place")
+async def delete_sky_place(
+    user: User = Depends(require_user), db: Database = Depends(get_db)
+) -> dict[str, Any]:
+    await run_db(
+        db.update_settings, user.id, {"sky_town": None, "sky_lat": None, "sky_lon": None}
+    )
+    return {"place": None, "weather": None}
 
 
 # ---- settings -----------------------------------------------------------

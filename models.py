@@ -203,6 +203,10 @@ class AppSettings:
     secondary_goals: list[str] = field(default_factory=list)
     health_domains: list[str] = field(default_factory=list)
     activity_level: Optional[str] = None
+    # The town for the sky, rounded to about 10 km; all None without a town.
+    sky_town: Optional[str] = None
+    sky_lat: Optional[float] = None
+    sky_lon: Optional[float] = None
 
     def time_for(self, notif_type: str) -> str:
         """Scheduled "HH:MM" for a notification type ("" disables it)."""
@@ -683,6 +687,24 @@ class PhotoFood:
     grams: int
     kcal: int
     nutrients: Optional[Nutrients] = None  # in that weight; only for a recipe
+
+
+@dataclass
+class Weather:
+    """The weather of one place, as the app draws it."""
+
+    sky: str  # a value of weather.SKIES
+    wind_kmh: int
+
+
+@dataclass
+class Town:
+    """One result of the search for a town. The place is good to about 10 km."""
+
+    name: str
+    area: str  # "Staffordshire, England, United Kingdom"
+    lat: float
+    lon: float
 
 
 @dataclass

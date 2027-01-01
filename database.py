@@ -1490,6 +1490,9 @@ class Database:
             secondary_goals=_optional_json_list(stored.get("secondary_goals")),
             health_domains=_optional_json_list(stored.get("health_domains")),
             activity_level=_optional_str(stored.get("activity_level")),
+            sky_town=_optional_str(stored.get("sky_town")),
+            sky_lat=_optional_float(stored.get("sky_lat")),
+            sky_lon=_optional_float(stored.get("sky_lon")),
         )
 
     def _apply_settings(

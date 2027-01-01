@@ -25,6 +25,7 @@ from constants import (
     PHOTO_REQUESTS_PER_HOUR,
     RECIPE_OCR_PYTHON,
     SHOP_OPEN,
+    SKY_REQUESTS_PER_HOUR,
     STATIC_DIR,
     SW_PATH,
     THROTTLE_FREE_PER_ACCOUNT,
@@ -38,11 +39,12 @@ from recipe_jobs import RecipeJobs
 from routes import router
 from scheduler import scheduler_loop
 from throttle import RateLimit, Throttle
+from weather import WeatherDesk
 
 logger = get_logger("main")
 
 # Script srcs in index.html that need cache busting on deploy.
-_JS_SCRIPTS = ("/static/format.js", "/static/gardener.js", "/static/places.js", "/static/auth.js", "/static/app.js")
+_JS_SCRIPTS = ("/static/format.js", "/static/gardener.js", "/static/places.js", "/static/sky.js", "/static/auth.js", "/static/app.js")
 # Stylesheet and tab icon hrefs that need the same treatment: without a version
 # stamp, browsers keep the old CSS forever (ETag/Last-Modified are weak
 # signals and there is no Cache-Control) and display fixes appear broken.
@@ -106,6 +108,8 @@ def init_app_state(
     app.state.photo_limit = RateLimit(PHOTO_REQUESTS_PER_HOUR, 60 * 60)
     app.state.recipe_ocr_python = RECIPE_OCR_PYTHON
     app.state.packet_list = PACKET_LIST_PATH
+    app.state.weather = WeatherDesk()
+    app.state.sky_limit = RateLimit(SKY_REQUESTS_PER_HOUR, 60 * 60)
     app.state.shop_open = SHOP_OPEN
     app.state.content_batch = CONTENT_BATCH
     app.state.recipe_jobs = RecipeJobs()
