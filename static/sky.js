@@ -56,6 +56,12 @@
     return { from: a[0], to: b[0], mix, dark: between(2), night: between(3), sunX, sunH: Math.cos((sunX * Math.PI) / 2), sunUp: Math.abs(sunX) < 1.08 };
   }
 
+  /** The time of the day at a sky, as a word. The first half of the day has "dawn" for "dusk". */
+  function timeOf({ from, to, mix, sunX }) {
+    const stage = mix < 0.5 ? from : to;
+    return stage === "dusk" && sunX < 0 ? "dawn" : stage;
+  }
+
   const NIGHT = { from: "night", to: "night", mix: 0, dark: 1, night: 1, sunX: 2, sunH: 0, sunUp: false };
 
   /* ---- the weather -------------------------------------------------------- */
@@ -96,7 +102,7 @@
     return "";
   }
 
-  const api = { HOME, NIGHT, LOOKS, sunTimes, skyAt, weatherLook, weatherArt };
+  const api = { HOME, NIGHT, LOOKS, sunTimes, skyAt, timeOf, weatherLook, weatherArt };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Sky = api;
 })();

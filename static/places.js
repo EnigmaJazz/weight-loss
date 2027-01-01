@@ -234,6 +234,16 @@
     harbour: { play: { rope: [70, 386], net: [126, 306], flag: [236, 318], signal: [236, 318] }, visitor: [304, 420], things: {} },
   };
 
+  /* Where the fox stands for a thing, when beside its foot is not correct: a thing in
+   * the sky, or the pond is there. `gap` is the distance, and -58 is on the thing. */
+  const THING_STANDS = {
+    kite: { place: { x: 330, y: 214, gap: -26 }, valley: { x: 218, y: 180, gap: -26 } },
+    balloon: { place: { x: 128, y: 142 }, valley: { x: 130, y: 196 } },
+    bench: { place: { x: 48, y: 420, gap: -58 }, valley: { x: 331, y: 223, gap: -58 } },
+    picnic: { valley: { x: 285, y: 191, gap: -12 } },
+    rainbow: { place: { x: 196, y: 400 }, valley: { x: 236, y: 200 } },
+  };
+
   /* The fox is smaller at the back of the picture. */
   const foxScale = (y) => Math.max(0.52, 0.55 + ((y - 150) / 250) * 0.55);
 
@@ -249,7 +259,7 @@
     return art.join("") + draw(shop.filter((thing) => !behind.includes(thing))) + each(FLIES, ([x, y], i) => night("night-fly", x, y, 26, 26, i));
   }
 
-  const api = { drawPlace, foxScale, PLACE_SPOTS };
+  const api = { drawPlace, foxScale, PLACE_SPOTS, THING_STANDS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Places = api;
 })();
