@@ -572,7 +572,7 @@
   /** One celebration for each place that has a higher level than at the last read. */
   function newValleyLevels(previous, current) {
     const before = new Map((previous ?? []).map(({ key, level }) => [key, level]));
-    return current.filter(({ key, level }) => level > (before.get(key) ?? level)).map(({ name, level }) => ({ type: "valley_level", name, level }));
+    return current.filter(({ key, level }) => level > (before.get(key) ?? level)).map(({ key, name, level }) => ({ type: "valley_level", key, name, level }));
   }
 
   /** One message for each animal that came for the first time since the last read. */

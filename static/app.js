@@ -27,6 +27,7 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
  * before app.js) so node:test can pin the exact display contract. */
 const { fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardener;
+const { drawPlace, foxScale, PLACE_SPOTS } = globalThis.Places;
 const {
   normalizeUsername,
   validateUsername,
@@ -101,7 +102,7 @@ async function showCelebration(ev) {
   const show = {
     achievement: () => { if (!reducedMotion()) fireConfetti(); toast(`Achievement unlocked: ${ev.title}`); },
     weekly_met: () => toast(ev.goal === "quests" ? "Weekly quests met! +40 XP" : "Good days met! +40 XP"),
-    valley_level: () => { if (!reducedMotion()) fireConfetti(); toast(`Your valley grows: ${ev.name}, level ${ev.level}`); },
+    valley_level: () => { if (!reducedMotion()) fireConfetti(); toast(`Your valley grows: ${ev.name}, level ${ev.level}`, () => openPlace(ev.key)); },
     valley_visitor: () => toast(`A new animal in your valley: ${ev.name}`),
     new_record: () => toast(`New record: ${ev.label}, ${ev.value}`),
   }[ev.type];
@@ -249,7 +250,8 @@ function forgetProgress() {
   celebrationQueue = [];
   freshBuds.clear();
   gardenDay = null;
-  valleyPlace = prevValley = valleyLast = valleyVisitor = prevAlbum = null;
+  prevValley = valleyLast = valleyVisitor = prevAlbum = null;
+  $("place").close();
   renderShop({ open: false, acorns: 0, items: [] });
   $("delete-form").reset();
   $("friend-form").reset();
@@ -4058,8 +4060,8 @@ function drawPlantState() {
 
 /* ---- the fox tends the plants --------------------------------------------- */
 
-const onToday = () => !trackerEl.hidden && !$("tab-today").hidden && !$("reward").open;
-const onIsland = () => !trackerEl.hidden && !$("tab-world").hidden && !$("reward").open;
+const onToday = () => !trackerEl.hidden && !$("tab-today").hidden && !$("reward").open && !$("place").open;
+const onIsland = () => !trackerEl.hidden && !$("tab-world").hidden && !$("reward").open && !$("place").open;
 
 /* The foot of today's plant, for the bud on the left, in the middle and on the right. */
 const BUD_FEET = [{ x: 164, y: 559 }, { x: 236, y: 559 }, { x: 236, y: 559 }];
@@ -4706,7 +4708,6 @@ function onIslandTap(plant) {
 /* ---- the valley (R7) ---------------------------------------------------- */
 
 let valleyPlaces = [];
-let valleyPlace = null; // the key of the place whose text is shown
 let prevValley = null; // the places of the last successful read, for the celebration of a new level
 let valleyLast = null; // the key of the place of the last finished quest
 let valleyVisitor = null; // the animal of today
@@ -4733,8 +4734,8 @@ function renderValley(result) {
   valleyVisitor = failed ? null : result.value.album.find(({ key }) => key === result.value.visitor) ?? null;
   renderVisitor();
   renderAlbum(failed ? [] : result.value.album);
-  showValleyPlace(valleyPlace);
-  if (failed) $("valley-note").textContent = "Could not load your valley.";
+  $("valley-note").textContent = failed ? "Could not load your valley." : valleyText(null, valleyVisitor);
+  if (placeKey) drawOpenPlace();
 }
 
 function animalArt(key) {
@@ -4766,18 +4767,70 @@ function renderAlbum(album) {
   }));
 }
 
-/* Say what builds one place; null shows the general text. */
-function showValleyPlace(key) {
-  const place = valleyPlaces.find((p) => p.key === key);
-  valleyPlace = place?.key ?? null;
-  for (const el of document.querySelectorAll(".valley-place")) el.setAttribute("aria-pressed", String(el.dataset.place === valleyPlace));
-  $("valley-note").textContent = valleyText(place, valleyVisitor);
+/* ---- one place of the valley on the full screen ---- */
+
+let placeKey = null; // the place that is open
+let placeRound = 0; // a new round ends the work of the fox in the round before it
+const placeFox = createGardener($("place-fox"), { middle: 180, speed: 90, scaleAt: foxScale });
+const PLACE_DOOR = { x: 318, y: 404 }; // the fox waits beside it
+
+function openPlace(key) {
+  if (!valleyPlaces.some((place) => place.key === key)) return; // the valley did not load
+  placeKey = key;
+  drawOpenPlace();
+  if (!$("place").open) $("place").showModal();
+  $("place").scrollTo(0, 0);
+  $("place-title").focus({ preventScroll: true });
+  void playInPlace();
 }
 
-function onValleyTap(el) {
-  if (!el) return;
-  showValleyPlace(el.dataset.place === valleyPlace ? null : el.dataset.place);
-  if (valleyPlace) $("valley-note").scrollIntoView({ block: "nearest" }); // a short screen ends above the text
+/* Draw the open place from the newest data. */
+function drawOpenPlace() {
+  const at = valleyPlaces.findIndex(({ key }) => key === placeKey);
+  if (at < 0) {
+    $("place").close();
+    return;
+  }
+  const place = valleyPlaces[at];
+  $("place-title").textContent = place.name;
+  $("place-text").textContent = valleyText(place, valleyVisitor);
+  $("place-art").innerHTML = drawPlace(placeKey, place.level, shopData.items.filter(({ in_use }) => in_use).map(({ key }) => key));
+  const visits = valleyVisitor?.place === placeKey;
+  $("place-visitor").toggleAttribute("hidden", !visits);
+  if (visits) {
+    const [x, y] = PLACE_SPOTS[placeKey].visitor;
+    $("place-visitor").setAttribute("transform", `translate(${x - 32} ${y - 60})`);
+    $("place-visitor").firstElementChild.setAttribute("href", `#animal-${valleyVisitor.key}`);
+  }
+  for (const button of document.querySelectorAll("#place-nav button")) {
+    const next = valleyPlaces.at((at + Number(button.dataset.step)) % valleyPlaces.length);
+    button.textContent = next.name;
+    button.dataset.place = next.key;
+  }
+}
+
+/* The fox does the things of this place, one after the other, until the user
+ * closes the place or opens another one. */
+async function playInPlace() {
+  placeRound += 1;
+  const mine = placeRound;
+  placeFox.stand(PLACE_DOOR);
+  let play = null;
+  while (!reducedMotion()) {
+    await wait(1200);
+    if (mine !== placeRound) return;
+    play = document.hidden ? null : drawPlay(valleyPlaces.filter(({ key }) => key === placeKey), { before: play });
+    if (!play) continue; // it waves before it does the only thing of level 1 again
+    const [x, y] = PLACE_SPOTS[placeKey].play[play];
+    await placeFox.tend({ x, y }, play);
+    if (mine !== placeRound) return;
+  }
+}
+
+function onPlaceClosed() {
+  placeKey = null;
+  placeRound += 1;
+  placeFox.stand(PLACE_DOOR);
 }
 
 /* ---- the shop (R7) ------------------------------------------------------ */
@@ -5810,6 +5863,9 @@ async function init() {
   $("delete-form").addEventListener("submit", deleteAccount);
   $("friends-list").addEventListener("click", onFriendTap);
   $("pair-actions").addEventListener("click", onFriendTap);
+  $("place-close").addEventListener("click", () => $("place").close());
+  $("place").addEventListener("close", onPlaceClosed);
+  $("place-nav").addEventListener("click", (ev) => openPlace(ev.target.closest("button")?.dataset.place));
   $("pair-close").addEventListener("click", () => $("friend-garden").close());
   $("friend-code-make").addEventListener("click", () => void makeFriendCode());
   $("friend-code-copy").addEventListener("click", () => void copyFriendCode());
@@ -5910,11 +5966,11 @@ async function init() {
     freshPlants.delete(plant.dataset.plantKey);
     delete plant.dataset.fresh;
   });
-  $("valley").addEventListener("click", (ev) => onValleyTap(ev.target.closest(".valley-place")));
+  $("valley").addEventListener("click", (ev) => openPlace(ev.target.closest(".valley-place")?.dataset.place));
   $("valley").addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" && ev.key !== " ") return;
     ev.preventDefault();
-    onValleyTap(ev.target.closest(".valley-place"));
+    openPlace(ev.target.closest(".valley-place")?.dataset.place);
   });
   $("daily-plant").addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && selectedQuestId !== null) closeQuest();

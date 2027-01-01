@@ -519,6 +519,7 @@ main {
 .menu-row .line-icon { grid-area: 1 / 2 / 3; color: var(--muted); }
 
 /* Logging steps (interface redesign step 3): a dialog that fills the screen. */
+#place,
 #friend-garden,
 #log-flow {
   width: 100%;
@@ -536,6 +537,7 @@ main {
 .log-kind,
 .log-kind > form,
 .log-step { display: flex; flex-direction: column; }
+#place[open],
 #friend-garden[open],
 #log-flow[open] { animation: sheet-up 0.22s ease-out; }
 .log-kind,
@@ -851,10 +853,18 @@ main {
 /* The valley (R7): five places, and each one shows the parts of its level. */
 #valley-card { text-align: center; }
 #valley { display: block; width: 100%; max-width: 30rem; height: auto; margin: 0 auto; }
-#valley-note { min-height: 3em; margin: 12px 0 0; font-weight: 600; }
+#valley-note { margin: 12px 0 0; font-weight: 600; }
+/* One place on the full screen. */
+#place[open] { display: flex; flex-direction: column; gap: 14px; }
+#place h2 { margin: 0; font-size: 1.5rem; }
+#place h2:focus { outline: none; }
+#place-scene { flex: 0 1 auto; min-height: 200px; width: 100%; aspect-ratio: 360 / 440; }
+#place-visitor[hidden] { display: none; }
+#place-text { margin: 0; font-size: 1.1rem; font-weight: 600; text-align: center; }
+#place-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; }
+#place-nav button { min-height: 52px; margin: 0; }
 .valley-place { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
 .valley-hit { fill: transparent; }
-.valley-place[aria-pressed="true"] .valley-hit { fill: color-mix(in srgb, var(--card) 35%, transparent); }
 .valley-place:focus-visible .valley-hit { stroke: var(--text); stroke-width: 2; }
 .valley-place[data-level="0"] > [data-at]:not([data-at~="0"]),
 .valley-place[data-level="1"] > [data-at]:not([data-at~="1"]),
