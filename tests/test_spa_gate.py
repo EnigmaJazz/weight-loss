@@ -2298,3 +2298,28 @@ async def test_the_page_and_the_version_endpoint_agree(client):
     assert version.headers["cache-control"] == "no-store"
     assert version.text
     assert f'src="/static/app.js?v={version.text}"' in (await client.get("/")).text
+
+
+@pytest.mark.asyncio
+async def test_night_does_not_look_like_the_dark_theme(client) -> None:
+    """In the dark theme, the night must change the scenes and not only the fox."""
+    css = (await client.get("/static/style.css")).text
+
+    def tokens(selector: str) -> dict[str, str]:
+        block = re.search(rf"^{re.escape(selector)} \{{\n(.*?)^\}}", css, re.DOTALL | re.MULTILINE)
+        assert block is not None, selector
+        return dict(re.findall(r"(--island-[\w-]+): ([^;]+);", block.group(1)))
+
+    dark, night = tokens('[data-theme="dark"]'), tokens("[data-asleep]")
+    assert {"--island-sky", "--island-sky-low", "--island-sea", "--island-ground", "--island-foliage"} <= night.keys()
+    assert [name for name, value in night.items() if dark[name] == value] == []
+    assert dark["--island-star"] == "transparent"
+
+
+@pytest.mark.asyncio
+async def test_every_night_drawing_exists(client) -> None:
+    html = (await client.get("/")).text
+    used = set(re.findall(r'class="night-only" href="#([\w-]+)"', html))
+    used |= set(re.findall(r'night\("([\w-]+)"', (await client.get("/static/places.js")).text))
+    assert used == {"night-sky", "night-moon", "night-fly"}
+    assert all(f'<symbol id="{name}"' in html for name in used)
