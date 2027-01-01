@@ -810,6 +810,11 @@
               <p class="progress-label">0 / 100</p>
             </div>
             <button type="button" id="fox-bed" class="secondary">Put the fox to bed</button>
+            <div id="sound-news" hidden>
+              <p>New: the app can play short sounds, for example when you finish a quest. They are off. You can change this later in Me, Look and units.</p>
+              <button type="button" id="sound-news-yes">Turn sounds on</button>
+              <button type="button" id="sound-news-no" class="secondary">Keep them off</button>
+            </div>
             <p class="hint" id="garden-note"></p>
             <div id="garden-day" role="status"></div>
           </section>
@@ -1083,6 +1088,14 @@
               <p class="hint" id="fox-bedtime-hint">The fox sleeps from this time until you wake it, or for 12 hours, and its sky is dark. Clear the time to turn this off. This choice is for this device only.</p>
               <p class="hint">Appearance choices save automatically.</p>
             </form>
+          </section>
+
+          <section class="card" id="sound-card">
+            <h2>Sounds</h2>
+            <label class="radio-option"><input type="checkbox" id="sound-effects" aria-describedby="sound-hint"> Sound effects</label>
+            <label for="sound-volume">Volume</label>
+            <input type="range" id="sound-volume" min="10" max="100" step="10">
+            <p class="hint" id="sound-hint">A short sound when you finish a quest or save an entry, when something grows, when a new animal comes, and when the fox goes to bed or wakes. These choices are for this device only.</p>
           </section>
 
           <section class="card" id="sky-card">
@@ -1577,6 +1590,7 @@
   <script src="/static/gardener.js"></script>
   <script src="/static/places.js"></script>
   <script src="/static/sky.js"></script>
+  <script src="/static/sounds.js"></script>
   <script src="/static/auth.js"></script>
   <script src="/static/app.js" defer></script>
 </body>

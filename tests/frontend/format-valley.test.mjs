@@ -34,7 +34,7 @@ test("the visitor of today is in the general text and in the text of its place",
 
 test("only an animal that is new since the last read gets a message", () => {
   const album = (frog, owl) => [{ key: "frog", name: "Frog", seen_on: frog }, { key: "owl", name: "Owl", seen_on: owl }];
-  assert.deepEqual(newVisitors(album("2027-01-01", null), album("2027-01-01", "2027-01-05")), [{ type: "valley_visitor", name: "Owl" }]);
+  assert.deepEqual(newVisitors(album("2027-01-01", null), album("2027-01-01", "2027-01-05")), [{ type: "valley_visitor", key: "owl", name: "Owl" }]);
   assert.deepEqual(newVisitors(album("2027-01-01", null), album("2027-01-01", null)), []);
   assert.deepEqual(newVisitors(null, album("2027-01-01", null)), []); // the first read of this session
 });

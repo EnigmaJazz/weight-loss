@@ -234,6 +234,7 @@ _STAMPED_ASSETS = (
     ("/static/gardener.js", "src"),
     ("/static/places.js", "src"),
     ("/static/sky.js", "src"),
+    ("/static/sounds.js", "src"),
     ("/static/auth.js", "src"),
     ("/static/app.js", "src"),
 )
