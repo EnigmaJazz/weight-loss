@@ -62,7 +62,7 @@
     return stage === "dusk" && sunX < 0 ? "dawn" : stage;
   }
 
-  const NIGHT = { from: "night", to: "night", mix: 0, dark: 1, night: 1, sunX: 2, sunH: 0, sunUp: false };
+  const NIGHT = { from: "night", to: "night", mix: 0, dark: 1, night: 1, sunX: 0, sunH: -0.4, sunUp: false };
 
   /* ---- the weather -------------------------------------------------------- */
 

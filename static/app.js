@@ -4081,6 +4081,7 @@ const WEATHER_BOXES = {
 };
 const SCENES = Object.keys(WEATHER_BOXES);
 let foxSleeps = false;
+const SKY_TURN_MS = 6000; // a new sky comes slowly: --turn in style.css
 
 const foxBedtime = () => localStorage.getItem("fox-bedtime") ?? DEFAULT_BEDTIME;
 
@@ -4188,18 +4189,21 @@ async function onPhoneChoice(ev) {
 
 /* The colours and the sun of this moment. While the fox sleeps, it is night. */
 function drawSky() {
-  const sky = foxSleeps ? NIGHT : skyAt(Date.now(), skyNow?.place ?? undefined);
+  const real = skyAt(Date.now(), skyNow?.place ?? undefined);
+  const sky = foxSleeps ? { ...NIGHT, sunX: real.sunX } : real; // the sun goes straight down
+  const dark = `${(sky.dark * 100).toFixed(1)}%`;
   const weather = skyNow?.weather?.sky ?? "";
   const { grey, clear } = weatherLook(weather);
-  const greys = { top: "--grey-sky", low: "--grey-sky", cloud: "--grey-cloud" };
+  const greys = { top: "grey-sky", low: "grey-sky", cloud: "grey-cloud" };
   const mix = (part) => {
     const color = `color-mix(in oklab, var(--sky-${sky.from}-${part}), var(--sky-${sky.to}-${part}) ${(sky.mix * 100).toFixed(1)}%)`;
-    return grey && greys[part] ? `color-mix(in oklab, ${color}, var(${greys[part]}) ${grey * 100}%)` : color;
+    return grey && greys[part] ? `color-mix(in oklab, ${color}, color-mix(in oklab, var(--${greys[part]}-night) ${dark}, var(--${greys[part]}-day)) ${grey * 100}%)` : color;
   };
   for (const id of SCENES) {
     const scene = $(id);
     for (const part of ["top", "low", "cloud", "sun"]) scene.style.setProperty(`--sky-${part}`, mix(part));
-    scene.style.setProperty("--dark", `${(sky.dark * 100).toFixed(1)}%`);
+    scene.style.setProperty("--dark", dark);
+    scene.style.setProperty("--white", weather === "snow" ? "100%" : "0%");
     scene.style.setProperty("--night", sky.night.toFixed(3));
     scene.style.setProperty("--sun-x", sky.sunX.toFixed(3));
     scene.style.setProperty("--sun-h", sky.sunH.toFixed(3));
@@ -4209,8 +4213,17 @@ function drawSky() {
     scene.style.setProperty("--drift", `${Math.max(5, 24 - (skyNow?.weather?.wind_kmh ?? 0) / 2)}s`);
     if ((scene.dataset.weather ?? "") === weather) continue;
     scene.dataset.weather = weather;
-    scene.querySelector(".scene-weather").innerHTML = weatherArt(weather, ...WEATHER_BOXES[id]);
+    changeWeather(scene.querySelector(".scene-weather"), weatherArt(weather, ...WEATHER_BOXES[id]));
   }
+}
+
+/* The old weather goes while the new weather comes. */
+function changeWeather(box, art) {
+  for (const old of box.children) {
+    old.dataset.gone = "";
+    setTimeout(() => old.remove(), reducedMotion() ? 0 : SKY_TURN_MS);
+  }
+  if (art) box.insertAdjacentHTML("beforeend", `<g class="weather-layer">${art}</g>`);
 }
 
 function drawNight() {
