@@ -811,7 +811,7 @@
             </div>
             <button type="button" id="fox-bed" class="secondary">Put the fox to bed</button>
             <div id="sound-news" hidden>
-              <p>New: the app can play short sounds, for example when you finish a quest. They are off. You can change this later in Me, Look and units.</p>
+              <p>New: the app can play short sounds, for example when you finish a quest, and the island can have birds, rain and waves. They are off. You can change this later in Me, Look and units.</p>
               <button type="button" id="sound-news-yes">Turn sounds on</button>
               <button type="button" id="sound-news-no" class="secondary">Keep them off</button>
             </div>
@@ -1093,9 +1093,11 @@
           <section class="card" id="sound-card">
             <h2>Sounds</h2>
             <label class="radio-option"><input type="checkbox" id="sound-effects" aria-describedby="sound-hint"> Sound effects</label>
+            <label class="radio-option"><input type="checkbox" id="sound-island" aria-describedby="sound-island-hint"> Background of the island</label>
             <label for="sound-volume">Volume</label>
             <input type="range" id="sound-volume" min="10" max="100" step="10">
             <p class="hint" id="sound-hint">A short sound when you finish a quest or save an entry, when something grows, when a new animal comes, and when the fox goes to bed or wakes. These choices are for this device only.</p>
+            <p class="hint" id="sound-island-hint">While you look at the island, you hear the birds, the weather and the place that you open. The first time, it loads about 1 MB.</p>
           </section>
 
           <section class="card" id="sky-card">
