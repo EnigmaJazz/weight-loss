@@ -61,7 +61,7 @@
 
   /* The animals with a recording: static/sounds/call-<animal>.mp3. Their notes play
    * only when the file does not load. */
-  const RECORDED = [];
+  const RECORDED = ["robin", "owl", "duck", "frog", "hedgehog", "seal", "deer", "sheep", "bat", "swan"];
 
   /* All sounds are about equally loud, also on the small speaker of a phone. */
   const LOUD = { hedgehog: 4, squirrel: 2.2, owl: 0.45, frog: 2.5, duck: 2.2, puffin: 1.3, seal: 1.7, butterfly: 3.5, badger: 1.4, crab: 3.5, sheep: 1.7, snail: 0.5, bat: 1.6, swan: 1.5, robin: 0.8, kestrel: 0.8, crickets: 2.5, wind: 0.5, snow: 0.55, pond: 2.2, garden: 1.7, lookout: 1.6 };
