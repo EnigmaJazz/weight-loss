@@ -1,6 +1,7 @@
-/* The sounds of the app, all made from notes and noise, so there are no sound
- * files. EFFECTS and CALLS play one time; LAYERS are the background of the
- * island. One row adds a sound. app.js decides when a sound plays. */
+/* The sounds of the app. Most are made from notes and noise; some are recordings
+ * in static/sounds (SOURCES.md there has where each one is from). EFFECTS and
+ * CALLS play one time; LAYERS are the background of the island. One row adds a
+ * sound. app.js decides when a sound plays. */
 (() => {
   "use strict";
 
@@ -58,40 +59,57 @@
     octopus: [0, 0.14, 0.24, 0.45, 0.56].map((at, i) => note(280 + i * 60, at, 0.1, 0.45, { to: 720 + i * 90, rise: 0.02 })),
   };
 
+  /* The animals with a recording: static/sounds/call-<animal>.mp3. Their notes play
+   * only when the file does not load. */
+  const RECORDED = ["robin", "owl", "duck", "frog", "hedgehog", "seal", "deer", "sheep", "bat", "swan"];
+
   /* All sounds are about equally loud, also on the small speaker of a phone. */
-  const LOUD = { hedgehog: 4, squirrel: 2.2, owl: 0.45, frog: 2.5, duck: 2.2, puffin: 1.3, seal: 1.7, butterfly: 3.5, badger: 1.4, crab: 3.5, sheep: 1.7, snail: 0.5, bat: 1.6, swan: 1.5, robin: 0.8, kestrel: 0.8, crickets: 2.5, wind: 0.5, snow: 0.55, harbour: 0.5, pond: 2.2, garden: 1.7, cabin: 0.6, lookout: 1.6 };
+  const LOUD = { hedgehog: 4, squirrel: 2.2, owl: 0.45, frog: 2.5, duck: 2.2, puffin: 1.3, seal: 1.7, butterfly: 3.5, badger: 1.4, crab: 3.5, sheep: 1.7, snail: 0.5, bat: 1.6, swan: 1.5, robin: 0.8, kestrel: 0.8, crickets: 2.5, wind: 0.5, snow: 0.55, pond: 2.2, garden: 1.7, lookout: 1.6 };
 
   /* ---- the background ------------------------------------------------------ */
 
-  /* bed: noise that always plays; sway: [seconds of one wave, how much it goes up
+  /* file: a recording that goes round, and the seconds of one round. Its last half
+   * second is the start again, so no silence of the file format is in the loop.
+   * bed: noise that always plays; sway: [seconds of one wave, how much it goes up
    * and down (0 to 1), how far the filter moves (Hz)]. now: some notes and the
    * seconds until the next ones; r(a, b) gives a number between a and b. */
   const CHIMES = [0, 2, 4, 7, 9, 12, 14];
-  const SONGS = [
-    (r, f) => again(Math.round(r(3, 6)), r(0.13, 0.2), (at) => note(f, at, 0.09, 0.12, { to: f * 1.2, rise: 0.02, fall: 0.04 })), // a tit: the same note
-    (r, f) => [note(f * 0.85, 0, 0.22, 0.13, { to: f * 0.9, rise: 0.04, fall: 0.1 }), note(f * 0.7, 0.28, 0.3, 0.12, { to: f * 0.66, rise: 0.05, fall: 0.14 })], // two slow notes
-    (r, f) => again(Math.round(r(5, 9)), 0.1, (at) => { const a = f * r(0.75, 1.25); return note(a, at, 0.09, 0.1, { to: a * r(0.75, 1.3), rise: 0.02, fall: 0.04 }); }), // a robin
-    (r, f) => again(Math.round(r(8, 14)), 0.055, (at) => note(f * 1.1, at, 0.04, 0.09, { to: f * 0.9 })), // a trill
-    (r, f) => again(4, 0.34, (at, i) => note(f * (0.45 + (i % 3) * 0.07), at, 0.28, 0.13, { to: f * (0.5 + (i % 2) * 0.05), rise: 0.05, fall: 0.12 })), // a blackbird
-  ];
   const LAYERS = {
-    birds: { far: 0.5, now: (r) => ({ notes: SONGS[Math.floor(r(0, SONGS.length))](r, r(3000, 4300)), wait: r(1.2, 4.5) }) },
+    birds: { file: "birds", seconds: 26 },
     crickets: { far: 0.3, now: (r) => ({ notes: again(Math.round(r(2, 4)), 0.5, (at) => again(3, 0.042, (t) => note(4300 + r(-40, 40), at + t, 0.032, 0.07, { rise: 0.008 }))), wait: r(1.4, 2.4) }) },
     wind: { bed: [{ noise: "brown", type: "bandpass", f: 380, q: 0.9, level: 1.1, sway: [9, 0.6, 160] }, { noise: "white", type: "bandpass", f: 900, q: 1.4, level: 0.045, sway: [6.3, 0.8, 320] }] },
-    rain: { bed: [{ noise: "white", type: "lowpass", f: 5200, q: 0.3, level: 0.07, sway: [11, 0.2, 500] }, { noise: "brown", type: "bandpass", f: 500, q: 0.5, level: 0.35 }], now: (r) => ({ notes: [note(r(900, 2600), 0, 0.03, r(0.02, 0.07), { to: 700 })], wait: r(0.03, 0.16) }) },
+    rain: { file: "rain", seconds: 36 },
     thunder: { far: 0.6, now: (r) => ({ notes: [note(230, 0, 5, 0.9, { wave: "brown", type: "lowpass", rise: 0.5, fall: 3.8, beat: 2.3 }), note(130, 1.1, 4, 0.9, { wave: "brown", type: "lowpass", rise: 0.8, fall: 3 })], wait: r(14, 28) }) },
     snow: { bed: [{ noise: "brown", type: "bandpass", f: 260, q: 0.7, level: 0.6, sway: [12, 0.6, 70] }] },
     fog: { far: 0.8, now: (r) => ({ notes: [note(196, 0, 2.6, 0.2, { to: 188, wave: "triangle", rise: 0.5, fall: 1.1 }), note(294, 0, 2.6, 0.08, { to: 282, rise: 0.5, fall: 1.1 })], wait: r(13, 20) }) },
-    harbour: { far: 0.35, bed: [{ noise: "white", type: "lowpass", f: 750, q: 0.3, level: 0.16, sway: [7.5, 0.75, 380] }, { noise: "brown", type: "lowpass", f: 260, q: 0.3, level: 0.5, sway: [7.5, 0.5, 60] }], now: (r) => ({ notes: [...TONES.glass(330, 0, 1.2, 0.12), ...TONES.glass(330, r(0.9, 1.5), 1.2, 0.07)], wait: r(7, 13) }) },
+    harbour: { file: "waves", seconds: 36 },
     pond: { bed: [{ noise: "white", type: "bandpass", f: 1500, q: 0.8, level: 0.03, sway: [5, 0.3, 200] }], now: (r) => { const f = r(380, 1100); return { notes: [note(f, 0, r(0.04, 0.11), r(0.04, 0.13), { to: f * r(1.3, 1.9), rise: 0.01 })], wait: r(0.05, 0.28) }; } },
     garden: { now: (r) => ({ notes: [note(r(175, 215), 0, r(2.5, 4), 0.14, { to: r(185, 230), wave: "sawtooth", through: [700, 0.7], rise: 1.1, fall: 1.2, shake: [5, 7] })], wait: r(4, 8) }) },
-    cabin: { bed: [{ noise: "brown", type: "lowpass", f: 240, q: 0.4, level: 0.55, sway: [2.7, 0.35, 50] }], now: (r) => ({ notes: [puff(r(1200, 4200), 0, r(0.008, 0.035), r(0.1, 0.55), { q: 1.5, rise: 0.001 })], wait: r(0.02, 0.45) }) },
+    cabin: { file: "fire", seconds: 25 },
     lookout: { far: 0.5, now: (r) => ({ notes: again(Math.round(r(1, 4)), r(0.18, 0.5), (at) => TONES.glass(step(CHIMES[Math.floor(r(0, CHIMES.length))]), at, 1.5, r(0.07, 0.15))), wait: r(3, 7) }) },
   };
+
+  const WET = ["rain", "thunder"];
+
+  /** The layers of this moment, each with its level. `place` is the open
+   * place, or null for the whole island. */
+  function layersNow({ night, weather, windy, place }) {
+    const wet = WET.includes(weather);
+    const snow = weather === "snow";
+    const layers = {};
+    if (!wet && !snow) layers[night ? "crickets" : "birds"] = 1;
+    if (wet) layers.rain = 1;
+    if (weather === "thunder" || snow || weather === "fog") layers[weather] = 1;
+    if (windy && !snow) layers.wind = 1;
+    if (!place) layers.harbour = 0.5; // the sea is far away
+    else if (place !== "garden" || !(wet || snow || night)) layers[place] = 1; // the bees stay at home
+    return layers;
+  }
 
   /* ---- how a sound is made ------------------------------------------------- */
 
   const SILENT = 0.0001;
+  const LOOP_FROM = 0.25;
   const between = (a, b) => a + Math.random() * (b - a);
 
   function noiseBuffer(ctx, seconds, kind) {
@@ -146,6 +164,15 @@
       if (until) lfo.stop(until);
       return lfo;
     };
+    const files = new Map();
+    const load = (file) => {
+      const url = `/static/sounds/${file}.mp3`;
+      if (!files.has(url)) {
+        files.set(url, fetch(url).then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`${url}: ${res.status}`)))).then((data) => ctx.decodeAudioData(data)));
+        files.get(url).catch(() => files.delete(url)); // the next start tries again
+      }
+      return files.get(url);
+    };
     const source = (kind) => {
       const node = ctx.createBufferSource();
       Object.assign(node, { buffer: noise[kind], loop: true });
@@ -192,14 +219,24 @@
     function play(name, { tone = "wood", level = 1, at = ctx.currentTime + 0.02 } = {}) {
       const notes = EFFECTS[name]?.flatMap(([half, when, len, loud]) => TONES[tone](step(half), when, len, loud)) ?? CALLS[name];
       if (!notes) return;
-      const to = gain(level * (LOUD[name] ?? 1), master);
-      to.connect(gain(0.12, echo));
-      sing(notes, to, at);
+      const made = (loud) => {
+        const to = gain(level * loud, master);
+        to.connect(gain(0.12, echo));
+        return to;
+      };
+      const sung = () => sing(notes, made(LOUD[name] ?? 1), Math.max(at, ctx.currentTime));
+      if (!RECORDED.includes(name)) return void sung();
+      load(`call-${name}`).then((buffer) => {
+        const voice = ctx.createBufferSource();
+        voice.buffer = buffer;
+        voice.connect(made(1));
+        voice.start(Math.max(at, ctx.currentTime));
+      }, sung);
     }
 
     /** A layer of the background. It comes in `fade` seconds; the answer stops it. */
     function startLayer(name, { fade = 6, level = 1, plan = null } = {}) {
-      const { bed = [], now, far = 0 } = LAYERS[name];
+      const { file, seconds: round, bed = [], now, far = 0 } = LAYERS[name];
       const start = ctx.currentTime;
       const to = gain(0, master);
       to.gain.setValueAtTime(0, start);
@@ -215,6 +252,20 @@
         const [seconds, depth, move] = sway;
         return [voice, wobble(1 / seconds, loud * depth, amp.gain, start), wobble(1 / seconds, move, tone.frequency, start)];
       });
+      let stopped = false;
+      if (file) {
+        load(file).then((buffer) => {
+          if (stopped) return;
+          const voice = ctx.createBufferSource();
+          Object.assign(voice, { buffer, loop: true, loopStart: LOOP_FROM, loopEnd: LOOP_FROM + round });
+          voice.connect(to);
+          to.gain.cancelScheduledValues(ctx.currentTime);
+          to.gain.setValueAtTime(0, ctx.currentTime);
+          to.gain.linearRampToValueAtTime(level * (LOUD[name] ?? 1), ctx.currentTime + fade);
+          voice.start(0, between(LOOP_FROM, round));
+          running.push(voice);
+        }, () => {}); // without the file this layer is quiet
+      }
       let timer = null;
       const next = (at) => {
         const { notes, wait } = now(between);
@@ -232,6 +283,7 @@
         look();
       }
       return (gone = fade) => {
+        stopped = true;
         clearTimeout(timer);
         const t = ctx.currentTime;
         to.gain.cancelScheduledValues(t);
@@ -245,7 +297,7 @@
     return { play, startLayer };
   }
 
-  const api = { TONES, EFFECTS, CALLS, LAYERS, createSounds };
+  const api = { TONES, EFFECTS, CALLS, RECORDED, LAYERS, layersNow, createSounds };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Sounds = api;
 })();

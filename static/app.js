@@ -27,10 +27,10 @@ const ACCENT_COLORS = ["purple", "teal", "blue", "green", "orange"];
  * before app.js) so node:test can pin the exact display contract. */
 const { foxAsleep, fmt1, islandPlants, valleyText, newValleyLevels, newVisitors, shopAction, weekTitle, weightLabel, weightImperial, stoneLbToKg, ftInToCm, formatDate, unitPref, chronological, exerciseMinutesPerWeek, caloriesPerDay, weightKgFromBmi, bmiFromKg, healthyRange, classifyBmi, targetRangeHint, goalProgress, checkpointThresholds, kgToImperial, milestoneNextLabel, newAchievementKeys, shouldCelebrate, resolveTheme, resolveAccent, thresholdForLevel, levelFromXp, xpIntoNext, worldStage, stageChanged, iconForDomain, questReward, rewardScreen, weeklyMetDiff, collectibleKeysetDiff, enqueueCelebrations, habitLabel, validateMood, recentCheckins, RECORD_LABELS, recordValue, newRecords, plantState, questStatusChanged, stepValue, stoneAndLb, dailyTotals, minutesThisWeek, miniBars, miniLine, weightChange, fitWithin, barcodeDigits, packetTitle, packetAmounts, packetCalories, packetNutrients, nutrientsText, keptNutrients, dayNutrients, recipeCalories, recipeNutrients, recipeFood, recipeText, recipeNotes, recipeJobRow, samplesToPcm, joinSpeech, tellRequest, coachOfferText, coachRequest, MOOD_LABELS, friendLines, sharedMealText, mealFriends, sharedPlantText, sharedPlantNext, sharedPlantArt } = globalThis.WeightFormat;
 const { TENDING, PLAY, drawTask, drawPlay, createGardener } = globalThis.Gardener;
-const { MOMENTS, drawMoment } = globalThis.Moments;
+const { MOMENTS, WINDY_KMH, drawMoment } = globalThis.Moments;
 const { drawPlace, foxScale, PLACE_SPOTS, THING_STANDS } = globalThis.Places;
 const { NIGHT, skyAt, timeOf, weatherLook, weatherArt } = globalThis.Sky;
-const { createSounds } = globalThis.Sounds;
+const { createSounds, layersNow } = globalThis.Sounds;
 const {
   normalizeUsername,
   validateUsername,
@@ -72,6 +72,7 @@ function toast(msg, onTap = null) {
 
 /* Off until the user turns them on. null: the user did not answer yet. */
 const soundChoice = () => localStorage.getItem("sound-effects");
+const islandSounds = () => localStorage.getItem("sound-island") === "1";
 const soundVolume = () => Number(localStorage.getItem("sound-volume") ?? 70);
 const SOUND_IDLE_MS = 10_000;
 let soundBox = null; // { ctx, out, sounds, idle }
@@ -79,7 +80,7 @@ let soundBox = null; // { ctx, out, sounds, idle }
 /* A browser permits sound only after a tap, so each tap wakes it. It rests
  * again when no sound plays, to save the battery. */
 function wakeSounds() {
-  if (soundChoice() !== "1") return;
+  if (soundChoice() !== "1" && !islandSounds()) return;
   if (!soundBox) {
     if (navigator.audioSession) navigator.audioSession.type = "ambient"; // the music of another app goes on
     const ctx = new AudioContext();
@@ -87,23 +88,53 @@ function wakeSounds() {
     out.connect(ctx.destination);
     soundBox = { ctx, out, sounds: createSounds(ctx, out), idle: null };
   }
-  const { ctx } = soundBox;
+  const { ctx, out } = soundBox;
+  out.gain.value = (soundVolume() / 100) ** 2 * 1.6; // the ear hears equal steps
   if (ctx.state !== "running") ctx.resume().catch(() => {}); // the next tap tries again
+  restSounds();
+}
+
+function restSounds() {
   clearTimeout(soundBox.idle);
-  soundBox.idle = setTimeout(() => void ctx.suspend(), SOUND_IDLE_MS);
+  soundBox.idle = setTimeout(() => { if (!layersOn.size) void soundBox.ctx.suspend(); }, SOUND_IDLE_MS);
 }
 
 function playSound(name) {
   if (soundChoice() !== "1" || document.hidden) return;
   wakeSounds();
-  soundBox.out.gain.value = (soundVolume() / 100) ** 2 * 1.6; // the ear hears equal steps
   soundBox.sounds.play(name);
+}
+
+/* The background of the island: what plays now, as "name level" and how to stop
+ * it. It plays only while the user sees the island, and never while the
+ * microphone is on. */
+const layersOn = new Map();
+const LAYER_TURN_S = 3;
+
+function mixIsland() {
+  const plays = islandSounds() && !document.hidden && !trackerEl.hidden && !$("tab-world").hidden && !speech;
+  const { sky: weather, wind_kmh: wind = 0 } = skyNow?.weather ?? {};
+  const night = foxSleeps || skyAt(Date.now(), skyNow?.place ?? undefined).night > 0.5;
+  const wanted = plays ? layersNow({ night, weather, windy: wind >= WINDY_KMH, place: placeKey }) : {};
+  const keys = Object.entries(wanted).map((layer) => layer.join(" "));
+  for (const [key, stop] of layersOn) {
+    if (keys.includes(key)) continue;
+    stop(plays ? LAYER_TURN_S : 0.4);
+    layersOn.delete(key);
+    restSounds();
+  }
+  if (plays) wakeSounds();
+  for (const key of keys) {
+    const [name, level] = key.split(" ");
+    if (!layersOn.has(key)) layersOn.set(key, soundBox.sounds.startLayer(name, { fade: LAYER_TURN_S, level: Number(level) }));
+  }
 }
 
 function renderSounds() {
   $("sound-effects").checked = soundChoice() === "1";
   $("sound-volume").value = soundVolume();
-  $("sound-volume").disabled = soundChoice() !== "1";
+  $("sound-island").checked = islandSounds();
+  $("sound-volume").disabled = soundChoice() !== "1" && !islandSounds();
   $("sound-news").hidden = soundChoice() !== null;
 }
 
@@ -111,6 +142,12 @@ function chooseSounds(on) {
   localStorage.setItem("sound-effects", on ? "1" : "0");
   renderSounds();
   playSound("quest");
+}
+
+function chooseIslandSounds(on) {
+  localStorage.setItem("sound-island", on ? "1" : "0");
+  renderSounds();
+  mixIsland();
 }
 
 /* The sound of each celebration. The others are quiet. */
@@ -292,6 +329,7 @@ function showAuthScreen() {
   authScreen.hidden = false;
   onboardingScreen.hidden = true;
   trackerEl.hidden = true;
+  mixIsland();
   setSignedInFrame(false);
   forgetProgress();
   showAuthForm();
@@ -1722,6 +1760,7 @@ function switchTab(name) {
   closeViews();
   if (name === "today") void openFreshBuds();
   if (name === "world") void loadFriends(); // a friend can finish a quest at any time
+  mixIsland();
 }
 
 /* ---- views: the small cards of Journey and Me ----------------------------- */
@@ -3189,6 +3228,7 @@ async function speak(name) {
   }
   const mine = { name, cancelled: false, stop: null, abort: new AbortController() };
   speech = mine;
+  mixIsland();
   showLogError("");
   setSpeaking(name, "Starting…");
   let error = "";
@@ -3213,6 +3253,7 @@ async function speak(name) {
   }
   if (mine.cancelled) return; // the user closed the steps
   speech = null;
+  mixIsland();
   setSpeaking(name, null);
   showLogError(error);
 }
@@ -3224,6 +3265,7 @@ function cancelSpeech() {
   speech.stop?.();
   setSpeaking(speech.name, null);
   speech = null;
+  mixIsland();
 }
 
 function setReading(name, reading) {
@@ -4268,6 +4310,7 @@ function drawSky() {
     scene.dataset.weather = weather;
     changeWeather(scene.querySelector(".scene-weather"), weatherArt(weather, ...WEATHER_BOXES[id]));
   }
+  mixIsland();
 }
 
 /* The old weather goes while the new weather comes. */
@@ -5121,6 +5164,7 @@ function openPlace(key) {
   if (!valleyPlaces.some((place) => place.key === key)) return; // the valley did not load
   placeKey = key;
   drawOpenPlace();
+  mixIsland();
   if (!$("place").open) $("place").showModal();
   $("place").scrollTo(0, 0);
   $("place-title").focus({ preventScroll: true });
@@ -5179,6 +5223,7 @@ async function playInPlace() {
 
 function onPlaceClosed() {
   placeKey = null;
+  mixIsland();
   placeRound += 1;
   placeFox.stand(PLACE_DOOR);
 }
@@ -6339,12 +6384,15 @@ async function init() {
   document.addEventListener("pointerup", wakeSounds, true);
   document.addEventListener("keydown", wakeSounds, true);
   $("sound-effects").addEventListener("change", (ev) => chooseSounds(ev.target.checked));
+  $("sound-island").addEventListener("change", (ev) => chooseIslandSounds(ev.target.checked));
   $("sound-volume").addEventListener("change", (ev) => {
     localStorage.setItem("sound-volume", ev.target.value);
+    wakeSounds();
     playSound("quest");
   });
   $("sound-news-yes").addEventListener("click", () => {
     chooseSounds(true);
+    chooseIslandSounds(true);
     $("fox-bed").focus({ preventScroll: true }); // the buttons are gone
   });
   $("sound-news-no").addEventListener("click", () => {
